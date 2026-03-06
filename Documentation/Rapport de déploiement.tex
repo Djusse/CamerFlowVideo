@@ -9,6 +9,7 @@
 \usepackage{array}
 \usepackage{booktabs}
 \usepackage{xcolor}
+\usepackage{pifont}
 
 \geometry{margin=2.5cm}
 
@@ -26,6 +27,20 @@
     numberstyle=\tiny\color{gray},
     stepnumber=1,
     numbersep=5pt
+}
+
+% Définition du langage YAML
+\lstdefinelanguage{yaml}{
+    keywords={true,false,null,y,n},
+    keywordstyle=\color{darkgray}\bfseries,
+    basicstyle=\ttfamily\footnotesize,
+    sensitive=false,
+    comment=[l]{\#},
+    morecomment=[s]{/*}{*/},
+    commentstyle=\color{purple}\ttfamily,
+    stringstyle=\color{red}\ttfamily,
+    moredelim=[l][\color{orange}]{-},
+    moredelim=[l][\color{orange}]{:}
 }
 
 \title{Rapport de Déploiement\\CamerFlowVideo}

@@ -161,3 +161,23 @@ Documentation/
 !Documentation/Rapport techniques.tex
 !Documentation/Rapport techniques.pdf
 Diagramme/
+
+# LaTeX temporary files
+*.aux
+*.toc
+*.log
+*.out
+*.synctex.gz
+*.fls
+*.fdb_latexmk
+*.bbl
+*.blg
+*.idx
+*.ind
+*.ilg
+
+# Generated PDF files
+Rapport_techniques.pdf
+Rapport_techniques_fixed.pdf
+Rapport_de_deploiement.pdf
+Rapport_de_deploiement_fixed.pdf
