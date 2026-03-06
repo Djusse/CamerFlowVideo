@@ -156,7 +156,7 @@ tmp-logs-utf8.txt
 
 # Project directories - completely excluded
 Documentation/
-!Documentation/Rapport_de_déploiement.tex
+!Documentation/Rapport de déploiement.tex
 !Documentation/Rapport de déploiement.pdf
 !Documentation/Rapport techniques.tex
 !Documentation/Rapport techniques.pdf
@@ -176,8 +176,9 @@ Diagramme/
 *.ind
 *.ilg
 
-# Generated PDF files
+# Generated PDF files (root level)
 Rapport_techniques.pdf
-Rapport_techniques_fixed.pdf
+Rapport_techniques_propre.pdf
+Rapport_techniques_final.pdf
 Rapport_de_deploiement.pdf
-Rapport_de_deploiement_fixed.pdf
+Rapport_de_deploiement_restored.pdf
