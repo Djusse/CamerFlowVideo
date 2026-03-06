@@ -2,10 +2,14 @@
 node_modules/
 __pycache__/
 *.py[cod]
+*.pyo
+*.pyd
+.Python
 .venv/
 venv/
 env/
 dist/
+build/
 .vite/
 
 # Environment
@@ -20,14 +24,132 @@ Thumbs.db
 .idea/
 *.swp
 *.swo
+*.sublime-*
 
 # Temporary files
 *.tmp
 *~
 ~$*
+*.bak
+*.backup
+
+# Logs and debugging
+*.log
+logs/
+docker_logs.txt
+frontend_logs.txt
+backend_logs.txt
+backend_error.txt
+backend_latest_log.txt
+docker_logs_recent.txt
+full_logs.txt
+tmp-logs.txt
+tmp-logs-utf8.txt
+err.txt
+docker_out.txt
 
 # Build and local data
-*.log
 docker-data/
 minio-data/
 mysql-data/
+mysql_data/
+minio_data/
+
+# Video and media files
+*.mp4
+*.avi
+*.mov
+*.mkv
+videos/
+uploads/
+
+# Database files
+*.db
+*.sqlite
+*.sqlite3
+
+# LaTeX temporary files
+*.aux
+*.toc
+*.log
+*.out
+*.synctex.gz
+*.fls
+*.fdb_latexmk
+*.bbl
+*.blg
+*.idx
+*.ind
+*.ilg
+
+# Docker
+.dockerignore
+docker-compose.override.yml
+
+# Frontend specific
+.npm/
+.yarn/
+.pnpm-store/
+coverage/
+.nyc_output/
+.eslintcache
+
+# Backend specific
+.coverage
+htmlcov/
+.pytest_cache/
+.mypy_cache/
+.dmypy.json
+
+# Documentation generated files
+*.pdf
+*.aux
+*.toc
+*.out
+*.fdb_latexmk
+*.fls
+*.synctex.gz
+
+# Configuration files (keep examples)
+config.json
+settings.local.js
+settings.local.py
+
+# Cache directories
+.cache/
+.sass-cache/
+.parcel-cache/
+
+# Test files
+.coverage
+.pytest_cache/
+test-results/
+junit.xml
+
+# Monitoring and profiling
+*.prof
+*.trace
+.heapdump
+
+# Backup files
+*.backup
+*.old
+*.orig
+
+# Specific to CamerFlowVideo project
+bobi/tmp/
+videos_list.txt
+db_check.txt
+columns.txt
+docker_logs.txt
+docker_logs_recent.txt
+docker_out.txt
+err.txt
+frontend_logs.txt
+full_logs.txt
+backend_error.txt
+backend_full.txt
+backend_latest_log.txt
+backend_logs.txt
+tmp-logs.txt
+tmp-logs-utf8.txt
