@@ -138,7 +138,21 @@ junit.xml
 
 # Specific to CamerFlowVideo project
 bobi/
-bobi/tmp/
+videos_list.txt
+db_check.txt
+columns.txt
+docker_logs.txt
+docker_logs_recent.txt
+docker_out.txt
+err.txt
+frontend_logs.txt
+full_logs.txt
+backend_error.txt
+backend_full.txt
+backend_latest_log.txt
+backend_logs.txt
+tmp-logs.txt
+tmp-logs-utf8.txt
 
 # Project directories (keep only specific files)
 Documentation/
