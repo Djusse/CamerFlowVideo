@@ -136,12 +136,8 @@ junit.xml
 *.old
 *.orig
 
-# Project directories (completely excluded)
+# Specific to CamerFlowVideo project
 bobi/
-Documentation/
-Diagramme/
-
-# Temporary files and logs
 videos_list.txt
 db_check.txt
 columns.txt
@@ -157,3 +153,7 @@ backend_latest_log.txt
 backend_logs.txt
 tmp-logs.txt
 tmp-logs-utf8.txt
+
+# Project directories - completely excluded
+Documentation/
+Diagramme/
