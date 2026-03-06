@@ -156,4 +156,5 @@ tmp-logs-utf8.txt
 
 # Project directories - completely excluded
 Documentation/
+!Documentation/Rapport_de_déploiement.tex
 Diagramme/
