@@ -1,0 +1,6 @@
+[submodule "Backend"]
+	path = Backend
+	url = https://github.com/ASMODAN3110/CamerFlowVideo_Backend.git
+[submodule "Frontend"]
+	path = Frontend
+	url = https://github.com/ASMODAN3110/CamerFlowVideo_Frontend.git
