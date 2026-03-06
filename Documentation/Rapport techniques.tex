@@ -43,13 +43,6 @@
     moredelim=[l][\color{orange}]{:}
 }
 
-\lstdefinelanguage{text}{
-    basicstyle=\ttfamily\footnotesize,
-    breaklines=true,
-    frame=single,
-    backgroundcolor=\color{gray!10}
-}
-
 \title{Rapport Techniques\\CamerFlowVideo}
 \author{Architecture et Prise en Main du Projet}
 \date{\today}
@@ -61,9 +54,9 @@
 \tableofcontents
 \newpage
 
-\section{Présentation du système}
+\section{Vue d'ensemble de l'architecture}
 
-\subsection{Objectif de CamerFlowVideo}
+\subsection{Présentation du système}
 CamerFlowVideo est une plateforme SaaS de génération et publication de vidéos assistées par intelligence artificielle. Le système permet aux utilisateurs de :
 \begin{itemize}
     \item Uploader des documents sources (PDF, DOCX, URL)
@@ -81,9 +74,9 @@ CamerFlowVideo est une plateforme SaaS de génération et publication de vidéos
     \item[APIs externes] Services tiers pour l'IA (OpenAI), la génération vidéo (JSON2Video) et l'authentification (Google OAuth)
 \end{description}
 
-\section{Architecture technique}
+\section{Architecture technique détaillée}
 
-\subsection{Frontend}
+\subsection{Frontend React}
 L'interface utilisateur est développée en React avec Vite comme bundler. Le frontend communique avec le backend via des requêtes HTTP/REST et gère l'état local des formulaires et composants interactifs.
 
 \paragraph{Technologies utilisées}
@@ -174,6 +167,7 @@ MinIO fournit un stockage objet compatible S3 pour :
 \end{description}
 
 \section{Communication entre services}
+
 Les services communiquent via un réseau Docker isolé :
 \begin{itemize}
     \item Frontend $\rightarrow$ Backend : HTTP sur port 8000
@@ -182,47 +176,9 @@ Les services communiquent via un réseau Docker isolé :
     \item Backend $\rightarrow$ APIs externes : HTTPS sortant
 \end{itemize}
 
-\section{Structure des dépôts}
+\section{Configuration des services}
 
-\subsection{Dépôt Frontend}
-Le dépôt frontend contient l'interface utilisateur React :
-\begin{verbatim}
-camerflowvideo/
-├── src/
-│   ├── components/
-│   ├── pages/
-│   ├── api/
-│   └── context/
-├── public/
-├── package.json
-└── vite.config.js
-\end{verbatim}
-
-\subsection{Dépôt Backend}
-Le dépôt backend contient l'API FastAPI et la logique métier :
-\begin{verbatim}
-camerflowvideo_backend/
-├── app/
-│   ├── api/            # Endpoints API REST
-│   ├── models/         # Modèles de base de données
-│   ├── services/       # Logique métier et services externes
-│   ├── core/           # Configuration et utilitaires
-│   ├── crud/           # Opérations CRUD
-│   ├── schemas/        # Schémas Pydantic
-│   └── connectors/     # Connecteurs API externes
-│   └── main.py        # Point d'entrée FastAPI
-├── requirements.txt    # Dépendances Python
-├── Dockerfile         # Configuration Docker
-├── tests/             # Tests unitaires
-└── scripts/           # Scripts utilitaires
-\end{verbatim}
-
-\subsection{Interaction entre dépôts}
-Les deux dépôts sont déployés ensemble via Docker Compose. Le frontend est servi en développement par Vite, puis buildé pour la production. Le backend expose une API que le frontend consomme via des requêtes HTTP.
-
-\section{Configuration des variables d'environnement}
-
-\subsection{Variables requises}
+\subsection{Variables d'environnement requises}
 Les variables d'environnement suivantes doivent être configurées :
 
 \begin{lstlisting}[language=bash,caption=Fichier .env]
@@ -275,112 +231,7 @@ DEBUG=false
     \item[DEBUG] Mode debug du backend. \texttt{false} en production pour des raisons de sécurité, \texttt{true} en développement.
 \end{description}
 
-\section{Configuration MySQL}
-
-\subsection{Service MySQL}
-\begin{lstlisting}[language=yaml,caption=Service MySQL dans docker-compose.yml]
-mysql:
-  image: mysql:8.0
-  container_name: camerflowvideo-mysql
-  restart: unless-stopped
-  environment:
-    MYSQL_ROOT_PASSWORD: ${MYSQL_ROOT_PASSWORD}
-    MYSQL_DATABASE: ${MYSQL_DATABASE}
-    MYSQL_USER: ${MYSQL_USER}
-    MYSQL_PASSWORD: ${MYSQL_PASSWORD}
-  ports:
-    - "3306:3306"
-  volumes:
-    - mysql_data:/var/lib/mysql
-    - ./init.sql:/docker-entrypoint-initdb.d/init.sql
-  networks:
-    - camerflowvideo-network
-\end{lstlisting}
-
-\subsection{Persistance des données}
-Les données MySQL sont persistées via un volume Docker nommé \texttt{mysql\_data}, assurant la conservation des données lors des redémarrages de conteneurs.
-
-\subsection{Connexion FastAPI}
-Le backend se connecte à MySQL via SQLAlchemy avec une chaîne de connexion configurée :
-\begin{lstlisting}[language=python,caption=Connexion database]
-DATABASE_URL=mysql+pymysql://${MYSQL_USER}:${MYSQL_PASSWORD}@${MYSQL_HOST}:3306/${MYSQL_DATABASE}
-\end{lstlisting}
-
-\section{Configuration MinIO}
-
-\subsection{Service MinIO}
-MinIO est déployé avec deux services : l'API et la console d'administration :
-
-\begin{lstlisting}[language=yaml,caption=Services MinIO dans docker-compose.yml]
-minio:
-  image: minio/minio:latest
-  container_name: camerflowvideo-minio
-  restart: unless-stopped
-  command: server /data --console-address ":9001"
-  environment:
-    MINIO_ROOT_USER: ${MINIO_ROOT_USER}
-    MINIO_ROOT_PASSWORD: ${MINIO_ROOT_PASSWORD}
-  ports:
-    - "9000:9000"
-    - "9001:9001"
-  volumes:
-    - minio_data:/data
-  networks:
-    - camerflowvideo-network
-
-minio-setup:
-  image: minio/mc:latest
-  depends_on:
-    - minio
-  entrypoint: >
-    /bin/sh -c "
-    /usr/bin/mc alias set myminio http://minio:9000 ${MINIO_ROOT_USER} ${MINIO_ROOT_PASSWORD};
-    /usr/bin/mc mb myminio/${MINIO_BUCKET} --ignore-existing;
-    /usr/bin/mc policy set public myminio/${MINIO_BUCKET};
-    exit 0;
-    "
-  networks:
-    - camerflowvideo-network
-\end{lstlisting}
-
-\subsection{Configuration des buckets}
-Le bucket \texttt{camerflowvideo} est créé automatiquement avec une politique publique pour permettre l'accès aux vidéos générées.
-
-\section{Configuration OAuth Google / YouTube}
-
-\subsection{Création du projet Google Cloud}
-\begin{enumerate}
-    \item Se connecter à la Google Cloud Console
-    \item Créer un nouveau projet ou sélectionner un projet existant
-    \item Activer les APIs nécessaires :
-    \begin{itemize}
-        \item YouTube Data API v3
-        \item Google OAuth2 API
-    \end{itemize}
-\end{enumerate}
-
-\subsection{Configuration OAuth 2.0}
-\begin{enumerate}
-    \item Dans la console Google Cloud, naviguer vers \textit{APIs \& Services > Credentials}
-    \item Créer de nouvelles identifiants OAuth 2.0
-    \item Configurer les types d'application autorisés : \textit{Web application}
-    \item Ajouter les URIs de redirection autorisées :
-    \begin{lstlisting}[language=text,caption=URIs de redirection OAuth]
-http://localhost:5173/auth/callback
-http://localhost:8000/auth/callback
-\end{lstlisting}
-\end{enumerate}
-
-\subsection{Intégration dans le backend}
-Les identifiants OAuth sont configurés via les variables d'environnement et utilisés par le service OAuth pour :
-\begin{itemize}
-    \item Initialiser le flux d'authentification
-    \item Échanger les codes d'autorisation contre des tokens d'accès
-    \item Rafraîchir les tokens expirés
-    \item Accéder aux APIs YouTube au nom de l'utilisateur
-\end{itemize}
-
-\section{Docker Compose}
+\section{Configuration Docker Compose}
 
 \subsection{Configuration complète}
 Le fichier \texttt{docker-compose.yml} orchestre l'ensemble des services :
@@ -441,6 +292,7 @@ services:
       - "3306:3306"
     volumes:
       - mysql_data:/var/lib/mysql
+      - ./init.sql:/docker-entrypoint-initdb.d/init.sql
     networks:
       - camerflowvideo-network
 
@@ -476,5 +328,77 @@ networks:
     \item[MySQL] Base de données MySQL 8.0 avec persistance des données
     \item[MinIO] Stockage objet compatible S3 avec console d'administration
 \end{description}
+
+\section{Configuration OAuth Google / YouTube}
+
+\subsection{Création du projet Google Cloud}
+\begin{enumerate}
+    \item Se connecter à la Google Cloud Console
+    \item Créer un nouveau projet ou sélectionner un projet existant
+    \item Activer les APIs nécessaires :
+    \begin{itemize}
+        \item YouTube Data API v3
+        \item Google OAuth2 API
+    \end{itemize}
+\end{enumerate}
+
+\subsection{Configuration OAuth 2.0}
+\begin{enumerate}
+    \item Dans la console Google Cloud, naviguer vers \textit{APIs \& Services > Credentials}
+    \item Créer de nouvelles identifiants OAuth 2.0
+    \item Configurer les types d'application autorisés : \textit{Web application}
+    \item Ajouter les URIs de redirection autorisées :
+    \begin{lstlisting}[language=text,caption=URIs de redirection OAuth]
+http://localhost:5173/auth/callback
+http://localhost:8000/auth/callback
+\end{lstlisting}
+\end{enumerate}
+
+\subsection{Intégration dans le backend}
+Les identifiants OAuth sont configurés via les variables d'environnement et utilisés par le service OAuth pour :
+\begin{itemize}
+    \item Initialiser le flux d'authentification
+    \item Échanger les codes d'autorisation contre des tokens d'accès
+    \item Rafraîchir les tokens expirés
+    \item Accéder aux APIs YouTube au nom de l'utilisateur
+\end{itemize}
+
+\section{Structure des dépôts}
+
+\subsection{Dépôt Frontend}
+Le dépôt frontend contient l'interface utilisateur React :
+\begin{verbatim}
+camerflowvideo/
+├── src/
+│   ├── components/
+│   ├── pages/
+│   ├── api/
+│   └── context/
+├── public/
+├── package.json
+└── vite.config.js
+\end{verbatim}
+
+\subsection{Dépôt Backend}
+Le dépôt backend contient l'API FastAPI et la logique métier :
+\begin{verbatim}
+camerflowvideo_backend/
+├── app/
+│   ├── api/            # Endpoints API REST
+│   ├── models/         # Modèles de base de données
+│   ├── services/       # Logique métier et services externes
+│   ├── core/           # Configuration et utilitaires
+│   ├── crud/           # Opérations CRUD
+│   ├── schemas/        # Schémas Pydantic
+│   └── connectors/     # Connecteurs API externes
+│   └── main.py        # Point d'entrée FastAPI
+├── requirements.txt    # Dépendances Python
+├── Dockerfile         # Configuration Docker
+├── tests/             # Tests unitaires
+└── scripts/           # Scripts utilitaires
+\end{verbatim}
+
+\subsection{Interaction entre dépôts}
+Les deux dépôts sont déployés ensemble via Docker Compose. Le frontend est servi en développement par Vite, puis buildé pour la production. Le backend expose une API que le frontend consomme via des requêtes HTTP.
 
 \end{document}
