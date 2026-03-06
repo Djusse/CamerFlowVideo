@@ -1,0 +1,34 @@
+@startuml
+title Couche IA — Architecture des appels (Provider agnostic)
+
+skinparam shadowing false
+skinparam linetype ortho
+skinparam componentStyle rectangle
+
+rectangle "Backend FastAPI\n(Orchestrateur Workflow)" as BE
+component "IA Gateway\n(Abstraction Provider)" as GW
+
+component "LLM Provider\n(script + post)" as LLM
+component "Embeddings Provider\n(analyse sémantique)" as EMB
+component "Moderation Provider\n(filtrage)" as MOD
+component "Video Provider\n(Pictory ou Sora)" as VID
+
+database "MySQL 8\n(workflow, versions, statuts)" as DB
+cloud "Object Storage\n(MP4, assets)" as ST
+
+BE --> GW : requêtes IA normalisées
+GW --> LLM : generate_script(), generate_post()
+GW --> EMB : embed(), semantic_index()
+GW --> MOD : moderate(text)
+GW --> VID : render_video(script, params)
+
+BE --> DB : persist()
+BE --> ST : store_video()
+
+note right of GW
+Objectif : isoler les APIs externes
+et permettre un remplacement
+(OpenAI ↔ alternatives, Pictory ↔ Sora)
+sans changer le workflow.
+end note
+@enduml

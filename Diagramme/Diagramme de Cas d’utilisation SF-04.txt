@@ -1,0 +1,37 @@
+@startuml
+title Cas d’utilisation — SF-04 Publication & Suivi
+
+left to right direction
+skinparam shadowing false
+skinparam actorStyle awesome
+
+actor "Utilisateur" as U
+actor "Encadrant entreprise" as E
+actor "Plateformes sociales\n(YouTube / LinkedIn / TikTok)" as S
+actor "OpenAI\n(Génération post)" as A
+
+rectangle "Module Publication & Suivi" {
+  usecase "S’authentifier" as UC_AUTH
+  usecase "Générer le post\n(titre, description, hashtags)" as UC12
+  usecase "Planifier / publier la vidéo" as UC13
+  usecase "Consulter le suivi\n(statuts, historique)" as UC14
+  usecase "Tracer les actions\n(audit, logs)" as UC16
+}
+
+U --> UC12
+U --> UC13
+U --> UC14
+
+E --> UC14
+E --> UC16
+
+UC12 .> UC_AUTH : <<include>>
+UC13 .> UC_AUTH : <<include>>
+UC14 .> UC_AUTH : <<include>>
+
+UC12 .> UC13 : <<include>>
+UC13 --> S
+UC12 --> A
+
+@enduml
+ss

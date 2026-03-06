@@ -1,0 +1,32 @@
+@startuml
+title Séquence 4 - Publication, planification & suivi (SF-04)
+skinparam shadowing false
+actor Utilisateur as U
+participant "SPA React" as SPA
+participant "API Backend\n(FastAPI)" as API
+participant "PublicationService" as PUB
+database "MySQL" as DB
+participant "OpenAI\n(GPT-4o)" as OAI
+participant "Réseaux sociaux\n(APIs)" as SOC
+
+U -> SPA : Choisir plateformes + date\nPublier / planifier
+SPA -> API : POST /publish (platforms, schedule)
+API -> PUB : generate_post()
+PUB -> OAI : prompt post\n+ contraintes plateforme
+OAI --> PUB : texte + hashtags
+
+PUB -> SOC : upload(video) + metadata\n(publish/schedule)
+SOC --> PUB : external_id + statut
+
+PUB -> DB : save(Publication)\n+ timestamps + statuts
+API --> SPA : confirmation + statuts initiaux
+
+loop suivi état
+  SPA -> API : GET /publish/{id}/status
+  API -> PUB : sync_status()
+  PUB -> SOC : get_status(external_id)
+  SOC --> PUB : statut actuel
+  PUB -> DB : update(status)
+  API --> SPA : statut + historique
+end
+@enduml

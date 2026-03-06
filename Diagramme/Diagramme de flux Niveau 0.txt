@@ -1,0 +1,53 @@
+@startuml
+title DFD Niveau 0 — Vue globale des échanges
+
+left to right direction
+skinparam shadowing false
+skinparam linetype ortho
+skinparam componentStyle rectangle
+skinparam defaultFontSize 13
+
+actor "Utilisateur" as U
+rectangle "Client SPA\n(React)" as SPA
+rectangle "Backend API\n(FastAPI + Workflow)" as BE
+
+database "MySQL 8" as DB
+cloud "Stockage vidéos" as ST
+cloud "Services IA\n(OpenAI, Pictory,\nElevenLabs)" as IA
+cloud "Réseaux sociaux\n(YouTube, LinkedIn,\nTikTok)" as SOC
+
+' --- Flux principaux (numéros uniquement) ---
+U --> SPA : 1
+SPA --> BE : 2
+BE <--> IA : 3
+BE <--> DB : 4
+BE <--> ST : 5
+BE <--> SOC : 6
+BE --> SPA : 7
+
+' --- Légende des flux ---
+legend right
+<b>Légende des flux</b>
+1 : Saisie / upload utilisateur  
+    (documents, URL, idée, paramètres)
+
+2 : Appels API du client SPA  
+    (JSON + fichiers multipart)
+
+3 : Traitements IA  
+    (script, post, vidéo, audio)
+
+4 : Persistance des données  
+    (projets, statuts, historique)
+
+5 : Stockage et lecture  
+    des vidéos rendues
+
+6 : Publication / planification  
+    + retours de statut plateformes
+
+7 : Statuts, prévisualisation  
+    et confirmations vers le client
+endlegend
+
+@enduml

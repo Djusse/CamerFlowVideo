@@ -1,0 +1,63 @@
+@startuml
+title DFD Niveau 1 — Module SF-03 Production Vidéo (D12 à D21)
+
+left to right direction
+skinparam shadowing false
+skinparam linetype ortho
+skinparam componentStyle rectangle
+skinparam defaultFontSize 13
+
+actor "Utilisateur" as U
+rectangle "Client SPA\n(React)" as SPA
+rectangle "Backend API\n(FastAPI + Workflow)" as BE
+
+cloud "API Pictory AI\n(Génération vidéo)" as PICT
+cloud "API ElevenLabs\n(TTS optionnel)" as TTS
+cloud "Stockage vidéos\n(Object Storage)" as ST
+database "MySQL 8" as DB
+
+BE --> PICT : D12
+PICT --> BE : D13
+BE --> TTS : D14
+TTS --> BE : D15
+BE --> ST : D16
+ST --> BE : D17
+BE --> DB : D18
+BE --> SPA : D19
+SPA --> BE : D20
+BE --> DB : D21
+
+legend right
+<b>Légende des flux — SF-03</b>
+D12 : Demande génération vidéo  
+     (script + assets + format 9:16 ou 16:9)
+
+D13 : Vidéo rendue  
+     (lien ou binaire)
+
+D14 : Demande voix-off FR  
+     (si non fournie par Pictory)
+
+D15 : Audio voix-off produit  
+     (MP3/WAV)
+
+D16 : Stockage vidéo et assets  
+     (MP4 + ressources)
+
+D17 : URL / identifiant vidéo  
+     (référence stockage)
+
+D18 : Sauvegarde métadonnées vidéo  
+     (durée, format, statut)
+
+D19 : Prévisualisation + statut  
+     (retour SPA)
+
+D20 : Validation vidéo ou régénération  
+     (décision utilisateur)
+
+D21 : Mise à jour décision + historique  
+     (traçabilité)
+endlegend
+
+@enduml

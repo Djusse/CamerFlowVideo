@@ -1,0 +1,41 @@
+@startuml
+title Diagramme UML de déploiement — Vue conceptuelle (Docker + services externes)
+
+skinparam shadowing false
+skinparam linetype ortho
+
+'=== Client ===
+node "Poste utilisateur\nNavigateur" as CLIENT {
+  artifact "SPA React\n(fichiers statiques)" as SPA
+}
+
+'=== Cloud / VM / Serveur ===
+node "Serveur Cloud Megasoft\n(Docker Host)" as HOST {
+
+  node "Reverse Proxy\n(Nginx)" as RP
+
+  node "Container : Backend\nFastAPI + Workflow" as BE
+
+  database "Container : MySQL 8" as DB
+
+  node "Container : MinIO\n(S3 compatible)" as MINIO
+}
+
+'=== Services externes ===
+cloud "OpenAI API\nLLM + Embeddings + Moderation" as OPENAI
+cloud "Pictory API\n(ou Sora)" as VIDEO
+cloud "ElevenLabs API\n(TTS optionnel)" as TTS
+cloud "APIs Réseaux Sociaux\nYouTube / LinkedIn / TikTok" as SOCIAL
+
+'=== Connexions ===
+CLIENT --> RP : HTTPS
+RP --> BE : HTTP interne / REST
+BE --> DB : TCP 3306 (SQL)
+BE --> MINIO : HTTPS S3 (PUT/GET)
+
+BE --> OPENAI : HTTPS
+BE --> VIDEO : HTTPS
+BE --> TTS : HTTPS
+BE --> SOCIAL : HTTPS
+
+@enduml

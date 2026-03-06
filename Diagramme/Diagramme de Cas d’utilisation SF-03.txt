@@ -1,0 +1,33 @@
+@startuml
+title Cas d’utilisation — SF-03 Production Vidéo
+
+left to right direction
+skinparam shadowing false
+skinparam actorStyle awesome
+
+actor "Utilisateur" as U
+actor "Pictory AI\n(Génération vidéo)" as P
+actor "ElevenLabs\n(TTS optionnel)" as T
+
+rectangle "Module Production Vidéo" {
+  usecase "S’authentifier" as UC_AUTH
+  usecase "Générer la vidéo\n(branding, sous-titres, voix-off)" as UC9
+  usecase "Prévisualiser la vidéo" as UC10
+  usecase "Valider / régénérer la vidéo" as UC11
+}
+
+U --> UC9
+U --> UC10
+U --> UC11
+
+UC9 .> UC_AUTH : <<include>>
+UC10 .> UC_AUTH : <<include>>
+UC11 .> UC_AUTH : <<include>>
+
+UC9 .> UC10 : <<include>>
+UC11 .> UC9 : <<extend>>
+
+UC9 --> P
+UC9 --> T
+
+@enduml

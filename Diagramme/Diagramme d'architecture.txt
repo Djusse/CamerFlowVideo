@@ -1,0 +1,41 @@
+@startuml
+title Architecture logique client–serveur (SPA + API + services externes)
+
+skinparam componentStyle rectangle
+skinparam shadowing false
+
+actor "Utilisateur" as user
+
+rectangle "Navigateur Web" {
+  [Client SPA React] as spa
+}
+
+node "Backend (FastAPI)" as api {
+  [API REST] as rest
+  [Orchestrateur Workflow] as wf
+  [Service IA Texte (LLM)] as llm
+  [Service IA Embeddings] as emb
+  [Service Vidéo (Pictory / moteur vidéo)] as video
+  [Service Publication (Connecteurs)] as pub
+}
+
+database "MySQL 8" as db
+cloud "Stockage vidéos\n(Cloud Object Storage)" as storage
+cloud "API OpenAI\n(GPT-4o / Embeddings / Moderation)" as openai
+cloud "API Pictory AI" as pictory
+cloud "API ElevenLabs\n(optionnel)" as eleven
+cloud "APIs Réseaux Sociaux\n(YouTube, LinkedIn, TikTok)" as socials
+
+user --> spa : Utilise l’interface
+spa --> rest : HTTPS (JSON)\nAuth + appels asynchrones
+
+rest --> wf : Déclenche/contrôle\nles étapes
+wf --> db : CRUD\n(workflow, statuts, historique)
+wf --> storage : Sauvegarde/lecture\nvidéos rendues
+
+wf --> openai : Prompts LLM\n+ embeddings + modération
+wf --> pictory : Génération vidéo\n(text/media → vidéo)
+wf --> eleven : Voix-off FR\n(si nécessaire)
+wf --> socials : Publication / planification\n+ récupération statut
+
+@enduml

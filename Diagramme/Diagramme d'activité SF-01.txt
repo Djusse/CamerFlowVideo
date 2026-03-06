@@ -1,0 +1,35 @@
+@startuml
+title Diagramme d’activité — SF-01 Ingestion & Analyse
+
+skinparam shadowing false
+skinparam dpi 160
+skinparam defaultFontName Arial
+skinparam defaultFontSize 14
+
+start
+:Utilisateur s'authentifie;
+:Créer / sélectionner un projet;
+
+:Choisir la source;
+if (Type de source ?) then (Fichier)
+  :Uploader PDF/DOCX/PPTX;
+  :Extraire texte + structure;
+elseif (URL)
+  :Saisir URL;
+  :Extraire contenu principal;
+else (Idée)
+  :Saisir idée / brief;
+endif
+
+:Paramétrer génération\n(durée 30–60s, format 9:16/16:9,\nplateformes, style, objectif);
+
+:Analyse sémantique + nettoyage;
+if (Contenu exploitable ?) then (Oui)
+  :Enregistrer contenu extrait\n+ paramètres + statut=INGESTED;
+  stop
+else (Non)
+  :Afficher erreur / avertissement;
+  :Demander correction source\nou réimport;
+  stop
+endif
+@enduml

@@ -1,0 +1,167 @@
+% Documentation améliorée du déploiement CamerFlowVideo
+% Corrections des erreurs de formatage et syntaxe
+
+\section{Configuration de l'environnement}
+
+\subsection{Étape 2 : Configuration du fichier .env}
+\begin{lstlisting}[language=bash,caption=Configuration du fichier .env]
+# Créer le fichier .env
+touch .env
+
+# Éditer le fichier avec les variables requises
+notepad .env
+\end{lstlisting}
+
+\subsection{Étape 3 : Lancement Docker Compose}
+\begin{lstlisting}[language=bash,caption=Déploiement des services]
+# Construire et démarrer tous les services
+docker-compose up -d --build
+
+# Vérifier la construction des images
+docker-compose ps
+\end{lstlisting}
+
+\subsection{Étape 4 : Vérification des conteneurs}
+\begin{lstlisting}[language=bash,caption=Vérification de l'état]
+# Vérifier que tous les conteneurs sont en cours d'exécution
+docker-compose ps
+
+# Afficher les logs en cas de problème
+docker-compose logs backend
+docker-compose logs frontend
+\end{lstlisting}
+
+\section{Accès aux services}
+
+Une fois le déploiement terminé, les services sont accessibles via :
+\begin{itemize}
+    \item \textbf{Frontend} : \texttt{http://localhost:5173}
+    \item \textbf{Backend API} : \texttt{http://localhost:8000}
+    \item \textbf{Documentation API} : \texttt{http://localhost:8000/docs}
+    \item \textbf{Console MinIO} : \texttt{http://localhost:9001}
+\end{itemize}
+
+\section{Vérifications post-déploiement}
+
+\subsection{Tests du frontend}
+\begin{lstlisting}[language=bash,caption=Tests frontend]
+# Vérifier l'accessibilité du frontend
+curl -I http://localhost:5173
+
+# Tester les routes principales
+curl http://localhost:5173/
+curl http://localhost:5173/login
+curl http://localhost:5173/projects
+\end{lstlisting}
+
+\subsection{Tests du backend}
+\begin{lstlisting}[language=bash,caption=Tests backend API]
+# Vérifier l'API FastAPI
+curl -I http://localhost:8000
+
+# Tester l'endpoint de santé
+curl http://localhost:8000/health
+
+# Tester la documentation
+curl http://localhost:8000/docs
+\end{lstlisting}
+
+\subsection{Tests MySQL}
+\begin{lstlisting}[language=bash,caption=Tests connexion MySQL]
+# Se connecter au conteneur MySQL
+docker exec -it camerflowvideo-mysql mysql -u root -p
+
+# Vérifier la base de données
+SHOW DATABASES;
+USE camerflowvideo;
+SHOW TABLES;
+\end{lstlisting}
+
+\subsection{Tests MinIO}
+\begin{lstlisting}[language=bash,caption=Tests MinIO]
+# Vérifier l'API MinIO
+curl -I http://localhost:9000
+
+# Accéder à la console via navigateur
+# http://localhost:9001
+# Login : minioadmin / ${MINIO_ROOT_PASSWORD}
+\end{lstlisting}
+
+\subsection{Tests OAuth YouTube}
+\begin{enumerate}
+    \item Créer un compte utilisateur dans l'application
+    \item Naviguer vers la page des connexions sociales
+    \item Cliquer sur "Connecter YouTube"
+    \item Vérifier la redirection vers Google OAuth
+    \item Confirmer l'autorisation et valider le retour dans l'application
+\end{enumerate}
+
+\subsection{Tests APIs externes}
+\begin{lstlisting}[language=bash,caption=Tests APIs externes]
+# Tester OpenAI (requiert une clé valide)
+curl -H "Authorization: Bearer ${OPENAI_API_KEY}" \
+     -H "Content-Type: application/json" \
+     -d '{"model": "gpt-4o-mini", "messages": [{"role": "user", "content": "Hello"}]}' \
+     https://api.openai.com/v1/chat/completions
+
+# Tester JSON2Video
+curl -H "Authorization: Bearer ${JSON2VIDEO_API_KEY}" \
+     -H "Content-Type: application/json" \
+     https://api.json2video.com/v1/voices
+\end{lstlisting}
+
+\section{Dépannage (Troubleshooting)}
+
+\subsection{Conteneur qui ne démarre pas}
+\begin{lstlisting}[language=bash,caption=Diagnostic conteneur]
+# Vérifier l'état des conteneurs
+docker-compose ps
+
+# Afficher les logs détaillés
+docker-compose logs [service_name]
+
+# Redémarrer un service spécifique
+docker-compose restart [service_name]
+
+# Reconstruire une image
+docker-compose build --no-cache [service_name]
+\end{lstlisting}
+
+\subsection{Problèmes MySQL courants}
+\begin{description}
+    \item[Erreur de connexion] Vérifier les variables d'environnement MYSQL\_* dans le fichier .env
+    \item[Base de données vide] S'assurer que le volume mysql\_data est correctement monté
+    \item[Permissions refusées] Vérifier que l'utilisateur MYSQL\_USER a les droits nécessaires
+\end{description}
+
+\subsection{Problèmes MinIO}
+\begin{lstlisting}[language=bash,caption=Résolution problèmes MinIO]
+# Recréer le bucket si nécessaire
+docker exec -it camerflowvideo-minio mc mb myminio/camerflowvideo
+
+# Réinitialiser les credentials
+docker-compose down -v
+docker-compose up -d
+\end{lstlisting}
+
+\subsection{Erreurs OAuth Google}
+\begin{description}
+    \item[Redirect URI mismatch] Vérifier que l'URI de redirection correspond exactement à celle configurée dans Google Cloud Console
+    \item[Client ID/Secret invalides] Confirmer que les identifiants OAuth sont corrects dans le fichier .env
+    \item[API non activée] S'assurer que YouTube Data API v3 est activée dans le projet Google Cloud
+\end{description}
+
+\subsection{Commandes de diagnostic Docker}
+\begin{lstlisting}[language=bash,caption=Commandes Docker]
+# Nettoyer les ressources Docker
+docker system prune -a
+
+# Vérifier l'utilisation des ressources
+docker stats
+
+# Inspecter un conteneur
+docker inspect [container_name]
+
+# Afficher les logs en temps réel
+docker-compose logs -f [service_name]
+\end{lstlisting}

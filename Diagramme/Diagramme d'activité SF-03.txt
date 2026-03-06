@@ -1,0 +1,39 @@
+@startuml
+title Diagramme d’activité — SF-03 Production Vidéo
+
+skinparam shadowing false
+skinparam dpi 160
+skinparam defaultFontName Arial
+skinparam defaultFontSize 14
+
+start
+:Charger script validé;
+
+:Préparer assets (médias, branding);\nlogo + couleurs + CTA;
+if (Voix-off via API vidéo ?) then (Oui)
+  :Demander génération vidéo\n(avec voix intégrée);
+else (Non)
+  :Générer voix-off FR (TTS);
+  :Assembler voix-off + timeline;
+  :Demander génération vidéo\n(avec audio fourni);
+endif
+
+:Ajouter / générer sous-titres;
+:Rendre MP4 (30–60s);
+:Stocker vidéo + métadonnées;
+:Prévisualiser vidéo;
+
+while (Vidéo validée ?) is (Non)
+  if (Régénérer vidéo ?) then (Oui)
+    :Ajuster paramètres / assets;
+    :Relancer génération vidéo;
+    :Prévisualiser vidéo;
+  else (Non)
+    :Retour à SF-02\n(changements script);
+    stop
+  endif
+endwhile (Oui)
+
+:Marquer statut=VIDEO_READY;
+stop
+@enduml

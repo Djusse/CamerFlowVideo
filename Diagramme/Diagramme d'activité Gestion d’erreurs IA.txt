@@ -1,0 +1,32 @@
+@startuml
+title Gestion d’erreurs IA — Retry contrôlé + Fallback Provider
+skinparam shadowing false
+
+start
+:Appel IA;
+if (Réponse OK ?) then (Oui)
+  :Valider format sortie;
+  if (Sortie conforme ?) then (Oui)
+    :Continuer workflow;
+  else (Non)
+    :Re-prompt (1 fois);
+    if (Conforme ?) then (Oui)
+      :Continuer;
+    else (Non)
+      :Fallback modèle/provider;
+      :Marquer étape FAILED;
+      :Notifier utilisateur;
+    endif
+  endif
+else (Non)
+  :Retry (max 2) + backoff;
+  if (Toujours KO ?) then (Oui)
+    :Fallback provider si disponible;
+    :Marquer étape FAILED;
+    :Message indisponibilité;
+  else (Non)
+    :Continuer;
+  endif
+endif
+stop
+@enduml

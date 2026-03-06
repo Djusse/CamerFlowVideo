@@ -1,0 +1,35 @@
+@startuml
+title Cas d’utilisation — SF-01 Ingestion & Analyse
+
+left to right direction
+skinparam shadowing false
+skinparam actorStyle awesome
+
+actor "Utilisateur" as U
+actor "OpenAI\n(Analyse sémantique)" as A
+
+rectangle "Module Ingestion & Analyse" {
+  usecase "S’authentifier" as UC_AUTH
+  usecase "Importer fichier\n(PDF/DOCX/PPTX)" as UC1
+  usecase "Importer par URL" as UC2
+  usecase "Saisir une idée / brief" as UC3
+  usecase "Paramétrer la génération" as UC5
+  usecase "Analyser le contenu\n(extraction & structuration)" as UC4
+}
+
+U --> UC1
+U --> UC2
+U --> UC3
+U --> UC5
+
+UC1 .> UC_AUTH : <<include>>
+UC2 .> UC_AUTH : <<include>>
+UC3 .> UC_AUTH : <<include>>
+UC5 .> UC_AUTH : <<include>>
+
+UC1 .> UC4 : <<include>>
+UC2 .> UC4 : <<include>>
+
+UC4 --> A
+
+@enduml

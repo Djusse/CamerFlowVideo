@@ -1,0 +1,31 @@
+@startuml
+title Cas d’utilisation — SF-02 Scénarisation & Validation
+
+left to right direction
+skinparam shadowing false
+skinparam actorStyle awesome
+
+actor "Utilisateur" as U
+actor "OpenAI\n(LLM)" as A
+
+rectangle "Module Scénarisation" {
+  usecase "S’authentifier" as UC_AUTH
+  usecase "Générer un script\n(structuré en scènes)" as UC6
+  usecase "Éditer / commenter le script" as UC7
+  usecase "Valider / refuser le script" as UC8
+}
+
+U --> UC6
+U --> UC7
+U --> UC8
+
+UC6 .> UC_AUTH : <<include>>
+UC7 .> UC_AUTH : <<include>>
+UC8 .> UC_AUTH : <<include>>
+
+UC6 .> UC7 : <<include>>
+UC7 .> UC8 : <<include>>
+
+UC6 --> A
+
+@enduml

@@ -1,0 +1,870 @@
+\documentclass[a4paper,12pt]{article}
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage[french]{babel}
+\usepackage{geometry}
+\usepackage{listings}
+\usepackage{verbatim}
+\usepackage{graphicx}
+\usepackage{array}
+\usepackage{booktabs}
+\usepackage{xcolor}
+
+\geometry{margin=2.5cm}
+
+% Configuration pour les listings de code
+\lstset{
+    basicstyle=\ttfamily\footnotesize,
+    breaklines=true,
+    frame=single,
+    backgroundcolor=\color{gray!10},
+    keywordstyle=\color{blue},
+    commentstyle=\color{green!50!black},
+    stringstyle=\color{red},
+    showstringspaces=false,
+    numbers=left,
+    numberstyle=\tiny\color{gray},
+    stepnumber=1,
+    numbersep=5pt
+}
+
+\title{Documentation Technique de Déploiement\\CamerFlowVideo}
+\author{Architecture et Ingénierie DevOps}
+\date{\today}
+
+\begin{document}
+
+\maketitle
+
+\tableofcontents
+\newpage
+
+\section{Présentation du système}
+
+\subsection{Objectif de CamerFlowVideo}
+CamerFlowVideo est une plateforme SaaS de génération et publication de vidéos assistées par intelligence artificielle. Le système permet aux utilisateurs de :
+\begin{itemize}
+    \item Uploader des documents sources (PDF, DOCX, URL)
+    \item Générer des scripts vidéo via GPT-4o-mini
+    \item Produire des vidéos via JSON2Video API
+    \item Publier automatiquement sur les réseaux sociaux (TikTok, LinkedIn, YouTube)
+\end{itemize}
+
+\subsection{Rôle de chaque composant}
+\begin{description}
+    \item[Frontend React] Interface utilisateur interactive pour la gestion des projets et l'édition de scripts
+    \item[Backend FastAPI] API RESTful pour la logique métier, l'orchestration des services et l'intégration OAuth
+    \item[MySQL] Base de données relationnelle pour la persistance des projets, utilisateurs et métadonnées
+    \item[MinIO] Stockage objet compatible S3 pour les vidéos générées et les assets
+    \item[APIs externes] Services tiers pour l'IA (OpenAI), la génération vidéo (JSON2Video) et l'authentification (Google OAuth)
+\end{description}
+
+\section{Architecture technique}
+
+\subsection{Frontend}
+L'interface utilisateur est développée en React avec Vite comme bundler. Le frontend communique avec le backend via des requêtes HTTP/REST et gère l'état local des formulaires et composants interactifs.
+
+\subsection{Backend FastAPI}
+Le backend implémente une architecture RESTful avec FastAPI, offrant :
+\begin{itemize}
+    \item Validation automatique des requêtes via Pydantic
+    \item Gestion asynchrone des opérations I/O intensives
+    \item Intégration OAuth 2.0 avec PKCE pour les réseaux sociaux
+    \item Orchestration des services externes (OpenAI, JSON2Video)
+\end{itemize}
+
+\subsection{Base de données MySQL}
+MySQL assure la persistance des données avec un schéma relationnel structuré :
+\begin{itemize}
+    \item Tables utilisateurs et gestion des rôles
+    \item Projets et versions de scripts
+    \item Versions vidéo et métadonnées de publication
+    \item Connexions OAuth et tokens chiffrés
+\end{itemize}
+
+\subsection{Stockage MinIO}
+MinIO fournit un stockage objet compatible S3 pour :
+\begin{itemize}
+    \item Vidéos générées (format MP4)
+    \item Assets temporaires lors du traitement
+    \item Branding personnalisé (logos, thèmes)
+\end{itemize}
+
+\subsection{APIs externes}
+\begin{description}
+    \item[OpenAI API] Génération de scripts vidéo via GPT-4o-mini
+    \item[JSON2Video API] Rendu vidéo à partir des scripts structurés
+    \item[Google OAuth] Authentification OAuth 2.0 pour YouTube et services Google
+\end{description}
+
+\subsection{Communication entre services}
+Les services communiquent via un réseau Docker isolé :
+\begin{itemize}
+    \item Frontend $\rightarrow$ Backend : HTTP sur port 8000
+    \item Backend $\rightarrow$ MySQL : TCP sur port 3306
+    \item Backend $\rightarrow$ MinIO : HTTP sur port 9000
+    \item Backend $\rightarrow$ APIs externes : HTTPS sortant
+\end{itemize}
+
+\section{Pré-requis pour le déploiement}
+
+\subsection{Configuration Windows Server}
+Le déploiement nécessite les composants suivants sur Windows Server :
+
+\subsubsection{Installation Docker Desktop pour Windows}
+\paragraph{Étape 1 : Téléchargement}
+\begin{itemize}
+    \item Visiter le site officiel : \texttt{https://www.docker.com/products/docker-desktop/}
+    \item Cliquer sur "Download for Windows"
+    \item Choisir la version "Windows with WSL 2"
+    \item Télécharger le fichier \texttt{Docker\ Desktop\ Installer.exe}
+\end{itemize}
+
+\paragraph{Étape 2 : Installation}
+\begin{enumerate}
+    \item Exécuter le fichier d'installation en tant qu'administrateur
+    \item Cocher "Use WSL 2 instead of Hyper-V" (recommandé)
+    \item Suivre les instructions de l'assistant d'installation
+    \item Redémarrer l'ordinateur si demandé
+\end{enumerate}
+
+\paragraph{Étape 3 : Configuration WSL 2}
+\begin{lstlisting}[language=bash,caption=Installation WSL 2]
+# Mettre à jour WSL
+wsl --update
+
+# Définir WSL 2 comme version par défaut
+wsl --set-default-version 2
+
+# Vérifier la version
+wsl --version
+\end{lstlisting}
+
+\paragraph{Étape 4 : Démarrage Docker Desktop}
+\begin{itemize}
+    \item Lancer Docker Desktop depuis le menu Démarrer
+    \item Accepter les termes du service
+    \item Attendre que le moteur Docker démarre (icône verte dans la barre des tâches)
+\end{itemize}
+
+\paragraph{Pré-requis système}
+\begin{itemize}
+    \item Windows 10 64-bit : Version 1903 ou supérieure (Build 18362 ou supérieure)
+    \item Windows 11 64-bit : Toutes versions
+    \item Mémoire RAM minimale : 8GB (recommandé 16GB)
+    \item Espace disque : 50GB disponibles
+    \item Virtualisation activée dans le BIOS
+\end{itemize}
+
+\paragraph{Vérification installation}
+\begin{lstlisting}[language=bash,caption=Vérification des composants]
+# Vérifier Docker
+docker --version
+
+# Vérifier Docker Compose
+docker-compose --version
+
+# Vérifier Git (si non installé)
+git --version
+
+# Tester Docker avec un conteneur hello-world
+docker run hello-world
+\end{lstlisting}
+
+\subsubsection{Installation Git pour Windows}
+Si Git n'est pas installé :
+\begin{itemize}
+    \item Télécharger depuis : \texttt{https://git-scm.com/download/win}
+    \item Exécuter l'installateur
+    \item Conserver les options par défaut recommandées
+    \item Valider l'installation avec : \texttt{git --version}
+\end{itemize}
+
+\subsection{Ports réseau}
+Les ports suivants doivent être disponibles sur le serveur :
+
+\begin{table}[h]
+\centering
+\begin{tabular}{|l|c|l|}
+\hline
+\textbf{Service} & \textbf{Port} & \textbf{Protocole} \\
+\hline
+Frontend & 5173 & HTTP \\
+Backend API & 8000 & HTTP \\
+MySQL & 3306 & TCP \\
+MinIO API & 9000 & HTTP \\
+MinIO Console & 9001 & HTTP \\
+\hline
+\end{tabular}
+\caption{Ports utilisés par les services}
+\end{table}
+
+\section{Structure des dépôts}
+
+\subsection{Dépôt Frontend}
+Le dépôt frontend contient l'interface utilisateur React :
+\begin{verbatim}
+camerflowvideo/
+├── src/
+│   ├── components/
+│   ├── pages/
+│   ├── api/
+│   └── context/
+├── public/
+├── package.json
+└── vite.config.js
+\end{verbatim}
+
+\subsection{Dépôt Backend}
+Le dépôt backend contient l'API FastAPI et la logique métier :
+\begin{verbatim}
+camerflowvideo_backend/
+├── app/
+│   ├── api/            # Endpoints API REST
+│   ├── models/         # Modèles de base de données
+│   ├── services/       # Logique métier et services externes
+│   ├── core/           # Configuration et utilitaires
+│   ├── crud/           # Opérations CRUD
+│   ├── schemas/        # Schémas Pydantic
+│   └── connectors/     # Connecteurs API externes
+│   └── main.py        # Point d'entrée FastAPI
+├── requirements.txt    # Dépendances Python
+├── Dockerfile         # Configuration Docker
+├── tests/             # Tests unitaires
+└── scripts/           # Scripts utilitaires
+\end{verbatim}
+
+\subsection{Interaction entre dépôts}
+Les deux dépôts sont déployés ensemble via Docker Compose. Le frontend est servi en développement par Vite, puis buildé pour la production. Le backend expose une API que le frontend consomme via des requêtes HTTP.
+
+\section{Configuration des variables d'environnement}
+
+\subsection{Variables requises}
+Les variables d'environnement suivantes doivent être configurées :
+
+\begin{lstlisting}[language=bash,caption=Fichier .env]
+# OpenAI Configuration
+OPENAI_API_KEY=sk-xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx
+OPENAI_MODEL=gpt-4o-mini
+
+# JSON2Video Configuration
+JSON2VIDEO_API_KEY=xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx
+
+# Google OAuth Configuration
+GOOGLE_CLIENT_ID=xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx.apps.googleusercontent.com
+GOOGLE_CLIENT_SECRET=GOCSPX-xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx
+
+# Database Configuration
+MYSQL_HOST=mysql
+MYSQL_USER=camerflow
+MYSQL_PASSWORD=xxxxxxxx
+MYSQL_DATABASE=camerflowvideo
+MYSQL_ROOT_PASSWORD=xxxxxxxx
+
+# MinIO Configuration
+MINIO_ROOT_USER=minioadmin
+MINIO_ROOT_PASSWORD=xxxxxxxx
+MINIO_BUCKET=camerflowvideo
+
+# Application Configuration
+\subsection{Utilisation des variables}
+\begin{description}
+    \item[OPENAI\_API\_KEY] Clé d'authentification pour l'API OpenAI. Utilisée par le service de génération de scripts via GPT-4o-mini. À obtenir depuis le dashboard OpenAI.
+    \item[OPENAI\_MODEL] Modèle OpenAI à utiliser pour la génération de scripts. \texttt{gpt-4o-mini} recommandé pour un bon équilibre performance/coût.
+    \item[JSON2VIDEO\_API\_KEY] Clé d'authentification pour l'API JSON2Video. Nécessaire pour le rendu vidéo à partir des scripts structurés. À obtenir depuis la console JSON2Video.
+    \item[GOOGLE\_CLIENT\_ID] Identifiant OAuth 2.0 de l'application Google. Configuré dans la Google Cloud Console pour l'authentification YouTube.
+    \item[GOOGLE\_CLIENT\_SECRET] Secret OAuth 2.0 correspondant au Client ID. Gardé confidentiel, utilisé pour échanger les codes d'autorisation contre des tokens d'accès.
+    \item[MYSQL\_HOST] Nom d'hôte du serveur MySQL. En Docker Compose, utiliser \texttt{mysql} (nom du service). En production, adapter selon l'infrastructure.
+    \item[MYSQL\_USER] Nom d'utilisateur MySQL pour l'application. Doit correspondre à l'utilisateur créé dans le conteneur MySQL.
+    \item[MYSQL\_PASSWORD] Mot de passe de l'utilisateur MySQL. Doit correspondre au mot de passe configuré dans le conteneur MySQL.
+    \item[MYSQL\_DATABASE] Nom de la base de données MySQL. Créée automatiquement au démarrage du conteneur MySQL.
+    \item[MYSQL\_ROOT\_PASSWORD] Mot de passe de l'utilisateur root MySQL. Utilisé pour l'administration et la création initiale de la base de données.
+    \item[MINIO\_ROOT\_USER] Nom d'utilisateur administrateur MinIO. Par défaut \texttt{minioadmin}, mais peut être personnalisé pour la sécurité.
+    \item[MINIO\_ROOT\_PASSWORD] Mot de passe administrateur MinIO. Doit être suffisamment complexe pour la sécurité en production.
+    \item[MINIO\_BUCKET] Nom du bucket MinIO pour stocker les vidéos. \texttt{camerflowvideo} par défaut, doit être unique au niveau global.
+    \item[SECRET\_KEY] Clé secrete pour le chiffrement des tokens JWT. Générer une chaîne aléatoire sécurisée (32+ caractères) pour la production.
+    \item[ENVIRONMENT] Environnement d'exécution. \texttt{production} pour le déploiement, \texttt{development} pour le debug local.
+    \item[DEBUG] Mode debug du backend. \texttt{false} en production pour des raisons de sécurité, \texttt{true} en développement.
+\end{description}
+
+\subsection{Obtention des clés API}
+\subsubsection{OpenAI API Key}
+\begin{enumerate}
+    \item Se connecter à \texttt{https://platform.openai.com}
+    \item Naviguer vers \textit{API Keys > Create new secret key}
+    \item Copier la clé (format : \texttt{sk-...})
+    \item Configurer la variable \texttt{OPENAI\_API\_KEY}
+\end{enumerate}
+
+\subsubsection{JSON2Video API Key}
+\begin{enumerate}
+    \item Se connecter à la console JSON2Video
+    \item Accéder à la section API/Developer
+    \item Générer une nouvelle clé API
+    \item Configurer la variable \texttt{JSON2VIDEO\_API\_KEY}
+\end{enumerate}
+
+\subsubsection{Google OAuth Credentials}
+\begin{enumerate}
+    \item Dans Google Cloud Console, créer un projet
+    \item Activer \textit{YouTube Data API v3} et \textit{Google OAuth2 API}
+    \item Créer des identifiants OAuth 2.0 (Web Application)
+    \item Configurer les URIs de redirection :
+    \begin{itemize}
+        \item \texttt{http://localhost:5173/auth/callback} (développement)
+        \item \texttt{http://votre-domaine.com/auth/callback} (production)
+    \end{itemize}
+    \item Copier le Client ID et le Client Secret
+\end{enumerate}
+
+\subsection{Gestion des clés API depuis le Frontend}
+CamerFlowVideo offre une interface complète pour gérer les clés API directement depuis l'interface utilisateur, sans nécessiter de modification manuelle des fichiers.
+
+\subsubsection{Interface de configuration}
+L'interface de gestion des clés API est accessible depuis la page \textit{Settings} du frontend :
+\begin{itemize}
+    \item \textbf{Diagnostic des services} : Affiche l'état de configuration de chaque service (CONFIGURÉ/NON CONFIGURÉ)
+    \item \textbf{Modification en temps réel} : Bouton d'édition (crayon) pour chaque service
+    \item \textbf{Persistance automatique} : Les modifications sont sauvegardées directement dans le fichier \texttt{.env}
+    \item \textbf{Feedback utilisateur} : Messages de confirmation ou d'erreur pour chaque opération
+\end{itemize}
+
+\subsubsection{Services configurables}
+\begin{table}[h]
+\centering
+\begin{tabular}{|l|l|p{6cm}|}
+\hline
+\textbf{Service} & \textbf{Type} & \textbf{Champs modifiables} \\
+\hline
+OpenAI (GPT) & API & Clé API \\
+OpenAI Sora & API & Clé API \\
+JSON2Video & API & Clé API \\
+YouTube & OAuth 2.0 & Client ID, Client Secret \\
+LinkedIn & OAuth 2.0 & Client ID, Client Secret \\
+TikTok & OAuth 2.0 & Client ID, Client Secret \\
+\hline
+\end{tabular}
+\caption{Services configurables depuis l'interface frontend}
+\end{table}
+
+\subsubsection{Workflow de configuration}
+\begin{enumerate}
+    \item \textbf{Accès} : Naviguer vers \textit{Settings > Diagnostic des services d'API externes}
+    \item \textbf{Sélection} : Cliquer sur le bouton d'édition (icône crayon) du service souhaité
+    \item \textbf{Saisie} : Entrer la nouvelle clé API ou les identifiants OAuth dans les champs appropriés
+    \item \textbf{Validation} : Cliquer sur \textit{Valider} pour sauvegarder
+    \item \textbf{Persistance} : Les modifications sont automatiquement écrites dans le fichier \texttt{.env}
+    \item \textbf{Feedback} : Message de confirmation indique si la persistance a réussi
+\end{enumerate}
+
+\subsubsection{Persistance des modifications}
+\paragraph{Mécanisme de persistance}
+Lors de la validation, le système effectue les opérations suivantes :
+\begin{enumerate}
+    \item \textbf{Mise à jour en session} : Les variables d'environnement sont mises à jour immédiatement
+    \item \textbf{Lecture du fichier .env} : Le fichier \texttt{.env} existant est lu pour préserver les autres variables
+    \item \textbf{Mise à jour ciblée} : Seules les variables modifiées sont mises à jour dans le fichier
+    \item \textbf{Préservation} : Les commentaires et autres variables restent inchangés
+    \item \textbf{Création automatique} : Si le fichier \texttt{.env} n'existe pas, il est créé
+\end{enumerate}
+
+\paragraph{Avantages de la persistance}
+\begin{itemize}
+    \item \textbf{Durabilité} : Les modifications survivent aux redémarrages des conteneurs
+    \item \textbf{Accessibilité} : Plus besoin d'accès SSH pour modifier les clés API
+    \item \textbf{Sécurité} : Les modifications sont effectuées via l'interface authentifiée
+    \item \textbf{Traçabilité} : Les modifications sont loguées dans le backend
+    \item \textbf{Flexibilité} : Possibilité de modifier les clés en production sans interruption
+\end{itemize}
+
+\subsubsection{Messages de feedback}
+L'interface fournit des messages clairs pour informer l'utilisateur :
+\begin{itemize}
+    \item \textcolor{green}{✅ Configuration mise à jour et persistée dans le fichier .env !}
+    \item \textcolor{orange}{⚠️ Configuration mise à jour pour la session (erreur de persistance .env)}
+    \item \textcolor{red}{❌ Erreur lors de la mise à jour de la configuration.}
+    \item \textcolor{blue}{💡 Les modifications sont automatiquement sauvegardées dans le fichier .env pour une persistance permanente.}
+\end{itemize}
+
+\subsubsection{Sécurité et bonnes pratiques}
+\begin{itemize}
+    \item \textbf{Authentification requise} : Seuls les utilisateurs authentifiés peuvent modifier les clés
+    \item \textbf{Champs sécurisés} : Les champs de type mot de passe cachent les valeurs saisies
+    \item \textbf{Validation} : Les clés sont validées lors de la sauvegarde
+    \item \textbf{Isolation} : Chaque service peut être configuré indépendamment
+    \item \textbf{Rollback} : En cas d'erreur, les modifications ne sont pas appliquées
+\end{itemize}
+
+\section{Configuration MySQL}
+
+\subsection{Service MySQL}
+\begin{lstlisting}[language=yaml,caption=Service MySQL dans docker-compose.yml]
+mysql:
+  image: mysql:8.0
+  container_name: camerflowvideo-mysql
+  restart: unless-stopped
+  environment:
+    MYSQL_ROOT_PASSWORD: ${MYSQL_ROOT_PASSWORD}
+    MYSQL_DATABASE: ${MYSQL_DATABASE}
+    MYSQL_USER: ${MYSQL_USER}
+    MYSQL_PASSWORD: ${MYSQL_PASSWORD}
+  ports:
+    - "3306:3306"
+  volumes:
+    - mysql_data:/var/lib/mysql
+    - ./init.sql:/docker-entrypoint-initdb.d/init.sql
+  networks:
+    - camerflowvideo-network
+\end{lstlisting}
+
+\subsection{Persistance des données}
+Les données MySQL sont persistées via un volume Docker nommé \texttt{mysql\_data}, assurant la conservation des données lors des redémarrages de conteneurs.
+
+\subsection{Connexion FastAPI}
+Le backend se connecte à MySQL via SQLAlchemy avec une chaîne de connexion configurée :
+\begin{lstlisting}[language=python,caption=Connexion database]
+DATABASE_URL=mysql+pymysql://${MYSQL_USER}:${MYSQL_PASSWORD}@${MYSQL_HOST}:3306/${MYSQL_DATABASE}
+\end{lstlisting}
+
+\section{Configuration MinIO}
+
+\subsection{Service MinIO}
+MinIO est déployé avec deux services : l'API et la console d'administration :
+
+\begin{lstlisting}[language=yaml,caption=Services MinIO dans docker-compose.yml]
+minio:
+  image: minio/minio:latest
+  container_name: camerflowvideo-minio
+  restart: unless-stopped
+  command: server /data --console-address ":9001"
+  environment:
+    MINIO_ROOT_USER: ${MINIO_ROOT_USER}
+    MINIO_ROOT_PASSWORD: ${MINIO_ROOT_PASSWORD}
+  ports:
+    - "9000:9000"
+    - "9001:9001"
+  volumes:
+    - minio_data:/data
+  networks:
+    - camerflowvideo-network
+
+minio-setup:
+  image: minio/mc:latest
+  depends_on:
+    - minio
+  entrypoint: >
+    /bin/sh -c "
+    /usr/bin/mc alias set myminio http://minio:9000 ${MINIO_ROOT_USER} ${MINIO_ROOT_PASSWORD};
+    /usr/bin/mc mb myminio/${MINIO_BUCKET} --ignore-existing;
+    /usr/bin/mc policy set public myminio/${MINIO_BUCKET};
+    exit 0;
+    "
+  networks:
+    - camerflowvideo-network
+\end{lstlisting}
+
+\subsection{Configuration des buckets}
+Le bucket \texttt{camerflowvideo} est créé automatiquement avec une politique publique pour permettre l'accès aux vidéos générées.
+
+\section{Configuration OAuth Google / YouTube}
+
+\subsection{Création du projet Google Cloud}
+\begin{enumerate}
+    \item Se connecter à la Google Cloud Console
+    \item Créer un nouveau projet ou sélectionner un projet existant
+    \item Activer les APIs nécessaires :
+    \begin{itemize}
+        \item YouTube Data API v3
+        \item Google OAuth2 API
+    \end{itemize}
+\end{enumerate}
+
+\subsection{Configuration OAuth 2.0}
+\begin{enumerate}
+    \item Dans la console Google Cloud, naviguer vers \textit{APIs \& Services > Credentials}
+    \item Créer de nouvelles identifiants OAuth 2.0
+    \item Configurer les types d'application autorisés : \textit{Web application}
+    \item Ajouter les URIs de redirection autorisées :
+    \begin{lstlisting}[language=text,caption=URIs de redirection OAuth]
+http://localhost:5173/auth/callback
+http://localhost:8000/auth/callback
+\end{lstlisting}
+\end{enumerate}
+
+\subsection{Intégration dans le backend}
+Les identifiants OAuth sont configurés via les variables d'environnement et utilisés par le service OAuth pour :
+\begin{itemize}
+    \item Initialiser le flux d'authentification
+    \item Échanger les codes d'autorisation contre des tokens d'accès
+    \item Rafraîchir les tokens expirés
+    \item Accéder aux APIs YouTube au nom de l'utilisateur
+\end{itemize}
+
+\section{Docker Compose}
+
+\subsection{Configuration complète}
+Le fichier \texttt{docker-compose.yml} orchestre l'ensemble des services :
+
+\begin{lstlisting}[language=yaml,caption=docker-compose.yml complet]
+version: '3.8'
+
+services:
+  frontend:
+    build:
+      context: ./camerflowvideo
+      dockerfile: Dockerfile
+    container_name: camerflowvideo-frontend
+    restart: unless-stopped
+    ports:
+      - "5173:5173"
+    environment:
+      - VITE_API_URL=http://localhost:8000
+    depends_on:
+      - backend
+    networks:
+      - camerflowvideo-network
+
+  backend:
+    build:
+      context: ./camerflowvideo_backend
+      dockerfile: Dockerfile
+    container_name: camerflowvideo-backend
+    restart: unless-stopped
+    ports:
+      - "8000:8000"
+    environment:
+      - DATABASE_URL=mysql+pymysql://${MYSQL_USER}:${MYSQL_PASSWORD}@mysql:3306/${MYSQL_DATABASE}
+      - OPENAI_API_KEY=${OPENAI_API_KEY}
+      - JSON2VIDEO_API_KEY=${JSON2VIDEO_API_KEY}
+      - GOOGLE_CLIENT_ID=${GOOGLE_CLIENT_ID}
+      - GOOGLE_CLIENT_SECRET=${GOOGLE_CLIENT_SECRET}
+      - MINIO_ENDPOINT=http://minio:9000
+      - MINIO_ACCESS_KEY=${MINIO_ROOT_USER}
+      - MINIO_SECRET_KEY=${MINIO_ROOT_PASSWORD}
+      - MINIO_BUCKET=${MINIO_BUCKET}
+    depends_on:
+      - mysql
+      - minio
+    networks:
+      - camerflowvideo-network
+
+  mysql:
+    image: mysql:8.0
+    container_name: camerflowvideo-mysql
+    restart: unless-stopped
+    environment:
+      MYSQL_ROOT_PASSWORD: ${MYSQL_ROOT_PASSWORD}
+      MYSQL_DATABASE: ${MYSQL_DATABASE}
+      MYSQL_USER: ${MYSQL_USER}
+      MYSQL_PASSWORD: ${MYSQL_PASSWORD}
+    ports:
+      - "3306:3306"
+    volumes:
+      - mysql_data:/var/lib/mysql
+    networks:
+      - camerflowvideo-network
+
+  minio:
+    image: minio/minio:latest
+    container_name: camerflowvideo-minio
+    restart: unless-stopped
+    command: server /data --console-address ":9001"
+    environment:
+      MINIO_ROOT_USER: ${MINIO_ROOT_USER}
+      MINIO_ROOT_PASSWORD: ${MINIO_ROOT_PASSWORD}
+    ports:
+      - "9000:9000"
+      - "9001:9001"
+    volumes:
+      - minio_data:/data
+    networks:
+      - camerflowvideo-network
+
+volumes:
+  mysql_data:
+  minio_data:
+
+networks:
+  camerflowvideo-network:
+    driver: bridge
+\end{lstlisting}
+
+\subsection{Description des services}
+\begin{description}
+    \item[Frontend] Conteneur React servi par Vite, exposé sur le port 5173
+    \item[Backend] API FastAPI avec Uvicorn, exposée sur le port 8000
+    \item[MySQL] Base de données MySQL 8.0 avec persistance des données
+    \item[MinIO] Stockage objet compatible S3 avec console d'administration
+\end{description}
+
+\section{Procédure complète de déploiement}
+
+\subsection{Étape 1 : Clonage des dépôts}
+\begin{lstlisting}[language=bash,caption=Clonage des dépôts]
+# Créer le répertoire de déploiement
+mkdir camerflowvideo-deployment
+cd camerflowvideo-deployment
+
+# Cloner le dépôt frontend
+git clone https://github.com/username/camerflowvideo.git
+
+# Cloner le dépôt backend  
+git clone https://github.com/username/camerflowvideo_backend.git
+\end{lstlisting}
+
+\subsection{Étape 2 : Configuration de l'environnement}
+\begin{lstlisting}[language=bash,caption=Configuration .env]
+# Créer le fichier .env
+touch .env
+
+# Éditer le fichier avec les variables requises
+notepad .env
+\end{lstlisting}
+
+\subsection{Étape 3 : Lancement Docker Compose}
+\begin{lstlisting}[language=bash,caption=Déploiement des services]
+# Construire et démarrer tous les services
+docker-compose up -d --build
+
+# Vérifier la construction des images
+docker-compose ps
+\end{lstlisting}
+
+\subsection{Étape 4 : Vérification des conteneurs}
+\begin{lstlisting}[language=bash,caption=Vérification de l'état]
+# Vérifier que tous les conteneurs sont en cours d'exécution
+docker-compose ps
+
+# Afficher les logs en cas de problème
+docker-compose logs backend
+docker-compose logs frontend
+\end{lstlisting}
+
+\subsection{Étape 5 : Accès aux services}
+Une fois le déploiement terminé, les services sont accessibles via :
+\begin{itemize}
+    \item Frontend : \texttt{http://localhost:5173}
+    \item Backend API : \texttt{http://localhost:8000}
+    \item Documentation API : \texttt{http://localhost:8000/docs}
+    \item Console MinIO : \texttt{http://localhost:9001}
+\end{itemize}
+
+\section{Vérifications post-déploiement}
+
+\subsection{Tests du frontend}
+\begin{lstlisting}[language=bash,caption=Tests frontend]
+# Vérifier l'accessibilité du frontend
+curl -I http://localhost:5173
+
+# Tester les routes principales
+curl http://localhost:5173/
+curl http://localhost:5173/login
+curl http://localhost:5173/projects
+\end{lstlisting}
+
+\subsection{Tests du backend}
+\begin{lstlisting}[language=bash,caption=Tests backend API]
+# Vérifier l'API FastAPI
+curl -I http://localhost:8000
+
+# Tester l'endpoint de santé
+curl http://localhost:8000/health
+
+# Tester la documentation
+curl http://localhost:8000/docs
+\end{lstlisting}
+
+\subsection{Tests MySQL}
+\begin{lstlisting}[language=bash,caption=Tests connexion MySQL]
+# Se connecter au conteneur MySQL
+docker exec -it camerflowvideo-mysql mysql -u root -p
+
+# Vérifier la base de données
+SHOW DATABASES;
+USE camerflowvideo;
+SHOW TABLES;
+\end{lstlisting}
+
+\subsection{Tests MinIO}
+\begin{lstlisting}[language=bash,caption=Tests MinIO]
+# Vérifier l'API MinIO
+curl -I http://localhost:9000
+
+# Accéder à la console via navigateur
+# http://localhost:9001
+# Login : minioadmin / [MINIO_ROOT_PASSWORD]
+\end{lstlisting}
+
+\subsection{Tests OAuth YouTube}
+\begin{enumerate}
+    \item Créer un compte utilisateur dans l'application
+    \item Naviguer vers la page des connexions sociales
+    \item Cliquer sur "Connecter YouTube"
+    \item Vérifier la redirection vers Google OAuth
+    \item Confirmer l'autorisation et valider le retour dans l'application
+\end{enumerate}
+
+\subsection{Tests APIs externes}
+\begin{lstlisting}[language=bash,caption=Tests APIs externes]
+# Tester OpenAI (requiert une clé valide)
+curl -H "Authorization: Bearer ${OPENAI_API_KEY}" \
+     -H "Content-Type: application/json" \
+     -d '{"model":"gpt-4o-mini","messages":[{"role":"user","content":"Hello"}]}' \
+     https://api.openai.com/v1/chat/completions
+
+# Tester JSON2Video
+curl -H "Authorization: Bearer ${JSON2VIDEO_API_KEY}" \
+     -H "Content-Type: application/json" \
+     https://api.json2video.com/v1/voices
+\end{lstlisting}
+
+\section{Dépannage (Troubleshooting)}
+
+\subsection{Conteneur qui ne démarre pas}
+\begin{lstlisting}[language=bash,caption=Diagnostic conteneur]
+# Vérifier l'état des conteneurs
+docker-compose ps
+
+# Afficher les logs détaillés
+docker-compose logs [service_name]
+
+# Redémarrer un service spécifique
+docker-compose restart [service_name]
+
+# Reconstruire une image
+docker-compose build --no-cache [service_name]
+\end{lstlisting}
+
+\subsection{Problèmes MySQL courants}
+\begin{description}
+    \item[Erreur de connexion] Vérifier les variables d'environnement MYSQL\_* dans le fichier .env
+    \item[Base de données vide] S'assurer que le volume mysql\_data est correctement monté
+    \item[Permissions refusées] Vérifier que l'utilisateur MYSQL\_USER a les droits nécessaires
+\end{description}
+
+\subsection{Problèmes MinIO}
+\begin{lstlisting}[language=bash,caption=Résolution problèmes MinIO]
+# Recréer le bucket si nécessaire
+docker exec -it camerflowvideo-minio mc mb myminio/camerflowvideo
+
+# Réinitialiser les credentials
+docker-compose down -v
+docker-compose up -d
+\end{lstlisting}
+
+\subsection{Erreurs OAuth Google}
+\begin{description}
+    \item[Redirect URI mismatch] Vérifier que l'URI de redirection correspond exactement à celle configurée dans Google Cloud Console
+    \item[Client ID/Secret invalides] Confirmer que les identifiants OAuth sont corrects dans le fichier .env
+    \item[API non activée] S'assurer que YouTube Data API v3 est activée dans le projet Google Cloud
+\end{description}
+
+\subsection{Erreurs Docker}
+\begin{lstlisting}[language=bash,caption=Commandes de diagnostic Docker]
+# Nettoyer les ressources Docker
+docker system prune -a
+
+# Vérifier l'utilisation des ressources
+docker stats
+
+# Inspecter un conteneur
+docker inspect [container_name]
+\end{lstlisting}
+
+\section{Recommandations de sécurité}
+
+\subsection{Gestion des secrets}
+\begin{itemize}
+    \item Ne jamais inclure le fichier .env dans le contrôle de version
+    \item Utiliser des variables d'environnement système pour les environnements de production
+    \item Considérer l'utilisation de Docker Secrets pour les déploiements avancés
+    \item Faire une rotation régulière des clés API et secrets OAuth
+\end{itemize}
+
+\subsection{Protection du fichier .env}
+\begin{lstlisting}[language=bash,caption=Sécurisation .env]
+# Ajouter .env au .gitignore
+echo ".env" >> .gitignore
+
+# Définir les permissions restrictives
+chmod 600 .env
+
+# Vérifier les permissions
+ls -la .env
+\end{lstlisting}
+
+\subsection{Sauvegarde de la base de données}
+\begin{lstlisting}[language=bash,caption=Script de sauvegarde MySQL]
+#!/bin/bash
+# backup_mysql.sh
+
+DATE=$(date +%Y%m%d_%H%M%S)
+BACKUP_FILE="camerflowvideo_backup_${DATE}.sql"
+
+docker exec camerflowvideo-mysql mysqldump \
+    -u root -p${MYSQL_ROOT_PASSWORD} \
+    ${MYSQL_DATABASE} > ${BACKUP_FILE}
+
+echo "Sauvegarde créée : ${BACKUP_FILE}"
+\end{lstlisting}
+
+\subsection{Sauvegarde MinIO}
+\begin{lstlisting}[language=bash,caption=Script de sauvegarde MinIO]
+#!/bin/bash
+# backup_minio.sh
+
+DATE=$(date +%Y%m%d_%H%M%S)
+BACKUP_DIR="minio_backup_${DATE}"
+
+mkdir -p ${BACKUP_DIR}
+
+# Synchroniser le bucket MinIO localement
+docker exec camerflowvideo-minio mc mirror \
+    myminio/camerflowvideo /data/backup/${BACKUP_DIR}
+
+echo "Sauvegarde MinIO créée : ${BACKUP_DIR}"
+\end{lstlisting}
+
+\section{Améliorations futures}
+
+\subsection{Reverse proxy et HTTPS}
+\begin{itemize}
+    \item Déployer Nginx ou Traefik comme reverse proxy
+    \item Configurer des certificats SSL/TLS avec Let's Encrypt
+    \item Terminaison SSL au niveau du reverse proxy
+    \item Configuration des en-têtes de sécurité HTTP
+\end{itemize}
+
+\subsection{Nom de domaine}
+\begin{itemize}
+    \item Configuration DNS pour pointer vers le serveur
+    \item Mise à jour des URIs de redirection OAuth
+    \item Configuration des CORS pour le nouveau domaine
+    \item Mise à jour des variables d'environnement
+\end{itemize}
+
+\subsection{CI/CD}
+\begin{itemize}
+    \item Configuration de GitHub Actions pour le build automatique
+    \item Tests automatisés à chaque push
+    \item Déploiement automatique en staging/production
+    \item Monitoring et alerting intégrés
+\end{itemize}
+
+\subsection{Monitoring}
+\begin{itemize}
+    \item Déploiement de Prometheus pour la métrique
+    \item Configuration de Grafana pour les tableaux de bord
+    \item Logs centralisés avec ELK Stack ou Loki
+    \item Alerting sur les métriques critiques
+\end{itemize}
+
+\subsection{Scalabilité}
+\begin{itemize}
+    \item Configuration du load balancing pour le frontend
+    \item Scaling horizontal du backend avec Docker Swarm ou Kubernetes
+    \item Configuration de MySQL en cluster ou master-slave
+    \item Distribution MinIO avec mode cluster
+\end{itemize}
+
+\end{document}

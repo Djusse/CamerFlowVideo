@@ -1,0 +1,43 @@
+@startuml
+title Séquence IA — Script → Vidéo → Post (avec validations)
+
+skinparam shadowing false
+skinparam linetype ortho
+
+actor "Utilisateur" as U
+participant "Backend\nWorkflow" as BE
+participant "Moderation" as MOD
+participant "LLM\n(GPT-4o ou alt.)" as LLM
+participant "Video Provider\n(Pictory ou Sora)" as VID
+database "MySQL" as DB
+entity "Object Storage" as ST
+
+U -> BE : Lancer génération (params + source)
+BE -> MOD : moderate(source/brief)
+MOD --> BE : OK / KO
+
+alt KO
+  BE --> U : Erreur + demande correction
+else OK
+  BE -> LLM : generate_script(structure + contraintes)
+  LLM --> BE : script structuré
+  BE -> DB : save ScriptVersion(v1)
+  BE --> U : afficher script (validation 1)
+
+  U -> BE : Valider script / modifier
+  BE -> DB : save version + statut
+
+  BE -> VID : render_video(script, format, branding)
+  VID --> BE : video_url / payload
+  BE -> ST : store(video)
+  ST --> BE : url final
+  BE -> DB : save VideoVersion(v1)
+  BE --> U : preview vidéo (validation 2)
+
+  U -> BE : Valider vidéo
+  BE -> LLM : generate_post(platform)
+  LLM --> BE : texte publication
+  BE -> DB : save PublicationDraft
+  BE --> U : prêt à publier / planifier
+end
+@enduml

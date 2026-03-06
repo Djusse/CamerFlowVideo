@@ -1,0 +1,73 @@
+\babel@toc {french}{}\relax 
+\contentsline {section}{\numberline {1}Présentation du système}{3}{}%
+\contentsline {subsection}{\numberline {1.1}Objectif de CamerFlowVideo}{3}{}%
+\contentsline {subsection}{\numberline {1.2}Rôle de chaque composant}{3}{}%
+\contentsline {section}{\numberline {2}Architecture technique}{3}{}%
+\contentsline {subsection}{\numberline {2.1}Frontend}{3}{}%
+\contentsline {subsection}{\numberline {2.2}Backend FastAPI}{3}{}%
+\contentsline {subsection}{\numberline {2.3}Base de données MySQL}{3}{}%
+\contentsline {subsection}{\numberline {2.4}Stockage MinIO}{4}{}%
+\contentsline {subsection}{\numberline {2.5}APIs externes}{4}{}%
+\contentsline {subsection}{\numberline {2.6}Communication entre services}{4}{}%
+\contentsline {section}{\numberline {3}Pré-requis pour le déploiement}{4}{}%
+\contentsline {subsection}{\numberline {3.1}Configuration Windows Server}{4}{}%
+\contentsline {subsubsection}{\numberline {3.1.1}Installation Docker Desktop pour Windows}{4}{}%
+\contentsline {paragraph}{Étape 1 : Téléchargement}{4}{}%
+\contentsline {paragraph}{Étape 2 : Installation}{4}{}%
+\contentsline {paragraph}{Étape 3 : Configuration WSL 2}{4}{}%
+\contentsline {paragraph}{Étape 4 : Démarrage Docker Desktop}{5}{}%
+\contentsline {paragraph}{Pré-requis système}{5}{}%
+\contentsline {paragraph}{Vérification installation}{5}{}%
+\contentsline {subsubsection}{\numberline {3.1.2}Installation Git pour Windows}{5}{}%
+\contentsline {subsection}{\numberline {3.2}Ports réseau}{5}{}%
+\contentsline {section}{\numberline {4}Structure des dépôts}{5}{}%
+\contentsline {subsection}{\numberline {4.1}Dépôt Frontend}{5}{}%
+\contentsline {subsection}{\numberline {4.2}Dépôt Backend}{6}{}%
+\contentsline {subsection}{\numberline {4.3}Interaction entre dépôts}{6}{}%
+\contentsline {section}{\numberline {5}Configuration des variables d'environnement}{6}{}%
+\contentsline {subsection}{\numberline {5.1}Variables requises}{6}{}%
+\contentsline {subsection}{\numberline {5.2}Utilisation des variables}{7}{}%
+\contentsline {section}{\numberline {6}Configuration MySQL}{7}{}%
+\contentsline {subsection}{\numberline {6.1}Conteneur MySQL}{7}{}%
+\contentsline {subsection}{\numberline {6.2}Persistance des données}{8}{}%
+\contentsline {subsection}{\numberline {6.3}Connexion FastAPI}{8}{}%
+\contentsline {section}{\numberline {7}Configuration MinIO}{8}{}%
+\contentsline {subsection}{\numberline {7.1}Service MinIO}{8}{}%
+\contentsline {subsection}{\numberline {7.2}Configuration des buckets}{9}{}%
+\contentsline {section}{\numberline {8}Configuration OAuth Google / YouTube}{9}{}%
+\contentsline {subsection}{\numberline {8.1}Création du projet Google Cloud}{9}{}%
+\contentsline {subsection}{\numberline {8.2}Configuration OAuth 2.0}{9}{}%
+\contentsline {subsection}{\numberline {8.3}Intégration dans le backend}{9}{}%
+\contentsline {section}{\numberline {9}Docker Compose}{9}{}%
+\contentsline {subsection}{\numberline {9.1}Configuration complète}{9}{}%
+\contentsline {subsection}{\numberline {9.2}Description des services}{11}{}%
+\contentsline {section}{\numberline {10}Procédure complète de déploiement}{11}{}%
+\contentsline {subsection}{\numberline {10.1}Étape 1 : Clonage des dépôts}{11}{}%
+\contentsline {subsection}{\numberline {10.2}Étape 2 : Configuration de l'environnement}{11}{}%
+\contentsline {subsection}{\numberline {10.3}Étape 3 : Lancement Docker Compose}{12}{}%
+\contentsline {subsection}{\numberline {10.4}Étape 4 : Vérification des conteneurs}{12}{}%
+\contentsline {subsection}{\numberline {10.5}Étape 5 : Accès aux services}{12}{}%
+\contentsline {section}{\numberline {11}Vérifications post-déploiement}{12}{}%
+\contentsline {subsection}{\numberline {11.1}Tests du frontend}{12}{}%
+\contentsline {subsection}{\numberline {11.2}Tests du backend}{13}{}%
+\contentsline {subsection}{\numberline {11.3}Tests MySQL}{13}{}%
+\contentsline {subsection}{\numberline {11.4}Tests MinIO}{13}{}%
+\contentsline {subsection}{\numberline {11.5}Tests OAuth YouTube}{13}{}%
+\contentsline {subsection}{\numberline {11.6}Tests APIs externes}{13}{}%
+\contentsline {section}{\numberline {12}Dépannage (Troubleshooting)}{14}{}%
+\contentsline {subsection}{\numberline {12.1}Conteneur qui ne démarre pas}{14}{}%
+\contentsline {subsection}{\numberline {12.2}Problèmes MySQL courants}{14}{}%
+\contentsline {subsection}{\numberline {12.3}Problèmes MinIO}{14}{}%
+\contentsline {subsection}{\numberline {12.4}Erreurs OAuth Google}{14}{}%
+\contentsline {subsection}{\numberline {12.5}Erreurs Docker}{15}{}%
+\contentsline {section}{\numberline {13}Recommandations de sécurité}{15}{}%
+\contentsline {subsection}{\numberline {13.1}Gestion des secrets}{15}{}%
+\contentsline {subsection}{\numberline {13.2}Protection du fichier .env}{15}{}%
+\contentsline {subsection}{\numberline {13.3}Sauvegarde de la base de données}{15}{}%
+\contentsline {subsection}{\numberline {13.4}Sauvegarde MinIO}{16}{}%
+\contentsline {section}{\numberline {14}Améliorations futures}{16}{}%
+\contentsline {subsection}{\numberline {14.1}Reverse proxy et HTTPS}{16}{}%
+\contentsline {subsection}{\numberline {14.2}Nom de domaine}{16}{}%
+\contentsline {subsection}{\numberline {14.3}CI/CD}{16}{}%
+\contentsline {subsection}{\numberline {14.4}Monitoring}{16}{}%
+\contentsline {subsection}{\numberline {14.5}Scalabilité}{17}{}%
