@@ -137,6 +137,7 @@ junit.xml
 *.orig
 
 # Specific to CamerFlowVideo project
+bobi/
 bobi/tmp/
 videos_list.txt
 db_check.txt
@@ -153,3 +154,11 @@ backend_latest_log.txt
 backend_logs.txt
 tmp-logs.txt
 tmp-logs-utf8.txt
+
+# Project directories (keep only specific files)
+Documentation/
+!Documentation/Rapport_de_déploiement.tex
+!Documentation/Rapport_de_déploiement.pdf
+Diagramme/
+!Diagramme/*.png
+!Diagramme/*.txt
