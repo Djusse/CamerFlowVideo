@@ -1,0 +1,102 @@
+time="2026-03-06T20:58:16+01:00" level=warning msg="D:\\Ecole\\UCAC ICAM\\X3\\STAGE\\Livrables\\MegaFlowVideo\\docker-compose.yml: the attribute `version` is obsolete, it will be ignored, please remove it to avoid potential confusion"
+
+camerflowvideo-backend  | INFO:     Waiting for application startup.
+camerflowvideo-backend  | INFO:     Application startup complete.
+camerflowvideo-backend  | INFO:     Will watch for changes in these directories: ['/app']
+camerflowvideo-backend  | INFO:     Uvicorn running on http://0.0.0.0:8000 (Press CTRL+C to quit)
+camerflowvideo-backend  | INFO:     Started reloader process [1] using StatReload
+camerflowvideo-backend  | INFO:     Started server process [9]
+camerflowvideo-backend  | INFO:     Waiting for application startup.
+camerflowvideo-backend  | INFO:     Application startup complete.
+camerflowvideo-backend  | [VideoProvider] Initialisation du fournisseur par dÃ©faut : JSON2VIDEO
+camerflowvideo-backend  | âœ… Tables de la base de donnÃ©es vÃ©rifiÃ©es/crÃ©Ã©es
+camerflowvideo-backend  | âœ… Base de donnÃ©es initialisÃ©e au dÃ©marrage
+camerflowvideo-backend  | âœ… Politique public-read appliquÃ©e sur camerflowvideo/branding/*
+camerflowvideo-backend  | INFO:     172.19.0.5:52904 - "GET /projects/ HTTP/1.1" 200 OK
+camerflowvideo-backend  | INFO:     172.19.0.5:52918 - "GET /monitor/stats HTTP/1.1" 200 OK
+camerflowvideo-backend  | INFO:     172.19.0.5:52932 - "GET /users/me HTTP/1.1" 200 OK
+camerflowvideo-backend  | INFO:     172.19.0.5:52934 - "GET /projects/ HTTP/1.1" 200 OK
+camerflowvideo-backend  | INFO:     172.19.0.5:52940 - "GET /monitor/stats HTTP/1.1" 200 OK
+camerflowvideo-backend  | INFO:     172.19.0.5:52942 - "GET /users/me HTTP/1.1" 200 OK
+camerflowvideo-backend  | INFO:     Will watch for changes in these directories: ['/app']
+camerflowvideo-backend  | INFO:     Uvicorn running on http://0.0.0.0:8000 (Press CTRL+C to quit)
+camerflowvideo-backend  | INFO:     Started reloader process [1] using StatReload
+camerflowvideo-backend  | INFO:     Started server process [8]
+camerflowvideo-backend  | INFO:     Waiting for application startup.
+camerflowvideo-backend  | INFO:     Application startup complete.
+camerflowvideo-backend  | INFO:     Will watch for changes in these directories: ['/app']
+camerflowvideo-backend  | INFO:     Uvicorn running on http://0.0.0.0:8000 (Press CTRL+C to quit)
+camerflowvideo-backend  | INFO:     Started reloader process [1] using StatReload
+camerflowvideo-backend  | INFO:     Started server process [8]
+camerflowvideo-backend  | INFO:     Waiting for application startup.
+camerflowvideo-backend  | INFO:     Application startup complete.
+camerflowvideo-backend  | [VideoProvider] Initialisation du fournisseur par dÃ©faut : JSON2VIDEO
+camerflowvideo-backend  | âœ… Tables de la base de donnÃ©es vÃ©rifiÃ©es/crÃ©Ã©es
+camerflowvideo-backend  | âœ… Base de donnÃ©es initialisÃ©e au dÃ©marrage
+camerflowvideo-backend  | âœ… Politique public-read appliquÃ©e sur camerflowvideo/branding/*
+camerflowvideo-backend  | INFO:     172.19.0.5:52456 - "GET /monitor/stats HTTP/1.1" 200 OK
+camerflowvideo-backend  | INFO:     172.19.0.5:52468 - "GET /users/me HTTP/1.1" 200 OK
+camerflowvideo-backend  | INFO:     172.19.0.5:52450 - "GET /projects/ HTTP/1.1" 200 OK
+camerflowvideo-backend  | INFO:     172.19.0.5:52470 - "GET /monitor/stats HTTP/1.1" 200 OK
+camerflowvideo-backend  | INFO:     172.19.0.5:52482 - "GET /users/me HTTP/1.1" 200 OK
+camerflowvideo-backend  | INFO:     172.19.0.5:41536 - "GET /projects/ HTTP/1.1" 200 OK
+camerflowvideo-backend  | INFO:     Will watch for changes in these directories: ['/app']
+camerflowvideo-backend  | INFO:     Uvicorn running on http://0.0.0.0:8000 (Press CTRL+C to quit)
+camerflowvideo-backend  | INFO:     Started reloader process [1] using StatReload
+camerflowvideo-backend  | INFO:     Started server process [8]
+camerflowvideo-backend  | INFO:     Waiting for application startup.
+camerflowvideo-backend  | INFO:     Application startup complete.
+camerflowvideo-backend  | [VideoProvider] Initialisation du fournisseur par dÃ©faut : JSON2VIDEO
+camerflowvideo-backend  | âœ… Tables de la base de donnÃ©es vÃ©rifiÃ©es/crÃ©Ã©es
+camerflowvideo-backend  | âœ… Base de donnÃ©es initialisÃ©e au dÃ©marrage
+camerflowvideo-backend  | âœ… Politique public-read appliquÃ©e sur camerflowvideo/branding/*
+camerflowvideo-backend  | INFO:     172.19.0.5:50518 - "GET /monitor/stats HTTP/1.1" 200 OK
+camerflowvideo-backend  | INFO:     172.19.0.5:50504 - "GET /projects/ HTTP/1.1" 200 OK
+camerflowvideo-backend  | INFO:     172.19.0.5:50528 - "GET /users/me HTTP/1.1" 200 OK
+camerflowvideo-backend  | INFO:     172.19.0.5:50542 - "GET /monitor/stats HTTP/1.1" 200 OK
+camerflowvideo-backend  | INFO:     172.19.0.5:50554 - "GET /projects/ HTTP/1.1" 200 OK
+camerflowvideo-backend  | INFO:     172.19.0.5:50560 - "GET /users/me HTTP/1.1" 200 OK
+camerflowvideo-backend  | INFO:     172.19.0.5:39860 - "GET /external-services/services HTTP/1.1" 200 OK
+camerflowvideo-backend  | INFO:     172.19.0.5:39870 - "GET /branding/ HTTP/1.1" 200 OK
+camerflowvideo-backend  | INFO:     172.19.0.5:39884 - "GET /external-services/services HTTP/1.1" 200 OK
+camerflowvideo-backend  | INFO:     172.19.0.5:39900 - "GET /branding/ HTTP/1.1" 200 OK
+camerflowvideo-backend  | INFO:     172.19.0.5:37624 - "GET /projects/ HTTP/1.1" 200 OK
+camerflowvideo-backend  | INFO:     172.19.0.5:37628 - "GET /monitor/stats HTTP/1.1" 200 OK
+camerflowvideo-backend  | INFO:     172.19.0.5:37638 - "GET /projects/ HTTP/1.1" 200 OK
+camerflowvideo-backend  | INFO:     172.19.0.5:37648 - "GET /monitor/stats HTTP/1.1" 200 OK
+camerflowvideo-backend  | INFO:     Will watch for changes in these directories: ['/app']
+camerflowvideo-backend  | INFO:     Uvicorn running on http://0.0.0.0:8000 (Press CTRL+C to quit)
+camerflowvideo-backend  | INFO:     Started reloader process [1] using StatReload
+camerflowvideo-backend  | INFO:     Started server process [8]
+camerflowvideo-backend  | INFO:     Waiting for application startup.
+camerflowvideo-backend  | INFO:     Application startup complete.
+camerflowvideo-backend  | [VideoProvider] Initialisation du fournisseur par dÃ©faut : JSON2VIDEO
+camerflowvideo-backend  | âœ… Tables de la base de donnÃ©es vÃ©rifiÃ©es/crÃ©Ã©es
+camerflowvideo-backend  | âœ… Base de donnÃ©es initialisÃ©e au dÃ©marrage
+camerflowvideo-backend  | âœ… Politique public-read appliquÃ©e sur camerflowvideo/branding/*
+camerflowvideo-backend  | INFO:     172.19.0.5:48708 - "POST /auth/login HTTP/1.1" 200 OK
+camerflowvideo-backend  | INFO:     172.19.0.5:48712 - "GET /users/me HTTP/1.1" 200 OK
+camerflowvideo-backend  | INFO:     172.19.0.5:48728 - "GET /projects/ HTTP/1.1" 200 OK
+camerflowvideo-backend  | INFO:     172.19.0.5:48734 - "GET /monitor/stats HTTP/1.1" 200 OK
+camerflowvideo-backend  | INFO:     172.19.0.5:48744 - "GET /users/me HTTP/1.1" 200 OK
+camerflowvideo-backend  | INFO:     172.19.0.5:48760 - "GET /projects/ HTTP/1.1" 200 OK
+camerflowvideo-backend  | INFO:     172.19.0.5:48764 - "GET /monitor/stats HTTP/1.1" 200 OK
+camerflowvideo-backend  | INFO:     172.19.0.5:42928 - "GET /external-services/services HTTP/1.1" 200 OK
+camerflowvideo-backend  | INFO:     172.19.0.5:42930 - "GET /branding/ HTTP/1.1" 200 OK
+camerflowvideo-backend  | INFO:     172.19.0.5:42934 - "GET /external-services/services HTTP/1.1" 200 OK
+camerflowvideo-backend  | INFO:     172.19.0.5:42938 - "GET /branding/ HTTP/1.1" 200 OK
+camerflowvideo-backend  | INFO:     172.19.0.5:39042 - "GET /social/connections HTTP/1.1" 200 OK
+camerflowvideo-backend  | INFO:     172.19.0.5:39050 - "GET /social/connections HTTP/1.1" 200 OK
+camerflowvideo-backend  | INFO:     172.19.0.5:39066 - "GET /social/connections HTTP/1.1" 200 OK
+camerflowvideo-backend  | INFO:     172.19.0.5:34040 - "GET /monitor/status HTTP/1.1" 200 OK
+camerflowvideo-backend  | INFO:     172.19.0.5:34048 - "GET /monitor/logs?page=1&limit=10 HTTP/1.1" 200 OK
+camerflowvideo-backend  | INFO:     172.19.0.5:34058 - "GET /social/connections HTTP/1.1" 200 OK
+camerflowvideo-backend  | INFO:     172.19.0.5:52948 - "GET /monitor/status HTTP/1.1" 200 OK
+camerflowvideo-backend  | INFO:     172.19.0.5:52968 - "GET /monitor/logs?page=1&limit=10 HTTP/1.1" 200 OK
+camerflowvideo-backend  | INFO:     172.19.0.5:52952 - "GET /social/connections HTTP/1.1" 200 OK
+camerflowvideo-backend  | INFO:     172.19.0.5:52984 - "GET /monitor/status HTTP/1.1" 200 OK
+camerflowvideo-backend  | INFO:     172.19.0.5:36006 - "GET /monitor/status HTTP/1.1" 200 OK
+camerflowvideo-backend  | INFO:     172.19.0.5:36008 - "GET /projects/ HTTP/1.1" 200 OK
+camerflowvideo-backend  | INFO:     172.19.0.5:36024 - "GET /monitor/stats HTTP/1.1" 200 OK
+camerflowvideo-backend  | INFO:     172.19.0.5:36030 - "GET /projects/ HTTP/1.1" 200 OK
+camerflowvideo-backend  | INFO:     172.19.0.5:36038 - "GET /monitor/stats HTTP/1.1" 200 OK

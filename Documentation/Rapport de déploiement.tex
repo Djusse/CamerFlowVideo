@@ -50,14 +50,14 @@
 \begin{document}
 
 \maketitle
-
+\newpage
 \tableofcontents
 \newpage
 
-\section{Vue d'ensemble du déploiement}
+\section{Vue d'ensemble du projet}
 
-\subsection{Présentation du projet et objectifs}
-Le déploiement de CamerFlowVideo vise à mettre en production une plateforme complète de génération et publication de vidéos assistées par IA, avec tous les services nécessaires pour un fonctionnement optimal.
+\subsection{Présentation et objectifs}
+CamerFlowVideo est une plateforme SaaS de génération et publication de vidéos assistées par intelligence artificielle. Ce rapport détaille le processus complet de déploiement en production, de la préparation à la maintenance.
 
 \section{Préparation de l'environnement}
 
@@ -214,7 +214,6 @@ DEBUG=false
         \item \texttt{http://localhost:5173/auth/callback} (développement)
         \item \texttt{http://votre-domaine.com/auth/callback} (production)
     \end{itemize}
-    \item Copier le Client ID et le Client Secret
 \end{enumerate}
 
 \section{Architecture et configuration des services}

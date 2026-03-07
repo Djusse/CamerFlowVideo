@@ -1,0 +1,100 @@
+camerflowvideo-backend  | INFO:     Will watch for changes in these directories: ['/app']
+camerflowvideo-backend  | INFO:     Uvicorn running on http://0.0.0.0:8000 (Press CTRL+C to quit)
+camerflowvideo-backend  | INFO:     Started reloader process [1] using StatReload
+camerflowvideo-backend  | Process SpawnProcess-1:
+camerflowvideo-backend  | Traceback (most recent call last):
+camerflowvideo-backend  |   File "/usr/local/lib/python3.11/multiprocessing/process.py", line 314, in _bootstrap
+camerflowvideo-backend  |     self.run()
+camerflowvideo-backend  |   File "/usr/local/lib/python3.11/multiprocessing/process.py", line 108, in run
+camerflowvideo-backend  |     self._target(*self._args, **self._kwargs)
+camerflowvideo-backend  |   File "/usr/local/lib/python3.11/site-packages/uvicorn/_subprocess.py", line 80, in subprocess_started
+camerflowvideo-backend  |     target(sockets=sockets)
+camerflowvideo-backend  |   File "/usr/local/lib/python3.11/site-packages/uvicorn/server.py", line 67, in run
+camerflowvideo-backend  |     return asyncio_run(self.serve(sockets=sockets), loop_factory=self.config.get_loop_factory())
+camerflowvideo-backend  |            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+camerflowvideo-backend  |   File "/usr/local/lib/python3.11/site-packages/uvicorn/_compat.py", line 30, in asyncio_run
+camerflowvideo-backend  |     return runner.run(main)
+camerflowvideo-backend  |            ^^^^^^^^^^^^^^^^
+camerflowvideo-backend  | [VideoProvider] Initialisation du fournisseur par d+®faut : JSON2VIDEO
+camerflowvideo-backend  |   File "/usr/local/lib/python3.11/asyncio/runners.py", line 118, in run
+camerflowvideo-backend  |     return self._loop.run_until_complete(task)
+camerflowvideo-backend  |            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+camerflowvideo-backend  |   File "/usr/local/lib/python3.11/asyncio/base_events.py", line 654, in run_until_complete
+camerflowvideo-backend  |     return future.result()
+camerflowvideo-backend  |            ^^^^^^^^^^^^^^^
+camerflowvideo-backend  |   File "/usr/local/lib/python3.11/site-packages/uvicorn/server.py", line 71, in serve
+camerflowvideo-backend  |     await self._serve(sockets)
+camerflowvideo-backend  |   File "/usr/local/lib/python3.11/site-packages/uvicorn/server.py", line 78, in _serve
+camerflowvideo-backend  |     config.load()
+camerflowvideo-backend  |   File "/usr/local/lib/python3.11/site-packages/uvicorn/config.py", line 439, in load
+camerflowvideo-backend  |     self.loaded_app = import_from_string(self.app)
+camerflowvideo-backend  |                       ^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+camerflowvideo-backend  |   File "/usr/local/lib/python3.11/site-packages/uvicorn/importer.py", line 19, in import_from_string
+camerflowvideo-backend  |     module = importlib.import_module(module_str)
+camerflowvideo-backend  |              ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+camerflowvideo-backend  |   File "/usr/local/lib/python3.11/importlib/__init__.py", line 126, in import_module
+camerflowvideo-backend  |     return _bootstrap._gcd_import(name[level:], package, level)
+camerflowvideo-backend  |            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+camerflowvideo-backend  |   File "<frozen importlib._bootstrap>", line 1204, in _gcd_import
+camerflowvideo-backend  |   File "<frozen importlib._bootstrap>", line 1176, in _find_and_load
+camerflowvideo-backend  |   File "<frozen importlib._bootstrap>", line 1147, in _find_and_load_unlocked
+camerflowvideo-backend  |   File "<frozen importlib._bootstrap>", line 690, in _load_unlocked
+camerflowvideo-backend  |   File "<frozen importlib._bootstrap_external>", line 940, in exec_module
+camerflowvideo-backend  |   File "<frozen importlib._bootstrap>", line 241, in _call_with_frames_removed
+camerflowvideo-backend  |   File "/app/app/main.py", line 13, in <module>
+camerflowvideo-backend  |     from app.api.v1.endpoints import auth, projects, users, source_documents, generation_params, script_versions, publications, workflow, monitor, project_actions, scripts, external_services, json2video, social, branding, batch, google_sheets
+camerflowvideo-backend  |   File "/app/app/api/v1/endpoints/auth.py", line 13, in <module>
+camerflowvideo-backend  |     from app.api.deps import get_current_active_user
+camerflowvideo-backend  |   File "/app/app/api/deps.py", line 10, in <module>
+camerflowvideo-backend  |     from app.services.oauth_service import OAuthService
+camerflowvideo-backend  | ImportError: cannot import name 'OAuthService' from 'app.services.oauth_service' (/app/app/services/oauth_service.py)
+camerflowvideo-backend  | INFO:     Will watch for changes in these directories: ['/app']
+camerflowvideo-backend  | INFO:     Uvicorn running on http://0.0.0.0:8000 (Press CTRL+C to quit)
+camerflowvideo-backend  | INFO:     Started reloader process [1] using StatReload
+camerflowvideo-backend  | Process SpawnProcess-1:
+camerflowvideo-backend  | Traceback (most recent call last):
+camerflowvideo-backend  | [VideoProvider] Initialisation du fournisseur par d+®faut : JSON2VIDEO
+camerflowvideo-backend  |   File "/usr/local/lib/python3.11/multiprocessing/process.py", line 314, in _bootstrap
+camerflowvideo-backend  |     self.run()
+camerflowvideo-backend  |   File "/usr/local/lib/python3.11/multiprocessing/process.py", line 108, in run
+camerflowvideo-backend  |     self._target(*self._args, **self._kwargs)
+camerflowvideo-backend  |   File "/usr/local/lib/python3.11/site-packages/uvicorn/_subprocess.py", line 80, in subprocess_started
+camerflowvideo-backend  |     target(sockets=sockets)
+camerflowvideo-backend  |   File "/usr/local/lib/python3.11/site-packages/uvicorn/server.py", line 67, in run
+camerflowvideo-backend  |     return asyncio_run(self.serve(sockets=sockets), loop_factory=self.config.get_loop_factory())
+camerflowvideo-backend  |            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+camerflowvideo-backend  |   File "/usr/local/lib/python3.11/site-packages/uvicorn/_compat.py", line 30, in asyncio_run
+camerflowvideo-backend  |     return runner.run(main)
+camerflowvideo-backend  |            ^^^^^^^^^^^^^^^^
+camerflowvideo-backend  |   File "/usr/local/lib/python3.11/asyncio/runners.py", line 118, in run
+camerflowvideo-backend  |     return self._loop.run_until_complete(task)
+camerflowvideo-backend  |            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+camerflowvideo-backend  |   File "/usr/local/lib/python3.11/asyncio/base_events.py", line 654, in run_until_complete
+camerflowvideo-backend  |     return future.result()
+camerflowvideo-backend  |            ^^^^^^^^^^^^^^^
+camerflowvideo-backend  |   File "/usr/local/lib/python3.11/site-packages/uvicorn/server.py", line 71, in serve
+camerflowvideo-backend  |     await self._serve(sockets)
+camerflowvideo-backend  |   File "/usr/local/lib/python3.11/site-packages/uvicorn/server.py", line 78, in _serve
+camerflowvideo-backend  |     config.load()
+camerflowvideo-backend  |   File "/usr/local/lib/python3.11/site-packages/uvicorn/config.py", line 439, in load
+camerflowvideo-backend  |     self.loaded_app = import_from_string(self.app)
+camerflowvideo-backend  |                       ^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+camerflowvideo-backend  |   File "/usr/local/lib/python3.11/site-packages/uvicorn/importer.py", line 19, in import_from_string
+camerflowvideo-backend  |     module = importlib.import_module(module_str)
+camerflowvideo-backend  |              ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+camerflowvideo-backend  |   File "/usr/local/lib/python3.11/importlib/__init__.py", line 126, in import_module
+camerflowvideo-backend  |     return _bootstrap._gcd_import(name[level:], package, level)
+camerflowvideo-backend  |            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+camerflowvideo-backend  |   File "<frozen importlib._bootstrap>", line 1204, in _gcd_import
+camerflowvideo-backend  |   File "<frozen importlib._bootstrap>", line 1176, in _find_and_load
+camerflowvideo-backend  |   File "<frozen importlib._bootstrap>", line 1147, in _find_and_load_unlocked
+camerflowvideo-backend  |   File "<frozen importlib._bootstrap>", line 690, in _load_unlocked
+camerflowvideo-backend  |   File "<frozen importlib._bootstrap_external>", line 940, in exec_module
+camerflowvideo-backend  |   File "<frozen importlib._bootstrap>", line 241, in _call_with_frames_removed
+camerflowvideo-backend  |   File "/app/app/main.py", line 13, in <module>
+camerflowvideo-backend  |     from app.api.v1.endpoints import auth, projects, users, source_documents, generation_params, script_versions, publications, workflow, monitor, project_actions, scripts, external_services, json2video, social, branding, batch, google_sheets
+camerflowvideo-backend  |   File "/app/app/api/v1/endpoints/auth.py", line 13, in <module>
+camerflowvideo-backend  |     from app.api.deps import get_current_active_user
+camerflowvideo-backend  |   File "/app/app/api/deps.py", line 10, in <module>
+camerflowvideo-backend  |     from app.services.oauth_service import OAuthService
+camerflowvideo-backend  | ImportError: cannot import name 'OAuthService' from 'app.services.oauth_service' (/app/app/services/oauth_service.py)
