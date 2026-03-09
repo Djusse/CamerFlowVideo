@@ -153,6 +153,13 @@ backend_latest_log.txt
 backend_logs.txt
 tmp-logs.txt
 tmp-logs-utf8.txt
+backend_logs_now.txt
+check_logs.txt
+clean_logs.txt
+clean_logs2.txt
+debug_logs.txt
+debug_logs_2.txt
+tail_logs.txt
 
 # Project directories - completely excluded
 Documentation/
