@@ -1,0 +1,57 @@
+from pydantic_settings import BaseSettings, SettingsConfigDict
+from typing import Optional
+
+class Settings(BaseSettings):
+    """
+    Configuration globale de l'application via Pydantic Settings.
+    Centralise toutes les variables d'environnement nécessaires au fonctionnement du backend.
+    """
+    # --- Métadonnées de l'Application ---
+    PROJECT_NAME: str = "CamerFlowVideo API"
+    VERSION: str = "1.0.0"
+    API_V1_STR: str = "/api/v1"
+
+    # --- Sécurité & Authentification (JWT) ---
+    SECRET_KEY: str = "changeme_secret_key_12345" # Clé secrète pour signer les tokens
+    ALGORITHM: str = "HS256"
+    ACCESS_TOKEN_EXPIRE_MINUTES: int = 15        # Durée de validité du token d'accès
+    REFRESH_TOKEN_EXPIRE_DAYS: int = 7           # Durée de validité du refresh token
+
+    # --- Persistance des Données (SQL) ---
+    DATABASE_URL: Optional[str] = None           # URL complète de connexion MySQL
+
+    # --- Intelligence Artificielle (Texte) ---
+    SCRIPT_PROVIDER: str = "OPENAI"              # Fournisseur par défaut (OPENAI ou ANTHROPIC)
+    OPENAI_API_KEY: Optional[str] = None
+    ANTHROPIC_API_KEY: Optional[str] = None
+    
+    # --- Production Vidéo (API Tierces) ---
+    DID_API_KEY: Optional[str] = None            # API D-ID pour les avatars parlants
+    SORA_API_KEY: Optional[str] = None           # API Sora / OpenAI Video
+    JSON2VIDEO_API_KEY: Optional[str] = None     # Moteur de rendu JSON2Video
+
+    # --- Intégrations Réseaux Sociaux (Publication) ---
+    YOUTUBE_CLIENT_ID: Optional[str] = None
+    YOUTUBE_CLIENT_SECRET: Optional[str] = None
+    LINKEDIN_CLIENT_ID: Optional[str] = None
+    LINKEDIN_CLIENT_SECRET: Optional[str] = None
+    TIKTOK_CLIENT_ID: Optional[str] = None
+    TIKTOK_CLIENT_SECRET: Optional[str] = None
+    
+    # --- Flux OAuth & Chiffrement ---
+    OAUTH_REDIRECT_URI: Optional[str] = None     # URL de retour après authentification externe
+    OAUTH_ENCRYPTION_KEY: Optional[str] = None   # Clé Fernet pour protéger les tokens d'accès en BDD
+
+    # --- Paramètres Régionaux ---
+    # Timezone par défaut pour la planification des publications et l'import Excel.
+    APP_TIMEZONE: str = "Africa/Douala"
+
+    model_config = SettingsConfigDict(
+        env_file=".env",
+        env_file_encoding="utf-8",
+        case_sensitive=True,
+        extra="ignore"
+    )
+
+# Instance globale des réglages, accessible par 'from app.core.config import settings'
+settings = Settings()

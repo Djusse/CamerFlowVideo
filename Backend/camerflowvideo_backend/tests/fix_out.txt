@@ -1,0 +1,4 @@
+
+--- Vérification et mise à jour du schéma DB ---
+✅ La colonne 'job_id' existe déjà.
+✅ La colonne 'video_url' est déjà compatible (NULL allowed).

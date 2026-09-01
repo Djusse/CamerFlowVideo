@@ -1,0 +1,124 @@
+/**
+ * Composant principal App - Gestion du routage et des providers globaux
+ * 
+ * Ce fichier est le cœur de l'application React qui :
+ * 1. Configure les providers globaux (Auth, Language, Theme)
+ * 2. Définit toutes les routes de l'application avec leur protection
+ * 3. Implémente la logique de navigation et de sécurité
+ * 
+ * Architecture de routage :
+ * - Routes publiques conditionnelles : accessibles uniquement si non connecté
+ * - Routes publiques toujours accessibles : OAuth, pages légales
+ * - Routes protégées : nécessitent une authentification valide
+ * 
+ * @author CamerFlowVideo Team
+ * @version 1.0.0
+ */
+
+import { BrowserRouter as Router, Routes, Route, Navigate } from 'react-router-dom';
+
+// Import des pages d'authentification
+import Login from './pages/Login';
+import Register from './pages/Register';
+
+// Import des gardiens de route
+import ProtectedRoute from './components/ProtectedRoute';
+import PublicRoute from './components/PublicRoute';
+
+// Import des providers globaux
+import { AuthProvider } from './context/AuthContext';
+import { LanguageProvider } from './context/LanguageContext';
+import { ThemeProvider } from './context/ThemeContext';
+
+import './App.css';
+
+// Import des pages principales
+import Dashboard from './pages/Dashboard';
+import Logs from './pages/Logs';
+import Settings from './pages/Settings';
+import SocialMedia from './pages/SocialMedia';
+import ProjectWorkspace from './pages/ProjectWorkspace';
+
+// Import des pages d'historique
+import ScriptHistory from './pages/ScriptHistory';
+import VideoHistory from './pages/VideoHistory';
+import PublicationHistory from './pages/PublicationHistory';
+
+// Import des pages utilitaires
+import AuthCallback from './pages/AuthCallback';
+import TermsOfService from './pages/TermsOfService';
+import PrivacyPolicy from './pages/PrivacyPolicy';
+
+/**
+ * Composant App principal
+ * 
+ * Structure des providers (du plus externe au plus interne) :
+ * 1. ThemeProvider : Gestion du thème clair/sombre
+ * 2. LanguageProvider : Gestion de l'internationalisation (FR/EN)
+ * 3. AuthProvider : Gestion de l'authentification et de l'état utilisateur
+ * 4. Router : Gestion de la navigation et des routes
+ */
+function App() {
+  return (
+    <ThemeProvider>
+      <LanguageProvider>
+        <AuthProvider>
+          <Router>
+            <Routes>
+              {/* 
+                Routes publiques conditionnelles
+                Accessibles UNIQUEMENT si l'utilisateur n'est PAS connecté
+                Si connecté, redirection automatique vers /dashboard
+              */}
+              <Route element={<PublicRoute />}>
+                <Route path="/login" element={<Login />} />
+                <Route path="/register" element={<Register />} />
+              </Route>
+
+              {/* 
+                Routes publiques toujours accessibles
+                Nécessaires pour le fonctionnement de l'application
+                - OAuth Callback : Pour les retours d'authentification sociale
+                - Pages légales : Conformité RGPD
+              */}
+              <Route path="/auth/callback" element={<AuthCallback />} />
+              <Route path="/terms" element={<TermsOfService />} />
+              <Route path="/privacy" element={<PrivacyPolicy />} />
+
+              {/* 
+                Routes protégées
+                Nécessitent une authentification valide (token JWT)
+                Si non connecté, redirection automatique vers /login
+              */}
+              <Route element={<ProtectedRoute />}>
+                {/* Tableau de bord et pages principales */}
+                <Route path="/dashboard" element={<Dashboard />} />
+                <Route path="/logs" element={<Logs />} />
+                <Route path="/social" element={<SocialMedia />} />
+                <Route path="/settings" element={<Settings />} />
+                
+                {/* Gestion des projets */}
+                <Route path="/projects" element={<Navigate to="/dashboard" replace />} />
+                <Route path="/projects/create" element={<ProjectWorkspace />} />
+                <Route path="/projects/:projectId" element={<ProjectWorkspace />} />
+                
+                {/* Historiques des projets */}
+                <Route path="/projects/:projectId/history" element={<ScriptHistory />} />
+                <Route path="/projects/:projectId/video-history" element={<VideoHistory />} />
+                <Route path="/projects/:projectId/publications" element={<PublicationHistory />} />
+              </Route>
+
+              {/* 
+                Route par défaut
+                Redirige vers le dashboard (puis vers login si non authentifié)
+              */}
+              <Route path="/" element={<Navigate to="/dashboard" replace />} />
+            </Routes>
+          </Router>
+        </AuthProvider>
+      </LanguageProvider>
+    </ThemeProvider>
+  );
+}
+
+export default App;

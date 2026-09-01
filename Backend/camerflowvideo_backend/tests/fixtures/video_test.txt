@@ -1,0 +1,2 @@
+Ceci est un fichier de test pour valider le flux complet:
+FastAPI -> MinIO -> MySQL (table video_versions).

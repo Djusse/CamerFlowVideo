@@ -1,0 +1,495 @@
+/**
+ * Composant ScriptHistoryTable - Tableau d'historique des scripts IA
+ * 
+ * Ce composant affiche l'historique complet des scripts générés :
+ * 1. Double vue (liste/grille) responsive avec transitions fluides
+ * 2. Filtrage par statut et recherche avancée
+ * 3. Actions contextuelles (dupliquer, supprimer, éditer)
+ * 4. Pagination avec navigation intuitive
+ * 5. Support de l'internationalisation complète
+ * 
+ * Fonctionnalités principales :
+ * - Visualisation des métadonnées de scripts (version, auteur, statut)
+ * - Statuts de workflow (draft, validated, review)
+ * - Actions intelligentes selon l'état du script
+ * - Modal de confirmation pour suppression sécurisée
+ * - Toast notifications pour feedback utilisateur
+ * - Design moderne avec animations et hover effects
+ * 
+ * @author CamerFlowVideo Team
+ * @version 1.0.0
+ */
+
+import {
+    Search,
+    History,
+    MoreHorizontal,
+    Copy,
+    Trash2,
+    Video,
+    ArrowUpRight,
+    LayoutGrid,
+    List,
+    Loader2
+} from 'lucide-react';
+import { useState, useEffect } from 'react';
+import { useNavigate } from 'react-router-dom';
+import { useTranslation } from '../../context/LanguageContext';
+
+import { type ScriptHistoryItem, getScriptHistory, duplicateScriptVersion, deleteScriptVersion } from '../../api/scripts';
+
+// ========================================
+// CONFIGURATION DES STYLES DE STATUT
+// ========================================
+
+/**
+ * Configuration des styles pour les badges de statut de script
+ * Définit l'apparence visuelle selon l'état dans le workflow
+ */
+const statusStyles = {
+    draft: 'bg-amber-100 dark:bg-amber-900/30 text-amber-700 dark:text-amber-400 border-amber-200 dark:border-amber-800/30',
+    validated: 'bg-green-100 dark:bg-green-900/30 text-green-700 dark:text-green-400 border-green-200 dark:border-green-800/30',
+    review: 'bg-blue-100 dark:bg-blue-900/30 text-blue-700 dark:text-blue-400 border-blue-200 dark:border-blue-800/30',
+};
+
+/**
+ * Interface des props du composant ScriptHistoryTable
+ * Permet d'afficher l'historique pour un projet spécifique ou global
+ */
+interface ScriptHistoryTableProps {
+    projectId?: string;             // ID du projet pour filtrage (optionnel)
+}
+
+/**
+ * Composant ScriptHistoryTable principal
+ * 
+ * Gère l'affichage complet de l'historique des scripts avec toutes les fonctionnalités
+ * de filtrage, recherche, pagination et actions contextuelles
+ * 
+ * @param projectId - ID du projet pour filtrage spécifique (optionnel)
+ */
+const ScriptHistoryTable = ({ projectId }: ScriptHistoryTableProps) => {
+    // Hooks pour la gestion de l'état et navigation
+    const { t, language } = useTranslation();
+    const navigate = useNavigate();
+    const [history, setHistory] = useState<ScriptHistoryItem[]>([]);
+    const [loading, setLoading] = useState(true);
+    const [searchQuery, setSearchQuery] = useState('');
+    const [statusFilter, setStatusFilter] = useState('ALL');
+    const [currentPage, setCurrentPage] = useState(1);
+    const [viewMode, setViewMode] = useState<'list' | 'grid'>('list');
+    const itemsPerPage = 6;
+
+    // États pour les modales et notifications
+    const [showDeleteModal, setShowDeleteModal] = useState<string | null>(null);
+    const [toast, setToast] = useState<{ message: string; type: 'success' | 'error' } | null>(null);
+
+    /**
+     * Gestion automatique du timeout pour les toast notifications
+     * Nettoie le toast après 3 secondes
+     */
+    useEffect(() => {
+        if (toast) {
+            const timer = setTimeout(() => setToast(null), 3000);
+            return () => clearTimeout(timer);
+        }
+    }, [toast]);
+
+    /**
+     * Chargement initial de l'historique des scripts
+     * Se déclenche au montage et quand le projectId change
+     */
+    useEffect(() => {
+        fetchHistory();
+    }, [projectId]);
+
+    /**
+     * Récupère l'historique des scripts depuis l'API
+     * Gère les états de chargement et d'erreur
+     */
+    const fetchHistory = async () => {
+        try {
+            setLoading(true);
+            const data = await getScriptHistory(projectId);
+            setHistory(data);
+        } catch (error) {
+            console.error("Failed to fetch script history", error);
+        } finally {
+            setLoading(false);
+        }
+    };
+
+    /**
+     * Gère la duplication d'une version de script
+     * Crée une copie indépendante pour modifications parallèles
+     * @param script - Item script à dupliquer
+     */
+    const handleDuplicate = async (script: ScriptHistoryItem) => {
+        try {
+            setLoading(true);
+            await duplicateScriptVersion(script.id);
+            setToast({ message: "Version dupliquée avec succès", type: 'success' });
+            await fetchHistory();
+        } catch (error) {
+            console.error("Failed to duplicate script", error);
+            setToast({ message: "Échec de la duplication", type: 'error' });
+        } finally {
+            setLoading(false);
+        }
+    };
+
+    /**
+     * Affiche la modal de confirmation de suppression
+     * @param scriptId - ID du script à supprimer
+     */
+    const handleDeleteClick = (scriptId: string) => {
+        setShowDeleteModal(scriptId);
+    };
+
+    /**
+     * Confirme et exécute la suppression d'une version de script
+     * Nettoie la modal et rafraîchit l'historique
+     */
+    const confirmDelete = async () => {
+        if (!showDeleteModal) return;
+
+        try {
+            setLoading(true);
+            await deleteScriptVersion(showDeleteModal);
+            setToast({ message: "Version supprimée avec succès", type: 'success' });
+            await fetchHistory();
+        } catch (error) {
+            console.error("Failed to delete script", error);
+            setToast({ message: "Impossible de supprimer la version. Réessaye.", type: 'error' });
+        } finally {
+            setLoading(false);
+            setShowDeleteModal(null);
+        }
+    };
+
+    const filteredHistory = history.filter(item => {
+        const matchesSearch = item.project_name.toLowerCase().includes(searchQuery.toLowerCase()) ||
+            item.author_name.toLowerCase().includes(searchQuery.toLowerCase());
+        const matchesStatus = statusFilter === 'ALL' || item.status === statusFilter.toLowerCase();
+        return matchesSearch && matchesStatus;
+    });
+
+    const totalPages = Math.ceil(filteredHistory.length / itemsPerPage);
+    const startIndex = (currentPage - 1) * itemsPerPage;
+    const paginatedItems = filteredHistory.slice(startIndex, startIndex + itemsPerPage);
+
+    const formatDate = (dateString: string) => {
+        const date = new Date(dateString);
+        return new Intl.DateTimeFormat(language === 'fr' ? 'fr-FR' : 'en-US', {
+            day: '2-digit',
+            month: 'short',
+            year: 'numeric',
+            hour: '2-digit',
+            minute: '2-digit'
+        }).format(date);
+    };
+
+    const getRelativeTime = (dateString: string) => {
+        const date = new Date(dateString);
+        const now = new Date();
+        const diffInSeconds = Math.floor((now.getTime() - date.getTime()) / 1000);
+
+        if (diffInSeconds < 60) return language === 'fr' ? 'À l\'instant' : 'Just now';
+        const diffInMinutes = Math.floor(diffInSeconds / 60);
+        if (diffInMinutes < 60) return language === 'fr' ? `il y a ${diffInMinutes}m` : `${diffInMinutes}m ago`;
+        const diffInHours = Math.floor(diffInMinutes / 60);
+        if (diffInHours < 24) return language === 'fr' ? `il y a ${diffInHours}h` : `${diffInHours}h ago`;
+        const diffInDays = Math.floor(diffInHours / 24);
+        return language === 'fr' ? `il y a ${diffInDays}j` : `${diffInDays}d ago`;
+    };
+
+    return (
+        <div className="bg-white dark:bg-gray-900 rounded-2xl border border-gray-100 dark:border-gray-800 shadow-sm overflow-hidden transition-all duration-300">
+            {/* Table Header / Filters */}
+            <div className="p-6 border-b border-gray-50 dark:border-gray-800">
+                <div className="flex flex-col md:flex-row justify-between items-stretch md:items-center gap-4">
+                    <div className="relative flex-1 max-w-md group">
+                        <Search className="absolute left-3.5 top-1/2 -translate-y-1/2 w-4.5 h-4.5 text-gray-400 dark:text-gray-500 group-focus-within:text-primary transition-colors" />
+                        <input
+                            type="text"
+                            placeholder={t('history.searchPlaceholder')}
+                            value={searchQuery}
+                            onChange={(e) => setSearchQuery(e.target.value)}
+                            className="w-full pl-10 pr-4 py-2.5 bg-gray-50/50 dark:bg-gray-800/50 border border-gray-100 dark:border-gray-700 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-primary/20 focus:border-primary dark:text-white transition-all"
+                        />
+                    </div>
+
+                    <div className="flex items-center gap-3">
+                        <select
+                            value={statusFilter}
+                            onChange={(e) => setStatusFilter(e.target.value)}
+                            className="px-4 py-2.5 bg-gray-50/50 dark:bg-gray-800/50 border border-gray-100 dark:border-gray-700 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-primary/20 focus:border-primary dark:text-white transition-all cursor-pointer font-medium"
+                        >
+                            <option value="ALL">{t('history.filter.allStatuses')}</option>
+                            <option value="VALIDATED">{t('history.filter.validated')}</option>
+                            <option value="DRAFT">{t('history.filter.draft')}</option>
+                            <option value="REVIEW">{t('history.filter.review')}</option>
+                        </select>
+
+                        <div className="flex border border-gray-100 dark:border-gray-700 rounded-xl overflow-hidden bg-gray-50/50 dark:bg-gray-800/50">
+                            <button
+                                onClick={() => setViewMode('grid')}
+                                className={`p-2.5 transition-all ${viewMode === 'grid' ? 'bg-white dark:bg-gray-700 text-primary shadow-sm' : 'text-gray-400 hover:text-gray-600 dark:hover:text-gray-300'}`}
+                            >
+                                <LayoutGrid className="w-4.5 h-4.5" />
+                            </button>
+                            <button
+                                onClick={() => setViewMode('list')}
+                                className={`p-2.5 transition-all ${viewMode === 'list' ? 'bg-white dark:bg-gray-700 text-primary shadow-sm' : 'text-gray-400 hover:text-gray-600 dark:hover:text-gray-300'}`}
+                            >
+                                <List className="w-4.5 h-4.5" />
+                            </button>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            {loading ? (
+                <div className="flex items-center justify-center py-20">
+                    <Loader2 className="w-8 h-8 text-primary animate-spin" />
+                </div>
+            ) : (
+                <>
+                    {/* Table Content */}
+                    {viewMode === 'list' ? (
+                        <div className="overflow-x-auto">
+                            <table className="w-full">
+                                <thead>
+                                    <tr className="bg-gray-50/50 dark:bg-gray-800/50 border-b border-gray-100 dark:border-gray-700">
+                                        <th className="px-6 py-4 text-left text-[10px] font-bold text-gray-400 dark:text-gray-500 uppercase tracking-widest">{t('history.table.project')}</th>
+                                        <th className="px-6 py-4 text-left text-[10px] font-bold text-gray-400 dark:text-gray-500 uppercase tracking-widest">{t('history.table.status')}</th>
+                                        <th className="px-6 py-4 text-left text-[10px] font-bold text-gray-400 dark:text-gray-500 uppercase tracking-widest">{t('history.table.lastMod')}</th>
+                                        <th className="px-6 py-4 text-right text-[10px] font-bold text-gray-400 dark:text-gray-500 uppercase tracking-widest">{t('history.table.actions')}</th>
+                                    </tr>
+                                </thead>
+                                <tbody className="divide-y divide-gray-50 dark:divide-gray-800">
+                                    {paginatedItems.length === 0 ? (
+                                        <tr>
+                                            <td colSpan={5} className="px-6 py-12 text-center">
+                                                <div className="flex flex-col items-center justify-center">
+                                                    <History className="w-12 h-12 text-gray-200 dark:text-gray-700 mb-4" />
+                                                    <p className="text-gray-900 dark:text-white font-semibold">
+                                                        {searchQuery ? t('history.empty.searchNoResults') : t('history.empty.noResults')}
+                                                    </p>
+                                                </div>
+                                            </td>
+                                        </tr>
+                                    ) : (
+                                        paginatedItems.map((script) => (
+                                            <tr key={script.id} className="hover:bg-gray-50/50 dark:hover:bg-gray-800/50 transition-colors group">
+                                                <td className="px-6 py-4">
+                                                    <div className="flex items-center gap-4">
+                                                        <div className="w-10 h-10 rounded-xl bg-primary/5 dark:bg-primary/10 flex items-center justify-center text-primary border border-primary/10">
+                                                            <Video className="w-5 h-5" />
+                                                        </div>
+                                                        <div>
+                                                            <div className="flex items-center gap-2">
+                                                                <span className="text-sm font-bold text-gray-900 dark:text-white">{script.project_name}</span>
+                                                                <span className="px-1.5 py-0.5 rounded-md bg-gray-100 dark:bg-gray-800 text-[10px] font-bold text-gray-500 dark:text-gray-400 border border-gray-200 dark:border-gray-700">
+                                                                    v{script.version}
+                                                                </span>
+                                                            </div>
+                                                            <span className="text-xs text-gray-500 dark:text-gray-400">{script.project_type}</span>
+                                                        </div>
+                                                    </div>
+                                                </td>
+                                                <td className="px-6 py-4">
+                                                    <span className={`inline-flex items-center px-2.5 py-1 rounded-full text-[10px] font-bold border transition-all ${statusStyles[script.status]}`}>
+                                                        <div className={`w-1 h-1 rounded-full mr-1.5 ${script.status === 'validated' ? 'bg-green-500' :
+                                                            script.status === 'draft' ? 'bg-amber-500' : 'bg-blue-500'
+                                                            }`} />
+                                                        {t(`history.filter.${script.status}` as any).toUpperCase()}
+                                                    </span>
+                                                </td>
+                                                <td className="px-6 py-4">
+                                                    <div className="flex flex-col">
+                                                        <span className="text-sm text-gray-900 dark:text-gray-200 font-medium">
+                                                            {formatDate(script.updated_at)}
+                                                        </span>
+                                                        <span className="text-xs text-gray-500 dark:text-gray-400">
+                                                            {getRelativeTime(script.updated_at)}
+                                                        </span>
+                                                    </div>
+                                                </td>
+                                                <td className="px-6 py-4 text-right">
+                                                    <div className="flex items-center justify-end gap-2 opacity-0 group-hover:opacity-100 transition-opacity">
+                                                        <button
+                                                            type="button"
+                                                            onClick={() => navigate(`/projects/${script.project_id}?step=2&versionId=${script.id}`)}
+                                                            className="p-2 text-gray-400 hover:text-primary hover:bg-primary/5 rounded-lg transition-all"
+                                                            title="Ouvrir"
+                                                        >
+                                                            <ArrowUpRight className="w-4.5 h-4.5" />
+                                                        </button>
+                                                        <button
+                                                            type="button"
+                                                            onClick={() => handleDuplicate(script)}
+                                                            className="p-2 text-gray-400 hover:text-primary hover:bg-primary/5 rounded-lg transition-all"
+                                                            title={t('common.duplicate')}
+                                                        >
+                                                            <Copy className="w-4.5 h-4.5" />
+                                                        </button>
+                                                        <button
+                                                            type="button"
+                                                            onClick={() => handleDeleteClick(script.id)}
+                                                            className="p-2 text-gray-400 hover:text-red-500 hover:bg-red-50 rounded-lg transition-all"
+                                                            title={t('common.delete')}
+                                                        >
+                                                            <Trash2 className="w-4.5 h-4.5" />
+                                                        </button>
+                                                    </div>
+                                                    <div className="group-hover:hidden">
+                                                        <MoreHorizontal className="w-5 h-5 text-gray-300 dark:text-gray-600 block ml-auto" />
+                                                    </div>
+                                                </td>
+                                            </tr>
+                                        ))
+                                    )}
+                                </tbody>
+                            </table>
+                        </div>
+                    ) : (
+                        /* Grid View */
+                        <div className="p-6 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6">
+                            {paginatedItems.length === 0 ? (
+                                <div className="col-span-full py-12 text-center">
+                                    <History className="w-12 h-12 text-gray-200 dark:text-gray-700 mx-auto mb-4" />
+                                    <p className="text-gray-900 dark:text-white font-semibold">
+                                        {searchQuery ? t('history.empty.searchNoResults') : t('history.empty.noResults')}
+                                    </p>
+                                </div>
+                            ) : (
+                                paginatedItems.map((script) => (
+                                    <div key={script.id} className="group bg-gray-50/30 dark:bg-gray-800/20 border border-gray-100 dark:border-gray-800 rounded-2xl p-5 hover:bg-white dark:hover:bg-gray-800 hover:shadow-xl hover:border-primary/20 transition-all duration-300 relative">
+                                        <div className="flex justify-between items-start mb-4">
+                                            <div className="w-12 h-12 rounded-2xl bg-primary/5 dark:bg-primary/10 flex items-center justify-center text-primary border border-primary/10">
+                                                <Video className="w-6 h-6" />
+                                            </div>
+                                            <span className={`inline-flex items-center px-2.5 py-1 rounded-full text-[10px] font-bold border ${statusStyles[script.status]}`}>
+                                                {t(`history.filter.${script.status}` as any).toUpperCase()}
+                                            </span>
+                                        </div>
+
+                                        <div className="mb-4">
+                                            <div className="flex items-center gap-2 mb-1">
+                                                <h3 className="text-base font-bold text-gray-900 dark:text-white truncate">{script.project_name}</h3>
+                                                <span className="px-1.5 py-0.5 rounded-md bg-gray-100 dark:bg-gray-800 text-[10px] font-bold text-gray-500 dark:text-gray-400 border border-gray-200 dark:border-gray-700 shrink-0">
+                                                    v{script.version}
+                                                </span>
+                                            </div>
+                                            <p className="text-xs text-gray-500 dark:text-gray-400">{script.project_type}</p>
+                                        </div>
+
+                                        <div className="flex items-center gap-3 mb-6 p-2 bg-gray-50/50 dark:bg-gray-900/50 rounded-xl border border-gray-100 dark:border-gray-800">
+                                            <div className="flex flex-col">
+                                                <span className="text-[10px] text-gray-500 dark:text-gray-400">{getRelativeTime(script.updated_at)}</span>
+                                            </div>
+                                        </div>
+
+                                        <div className="flex items-center justify-between pt-4 border-t border-gray-50 dark:border-gray-800">
+                                            <span className="text-[10px] font-bold text-gray-400 dark:text-gray-500 uppercase tracking-widest">Actions</span>
+                                            <div className="flex items-center gap-1">
+                                                <button
+                                                    type="button"
+                                                    onClick={() => navigate(`/projects/${script.project_id}?step=2&versionId=${script.id}`)}
+                                                    className="p-2 text-gray-400 hover:text-primary hover:bg-primary/5 rounded-lg transition-all"
+                                                >
+                                                    <ArrowUpRight className="w-4 h-4" />
+                                                </button>
+                                                <button
+                                                    type="button"
+                                                    onClick={() => handleDuplicate(script)}
+                                                    className="p-2 text-gray-400 hover:text-primary hover:bg-primary/5 rounded-lg transition-all"
+                                                >
+                                                    <Copy className="w-4 h-4" />
+                                                </button>
+                                                <button
+                                                    type="button"
+                                                    onClick={() => handleDeleteClick(script.id)}
+                                                    className="p-2 text-gray-400 hover:text-red-500 hover:bg-red-50 rounded-lg transition-all"
+                                                >
+                                                    <Trash2 className="w-4 h-4" />
+                                                </button>
+                                            </div>
+                                        </div>
+                                    </div>
+                                ))
+                            )}
+                        </div>
+                    )}
+
+                    {/* Pagination */}
+                    <div className="p-6 border-t border-gray-50 dark:border-gray-800 flex flex-col sm:flex-row items-center justify-between gap-4">
+                        <span className="text-sm text-gray-500 dark:text-gray-400 font-medium">
+                            {t('history.pagination.info')
+                                .replace('{start}', (filteredHistory.length > 0 ? startIndex + 1 : 0).toString())
+                                .replace('{end}', Math.min(startIndex + itemsPerPage, filteredHistory.length).toString())
+                                .replace('{total}', filteredHistory.length.toString())} {t('history.pagination.results')}
+                        </span>
+
+                        <div className="flex items-center gap-2">
+                            <button
+                                onClick={() => setCurrentPage(prev => Math.max(1, prev - 1))}
+                                disabled={currentPage === 1}
+                                className="px-4 py-2 text-sm font-bold text-gray-600 dark:text-gray-400 bg-white dark:bg-gray-900 border border-gray-200 dark:border-gray-700 rounded-xl hover:bg-gray-50 dark:hover:bg-gray-800 disabled:opacity-50 disabled:cursor-not-allowed transition-all shadow-sm"
+                            >
+                                {t('projects.pagination.prev')}
+                            </button>
+                            <button
+                                onClick={() => setCurrentPage(prev => Math.min(totalPages, prev + 1))}
+                                disabled={currentPage === totalPages || filteredHistory.length === 0}
+                                className="px-4 py-2 text-sm font-bold text-gray-600 dark:text-gray-400 bg-white dark:bg-gray-900 border border-gray-200 dark:border-gray-700 rounded-xl hover:bg-gray-50 dark:hover:bg-gray-800 disabled:opacity-50 disabled:cursor-not-allowed transition-all shadow-sm"
+                            >
+                                {t('projects.pagination.next')}
+                            </button>
+                        </div>
+                    </div>
+                </>
+            )}
+            {/* Toast Notification */}
+            {toast && (
+                <div className={`fixed bottom-4 right-4 px-6 py-3 rounded-xl shadow-lg border text-sm font-semibold z-50 animate-slideUp ${toast.type === 'success'
+                    ? 'bg-green-50 text-green-700 border-green-200'
+                    : 'bg-red-50 text-red-700 border-red-200'
+                    }`}>
+                    {toast.message}
+                </div>
+            )}
+
+            {/* Delete Confirmation Modal */}
+            {showDeleteModal && (
+                <div className="fixed inset-0 bg-black/50 backdrop-blur-sm z-50 flex items-center justify-center p-4 animate-fadeIn">
+                    <div className="bg-white dark:bg-gray-900 rounded-2xl shadow-xl w-full max-w-md p-6 border border-gray-100 dark:border-gray-800">
+                        <h3 className="text-lg font-bold text-gray-900 dark:text-white mb-2">{t('projects.modal.delete.title')}</h3>
+                        <p className="text-sm text-gray-500 dark:text-gray-400 mb-6">{t('history.confirmDelete')}</p>
+                        <div className="flex justify-end gap-3">
+                            <button
+                                onClick={() => setShowDeleteModal(null)}
+                                className="px-4 py-2 text-sm font-bold text-gray-600 dark:text-gray-400 hover:bg-gray-50 dark:hover:bg-gray-800 rounded-xl transition-all"
+                                disabled={loading}
+                            >
+                                {t('common.cancel')}
+                            </button>
+                            <button
+                                type="button"
+                                onClick={confirmDelete}
+                                className="px-4 py-2 text-sm font-bold text-white bg-red-600 hover:bg-red-700 rounded-xl transition-all shadow-lg shadow-red-500/20 flex items-center gap-2"
+                                disabled={loading}
+                            >
+                                {loading && <Loader2 className="w-4 h-4 animate-spin" />}
+                                {t('common.delete')}
+                            </button>
+                        </div>
+                    </div>
+                </div>
+            )}
+        </div>
+    );
+};
+
+export default ScriptHistoryTable;
