@@ -1,0 +1,1 @@
+[GoogleSheetsRow(row_number=1, script='mon script', date_publication='2023-10-10', titre='mon titre', plateforme='LINKEDIN', format='LANDSCAPE_HD', warnings=[])]
