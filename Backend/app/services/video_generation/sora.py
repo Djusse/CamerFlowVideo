@@ -77,82 +77,72 @@ class SoraVideoProvider(BaseVideoProvider):
         Initie la génération de vidéo avec Sora-2.
         Retourne l'ID de la tâche asynchrone (à poller via get_render_status).
         """
-        model = os.getenv("SORA_MODEL", "sora-2")
-
-        # --- Durée ---
-        duration_target = generation_params.get("duration_target_sec", 8)
-        logger.info(f"[Sora] Durée demandée : {duration_target} (type: {type(duration_target)})")
-        try:
-            sora_seconds = self._map_duration_to_seconds(int(duration_target))
-            logger.info(f"[Sora] Durée mappée pour Sora : {sora_seconds} secondes")
-        except (ValueError, TypeError):
-            logger.warning(f"[Sora] Durée invalide : {duration_target}, repli sur '8'")
-            sora_seconds = "8"
-
-        # --- Format / Size ---
-        # Extraire la valeur si c'est un enum, sinon str
-        if hasattr(output_format, 'value'):
-            fmt_str = output_format.value
-        else:
-            fmt_str = str(output_format)
-            
-        # Chercher dans SIZE_MAP (comparaison insensible à la casse et sans préfixe de classe)
-        # On nettoie "VideoFormat.LANDSCAPE_16_9" -> "LANDSCAPE_16_9"
-        clean_fmt = fmt_str.split('.')[-1].upper()
-        sora_size = self.SIZE_MAP.get(clean_fmt, "1280x720")
-
-        logger.info(f"[Sora] Payload: model={model}, seconds={sora_seconds}, size={sora_size}, format_in={fmt_str}")
-
-        prompt = self._construct_prompt(script_content, generation_params)
-
-        payload = {
-            "model":   model,
-            "prompt":  prompt,
-            "seconds": sora_seconds,   # '4', '8' ou '12'
-            "size":    sora_size,       # '1280x720' ou '720x1280'
-        }
-
-        logger.info(f"[Sora] POST {self.BASE_URL} | payload keys: {list(payload.keys())}")
-
-        try:
-            response = requests.post(
-                self.BASE_URL,
-                headers=self.headers,
-                json=payload,
-                timeout=60
-            )
-
-            logger.info(f"[Sora] Réponse HTTP : {response.status_code}")
-
-            # Sora répond 200 ou 202 (Accepted) selon la disponibilité
-            if response.status_code not in (200, 202):
-                logger.error(f"[Sora] Échec API {response.status_code} : {response.text[:500]}")
-                response.raise_for_status()
-
-            data = response.json()
-            logger.info(f"[Sora] Réponse JSON keys: {list(data.keys())}")
-
-            # Sora retourne {"id": "gen_xxx", "status": "queued", "seconds": "8", "size": "1280x720", ...}
-            job_id = data.get("id")
-            if job_id:
-                logger.info(f"[Sora] Tâche créée : {job_id} | statut={data.get('status')} | seconds={data.get('seconds')} | size={data.get('size')}")
-                return job_id
-
-            # Cas où la vidéo est retournée directement (synchrone)
-            if "data" in data and len(data["data"]) > 0:
-                url = data["data"][0].get("url")
-                if url:
-                    logger.info(f"[Sora] URL directe : {url}")
-                    return url
-
-            raise Exception(f"Réponse inattendue de Sora : {data}")
-
-        except requests.exceptions.HTTPError as e:
-            logger.error(f"[Sora] Erreur HTTP : {e.response.status_code} - {e.response.text[:300]}")
-            raise Exception(f"Erreur API Sora : {e.response.status_code} - {e.response.text[:300]}")
-        except requests.exceptions.RequestException as e:
-            logger.error(f"[Sora] Erreur réseau : {e}")
-            raise Exception(f"Erreur réseau Sora : {str(e)}")
+        # [MIGRATION V2] Removed — replaced by PipelineV2 (MoviePy local composer)
+        # This method previously called https://api.openai.com/v1/videos (OpenAI Sora API)
+        raise NotImplementedError(
+            "[MIGRATION V2] SoraVideoProvider.render_video est désactivé. "
+            "Utiliser PipelineV2 avec VideoComposer (MoviePy local) à la place."
+        )
+        # ---- Code Sora désactivé ci-dessous ----
+        # model = os.getenv("SORA_MODEL", "sora-2")
+        #
+        # # --- Durée ---
+        # duration_target = generation_params.get("duration_target_sec", 8)
+        # logger.info(f"[Sora] Durée demandée : {duration_target} (type: {type(duration_target)})")
+        # try:
+        #     sora_seconds = self._map_duration_to_seconds(int(duration_target))
+        #     logger.info(f"[Sora] Durée mappée pour Sora : {sora_seconds} secondes")
+        # except (ValueError, TypeError):
+        #     logger.warning(f"[Sora] Durée invalide : {duration_target}, repli sur '8'")
+        #     sora_seconds = "8"
+        #
+        # # --- Format / Size ---
+        # if hasattr(output_format, 'value'):
+        #     fmt_str = output_format.value
+        # else:
+        #     fmt_str = str(output_format)
+        # clean_fmt = fmt_str.split('.')[-1].upper()
+        # sora_size = self.SIZE_MAP.get(clean_fmt, "1280x720")
+        #
+        # logger.info(f"[Sora] Payload: model={model}, seconds={sora_seconds}, size={sora_size}, format_in={fmt_str}")
+        # prompt = self._construct_prompt(script_content, generation_params)
+        # payload = {
+        #     "model":   model,
+        #     "prompt":  prompt,
+        #     "seconds": sora_seconds,
+        #     "size":    sora_size,
+        # }
+        #
+        # logger.info(f"[Sora] POST {self.BASE_URL} | payload keys: {list(payload.keys())}")
+        # try:
+        #     response = requests.post(
+        #         self.BASE_URL,
+        #         headers=self.headers,
+        #         json=payload,
+        #         timeout=60
+        #     )
+        #     logger.info(f"[Sora] Réponse HTTP : {response.status_code}")
+        #     if response.status_code not in (200, 202):
+        #         logger.error(f"[Sora] Échec API {response.status_code} : {response.text[:500]}")
+        #         response.raise_for_status()
+        #     data = response.json()
+        #     logger.info(f"[Sora] Réponse JSON keys: {list(data.keys())}")
+        #     job_id = data.get("id")
+        #     if job_id:
+        #         logger.info(f"[Sora] Tâche créée : {job_id} | statut={data.get('status')}")
+        #         return job_id
+        #     if "data" in data and len(data["data"]) > 0:
+        #         url = data["data"][0].get("url")
+        #         if url:
+        #             logger.info(f"[Sora] URL directe : {url}")
+        #             return url
+        #     raise Exception(f"Réponse inattendue de Sora : {data}")
+        # except requests.exceptions.HTTPError as e:
+        #     logger.error(f"[Sora] Erreur HTTP : {e.response.status_code} - {e.response.text[:300]}")
+        #     raise Exception(f"Erreur API Sora : {e.response.status_code} - {e.response.text[:300]}")
+        # except requests.exceptions.RequestException as e:
+        #     logger.error(f"[Sora] Erreur réseau : {e}")
+        #     raise Exception(f"Erreur réseau Sora : {str(e)}")
 
     def get_render_status(self, render_id: str) -> Dict[str, Any]:
         """
@@ -160,92 +150,87 @@ class SoraVideoProvider(BaseVideoProvider):
         Endpoint : GET /v1/videos/{id}
         Retourne : { status: 'processing'|'completed'|'failed', video_url, progress }
         """
-        # Si render_id est déjà une URL (synchrone ou déjà prêt)
-        if render_id.startswith("http"):
-            return {
-                "render_id": render_id,
-                "status":    "completed",
-                "progress":  100,
-                "video_url": render_id,
-            }
-
-        status_url = f"{self.STATUS_BASE_URL}/{render_id}"
-        logger.info(f"[Sora] GET {status_url}")
-
-        try:
-            response = requests.get(status_url, headers=self.headers, timeout=30)
-
-            if response.status_code == 404:
-                logger.warning(f"[Sora] Tâche introuvable : {render_id}")
-                return {"render_id": render_id, "status": "failed", "progress": 0,
-                        "error": "Job introuvable"}
-
-            if response.status_code != 200:
-                logger.error(f"[Sora] Statut HTTP inattendu : {response.status_code}")
-                return {"render_id": render_id, "status": "processing", "progress": 0}
-
-            data = response.json()
-            logger.info(f"[Sora] Statut brut : {data.get('status')} | progress={data.get('progress')}")
-
-            # Statuts Sora officiels : queued, in_progress, completed, failed, expired
-            raw_status = data.get("status", "queued")
-            status_map = {
-                "queued":      "processing",
-                "in_progress": "processing",
-                "completed":   "completed",
-                "failed":      "failed",
-                "expired":     "failed",
-            }
-            mapped = status_map.get(raw_status, "processing")
-
-            # L'API Sora NE retourne PAS d'URL publique dans le JSON.
-            # La vidéo est accessible via GET /v1/videos/{id}/content (authentifié).
-            # On stocke cette URL "interne" pour que le backend puisse la proxifier.
-            video_url = None
-            if mapped == "completed":
-                # URL de téléchargement authentifié Sora
-                video_url = f"sora://{render_id}"  # marqueur interne → le backend proxifie
-                logger.info(f"[Sora] Vidéo prête, accessible via /content endpoint")
-
-            return {
-                "render_id": render_id,
-                "status":    mapped,
-                "progress":  data.get("progress", 50 if raw_status == "in_progress" else 0),
-                "video_url": video_url,
-                "error":     data.get("error"),
-            }
-
-        except Exception as e:
-            logger.error(f"[Sora] Erreur lors de la vérification : {e}")
-            return {"render_id": render_id, "status": "processing", "progress": 0}
+        # [MIGRATION V2] Removed — replaced by PipelineV2 (MoviePy local composer)
+        # This method previously called https://api.openai.com/v1/videos/{id} (OpenAI Sora API)
+        raise NotImplementedError(
+            "[MIGRATION V2] SoraVideoProvider.get_render_status est désactivé. "
+            "Utiliser PipelineV2 avec VideoComposer (MoviePy local) à la place."
+        )
+        # ---- Code Sora désactivé ci-dessous ----
+        # # Si render_id est déjà une URL (synchrone ou déjà prêt)
+        # if render_id.startswith("http"):
+        #     return {
+        #         "render_id": render_id,
+        #         "status":    "completed",
+        #         "progress":  100,
+        #         "video_url": render_id,
+        #     }
+        #
+        # status_url = f"{self.STATUS_BASE_URL}/{render_id}"
+        # logger.info(f"[Sora] GET {status_url}")
+        #
+        # try:
+        #     response = requests.get(status_url, headers=self.headers, timeout=30)
+        #     if response.status_code == 404:
+        #         logger.warning(f"[Sora] Tâche introuvable : {render_id}")
+        #         return {"render_id": render_id, "status": "failed", "progress": 0,
+        #                 "error": "Job introuvable"}
+        #     if response.status_code != 200:
+        #         logger.error(f"[Sora] Statut HTTP inattendu : {response.status_code}")
+        #         return {"render_id": render_id, "status": "processing", "progress": 0}
+        #     data = response.json()
+        #     logger.info(f"[Sora] Statut brut : {data.get('status')} | progress={data.get('progress')}")
+        #     raw_status = data.get("status", "queued")
+        #     status_map = {
+        #         "queued":      "processing",
+        #         "in_progress": "processing",
+        #         "completed":   "completed",
+        #         "failed":      "failed",
+        #         "expired":     "failed",
+        #     }
+        #     mapped = status_map.get(raw_status, "processing")
+        #     video_url = None
+        #     if mapped == "completed":
+        #         video_url = f"sora://{render_id}"
+        #         logger.info(f"[Sora] Vidéo prête, accessible via /content endpoint")
+        #     return {
+        #         "render_id": render_id,
+        #         "status":    mapped,
+        #         "progress":  data.get("progress", 50 if raw_status == "in_progress" else 0),
+        #         "video_url": video_url,
+        #         "error":     data.get("error"),
+        #     }
+        # except Exception as e:
+        #     logger.error(f"[Sora] Erreur lors de la vérification : {e}")
+        #     return {"render_id": render_id, "status": "processing", "progress": 0}
 
     def download_video(self, video_url: str, local_path: str) -> bool:
         """
         Télécharge la vidéo finale Sora pour stockage local/MinIO.
         Gère l'authentification pour les URLs Sora.
         """
-        try:
-            logger.info(f"[Sora] Téléchargement : {video_url}")
-            
-            # Préparer les headers avec authentification pour Sora
-            headers = {}
-            if "api.openai.com" in video_url:
-                headers = {
-                    "Authorization": f"Bearer {self.api_key}",
-                }
-            
-            response = requests.get(video_url, stream=True, timeout=300, headers=headers)
-            response.raise_for_status()
-            
-            with open(local_path, "wb") as f:
-                for chunk in response.iter_content(chunk_size=8192):
-                    f.write(chunk)
-            
-            logger.info(f"[Sora] Téléchargement réussi : {local_path} ({os.path.getsize(local_path)} bytes)")
-            return True
-        except Exception as e:
-            logger.error(f"[Sora] Échec du téléchargement : {e}")
-            return False
+        # [MIGRATION V2] Removed — replaced by PipelineV2 (MoviePy local composer)
+        # This method previously fetched from https://api.openai.com (OpenAI Sora API)
+        raise NotImplementedError(
+            "[MIGRATION V2] SoraVideoProvider.download_video est désactivé. "
+            "Utiliser PipelineV2 avec VideoComposer (MoviePy local) à la place."
+        )
+        # ---- Code Sora désactivé ci-dessous ----
+        # try:
+        #     logger.info(f"[Sora] Téléchargement : {video_url}")
+        #     headers = {}
+        #     if "api.openai.com" in video_url:
+        #         headers = {"Authorization": f"Bearer {self.api_key}"}
+        #     response = requests.get(video_url, stream=True, timeout=300, headers=headers)
+        #     response.raise_for_status()
+        #     with open(local_path, "wb") as f:
+        #         for chunk in response.iter_content(chunk_size=8192):
+        #             f.write(chunk)
+        #     logger.info(f"[Sora] Téléchargement réussi : {local_path} ({os.path.getsize(local_path)} bytes)")
+        #     return True
+        # except Exception as e:
+        #     logger.error(f"[Sora] Échec du téléchargement : {e}")
+        #     return False
 
     def _construct_prompt(self, script: str, params: Dict[str, Any]) -> str:
         """

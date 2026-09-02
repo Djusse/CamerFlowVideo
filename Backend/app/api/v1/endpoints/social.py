@@ -627,6 +627,87 @@ async def generate_caption(
         raise HTTPException(status_code=500, detail=f"Erreur lors de la génération de la légende: {str(e)}")
 
 
+
+# ---------------------------------------------------------------------------
+# Endpoints OAuth Facebook dédiés
+# ---------------------------------------------------------------------------
+
+@router.get("/oauth/init/facebook", response_model=OAuthInitResponse)
+async def initiate_oauth_facebook(
+    current_user: User = Depends(get_current_active_user)
+):
+    """
+    Initialiser le flux OAuth Facebook.
+
+    Génère l'URL d'autorisation Facebook permettant à l'utilisateur de
+    connecter sa Page Facebook à CamerFlow.
+
+    Codes retour :
+    - **200** : URL d'autorisation générée avec succès.
+    - **400** : Erreur de configuration ou provider non disponible.
+
+    Requirement 11.3
+    """
+    try:
+        oauth_data = await oauth_manager.initiate_oauth_flow("facebook", str(current_user.id))
+
+        return OAuthInitResponse(
+            auth_url=oauth_data["auth_url"],
+            state=oauth_data["state"],
+            provider=oauth_data["provider"],
+            code_verifier=oauth_data["code_verifier"],
+        )
+    except Exception as e:
+        logger.error(f"Erreur initiation OAuth Facebook : {e}")
+        raise HTTPException(status_code=400, detail=str(e))
+
+
+@router.post("/oauth/callback/facebook")
+async def handle_oauth_callback_facebook(
+    callback_data: OAuthCallbackRequest,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_active_user)
+):
+    """
+    Gérer le callback OAuth Facebook.
+
+    Échange le code d'autorisation contre un token d'accès Facebook,
+    chiffre le token et le stocke dans `social_oauth_connections`.
+
+    Corps de la requête :
+    - `provider` : Doit être `"facebook"`.
+    - `code`     : Code renvoyé par Facebook après consentement utilisateur.
+    - `state`    : Valeur anti-CSRF générée lors de l'initialisation.
+    - `code_verifier` : Champ requis par le schéma (non utilisé par Facebook).
+
+    Codes retour :
+    - **200** : Connexion Facebook établie avec succès.
+    - **400** : Erreur lors de l'échange du code ou du stockage du token.
+
+    Requirement 11.3
+    """
+    logger.info("OAuth Callback Facebook reçu — user_id=%s", current_user.id)
+
+    try:
+        connection = await oauth_manager.handle_oauth_callback(
+            provider_name="facebook",
+            code=callback_data.code,
+            state=callback_data.state,
+            code_verifier=callback_data.code_verifier,
+            user_id=str(current_user.id),
+            db=db,
+        )
+
+        return {
+            "success": True,
+            "message": "Connexion Facebook établie avec succès",
+            "connection_id": str(connection.id),
+        }
+    except Exception as e:
+        logger.error("Erreur OAuth callback Facebook : %s", e)
+        raise HTTPException(status_code=400, detail=f"Erreur OAuth Facebook : {str(e)}")
+
+
 # Endpoint pour le redirect OAuth (optionnel)
 @router.get("/oauth/redirect/{provider}")
 async def oauth_redirect(

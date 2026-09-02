@@ -1,0 +1,254 @@
+"""
+SRTGenerator — CamerFlow Pipeline V2
+=====================================
+
+Génère des fichiers de sous-titres .srt synchronisés à partir des timings
+produits par TTSService (Edge TTS).
+
+Règles de formatage :
+- ≤ 2 lignes par bloc de sous-titre
+- ≤ 42 caractères par ligne
+- Timestamps au format HH:MM:SS,mmm
+- Stockage dans MinIO à la clé pipeline/batches/{batch_id}/{row_id}/subtitles.srt
+
+Requirements : 6.1, 6.2, 6.3, 6.4, 6.5
+"""
+
+from __future__ import annotations
+
+import logging
+from dataclasses import dataclass, field
+from typing import TYPE_CHECKING, List, Optional
+
+if TYPE_CHECKING:
+    from app.services.storage_service import StorageService
+
+logger = logging.getLogger(__name__)
+
+
+# ---------------------------------------------------------------------------
+# Shared dataclass — réutilisé par tts_service.py via import depuis ce module
+# ---------------------------------------------------------------------------
+
+@dataclass
+class WordTiming:
+    """Représente le timing d'un mot individuel produit par Edge TTS."""
+    word: str
+    offset_ms: int
+    duration_ms: int
+
+
+# ---------------------------------------------------------------------------
+# Internal block dataclass
+# ---------------------------------------------------------------------------
+
+@dataclass
+class SRTBlock:
+    """Un bloc de sous-titre SRT (entrée numérotée)."""
+    sequence: int
+    start_ms: int
+    end_ms: int
+    lines: List[str] = field(default_factory=list)
+
+    def to_srt_entry(self, format_ts) -> str:
+        """
+        Formate le bloc en texte SRT :
+            <séquence>
+            <start> --> <end>
+            <lignes>
+
+            (ligne vide de séparation incluse)
+        """
+        start_ts = format_ts(self.start_ms)
+        end_ts = format_ts(self.end_ms)
+        text = "\n".join(self.lines)
+        return f"{self.sequence}\n{start_ts} --> {end_ts}\n{text}\n\n"
+
+
+# ---------------------------------------------------------------------------
+# SRTGenerator
+# ---------------------------------------------------------------------------
+
+class SRTGenerator:
+    """
+    Génère des fichiers .srt synchronisés à partir de listes de WordTiming.
+
+    Usage :
+        generator = SRTGenerator()
+        url = await generator.generate(timings, batch_id, row_id, storage_service)
+    """
+
+    MAX_CHARS_PER_LINE: int = 42
+    MAX_LINES_PER_BLOCK: int = 2
+
+    # Clé MinIO : pipeline/batches/{batch_id}/{row_id}/subtitles.srt
+    _MINIO_KEY_TEMPLATE = "pipeline/batches/{batch_id}/{row_id}/subtitles.srt"
+
+    # ---------------------------------------------------------------------------
+    # Public API
+    # ---------------------------------------------------------------------------
+
+    async def generate(
+        self,
+        timings: List[WordTiming],
+        batch_id: str,
+        row_id: str,
+        storage_service: "StorageService",
+    ) -> str:
+        """
+        Groupe les mots en blocs de ≤ 2 lignes × ≤ 42 chars, génère le fichier
+        .srt et le stocke dans MinIO.
+
+        Returns:
+            URL MinIO du fichier .srt généré.
+        """
+        srt_content = self._build_srt_content(timings)
+        object_key = self._MINIO_KEY_TEMPLATE.format(
+            batch_id=batch_id, row_id=row_id
+        )
+
+        srt_bytes = srt_content.encode("utf-8")
+        success = storage_service.put_object(
+            object_name=object_key,
+            data=srt_bytes,
+            content_type="text/plain; charset=utf-8",
+        )
+
+        if not success:
+            logger.error(
+                "SRTGenerator: échec du stockage du fichier SRT — "
+                "batch_id=%s row_id=%s key=%s",
+                batch_id, row_id, object_key,
+            )
+
+        url = storage_service.get_object_url(object_key)
+        logger.info(
+            "SRTGenerator: fichier SRT généré — batch_id=%s row_id=%s "
+            "blocs=%d url=%s",
+            batch_id, row_id,
+            len(self._group_words(timings)) if timings else 0,
+            url,
+        )
+        return url or ""
+
+    # ---------------------------------------------------------------------------
+    # SRT content building
+    # ---------------------------------------------------------------------------
+
+    def _build_srt_content(self, timings: List[WordTiming]) -> str:
+        """Construit la chaîne SRT complète à partir des timings."""
+        if not timings:
+            return ""
+
+        blocks = self._group_words(timings)
+        parts: List[str] = []
+        for block in blocks:
+            parts.append(block.to_srt_entry(self._format_timestamp))
+        return "".join(parts)
+
+    # ---------------------------------------------------------------------------
+    # _group_words
+    # ---------------------------------------------------------------------------
+
+    def _group_words(self, timings: List[WordTiming]) -> List[SRTBlock]:
+        """
+        Regroupe la liste de WordTiming en blocs SRT respectant :
+        - ≤ MAX_LINES_PER_BLOCK (2) lignes par bloc
+        - ≤ MAX_CHARS_PER_LINE (42) caractères par ligne
+
+        Algorithme :
+        1. Initialiser current_line = "", current_block_lines = [],
+           block_start_ms = first word's offset_ms
+        2. Pour chaque mot :
+           a. Tenter d'ajouter le mot à current_line
+           b. Si current_line + " " + mot > 42 chars → nouvelle ligne
+           c. Si current_block_lines atteint 2 lignes → fermer le bloc et en
+              ouvrir un nouveau
+        3. Vider les mots restants dans un dernier bloc
+        4. end_ms d'un bloc = start_ms du bloc suivant (ou offset + duration
+           du dernier mot)
+
+        Returns:
+            Liste de SRTBlock ordonnés.
+        """
+        if not timings:
+            return []
+
+        blocks: List[SRTBlock] = []
+        current_line: str = ""
+        current_block_lines: List[str] = []
+        block_start_ms: int = timings[0].offset_ms
+        last_word: WordTiming = timings[-1]
+
+        def _flush_line() -> None:
+            """Valide la ligne courante dans le bloc courant."""
+            nonlocal current_line
+            if current_line:
+                current_block_lines.append(current_line.strip())
+                current_line = ""
+
+        def _flush_block(end_ms: int) -> None:
+            """Crée un nouveau SRTBlock et réinitialise l'état du bloc."""
+            nonlocal block_start_ms, current_block_lines
+            _flush_line()
+            if current_block_lines:
+                blocks.append(SRTBlock(
+                    sequence=len(blocks) + 1,
+                    start_ms=block_start_ms,
+                    end_ms=end_ms,
+                    lines=list(current_block_lines),
+                ))
+                current_block_lines = []
+
+        for i, wt in enumerate(timings):
+            word = wt.word.strip()
+            if not word:
+                continue
+
+            # Calculer la ligne candidate
+            candidate = f"{current_line} {word}".strip() if current_line else word
+
+            if len(candidate) <= self.MAX_CHARS_PER_LINE:
+                # Le mot tient sur la ligne courante
+                current_line = candidate
+            else:
+                # Le mot ne tient pas → fermer la ligne courante
+                _flush_line()
+
+                if len(current_block_lines) >= self.MAX_LINES_PER_BLOCK:
+                    # Le bloc est plein → le fermer et en démarrer un nouveau
+                    _flush_block(end_ms=wt.offset_ms)
+                    block_start_ms = wt.offset_ms
+
+                # Si le mot seul dépasse MAX_CHARS_PER_LINE, on le tronque
+                # (ne devrait pas arriver avec du texte naturel)
+                current_line = word[:self.MAX_CHARS_PER_LINE]
+
+        # Fermer le dernier bloc avec la fin du dernier mot
+        final_end_ms = last_word.offset_ms + last_word.duration_ms
+        _flush_block(end_ms=final_end_ms)
+
+        return blocks
+
+    # ---------------------------------------------------------------------------
+    # _format_timestamp
+    # ---------------------------------------------------------------------------
+
+    @staticmethod
+    def _format_timestamp(ms: int) -> str:
+        """
+        Convertit un nombre de millisecondes en timestamp SRT.
+
+        Format : HH:MM:SS,mmm
+
+        Exemple :
+            _format_timestamp(1500)   → "00:00:01,500"
+            _format_timestamp(90500)  → "00:01:30,500"
+            _format_timestamp(3661000) → "01:01:01,000"
+        """
+        ms = max(0, ms)
+        hours = ms // 3_600_000
+        minutes = (ms % 3_600_000) // 60_000
+        seconds = (ms % 60_000) // 1_000
+        millis = ms % 1_000
+        return f"{hours:02d}:{minutes:02d}:{seconds:02d},{millis:03d}"

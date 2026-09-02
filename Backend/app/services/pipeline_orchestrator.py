@@ -1,0 +1,781 @@
+"""
+PipelineOrchestrator — Chef d'orchestre du Pipeline V2.
+
+Gère un batch de publications issues d'un fichier Excel. Chaque ligne du
+batch est traitée de manière asynchrone avec isolation des erreurs : une ligne
+en échec ne bloque pas les autres.
+
+Responsabilités de ce module (task 10.1) :
+  - `run_batch`      : créer le PipelineBatch en BDD, parser l'Excel, lancer
+                       le traitement asynchrone et retourner le batch_id immédiatement.
+  - `_update_status` : mettre à jour le statut d'une PipelineRow en BDD.
+  - `_process_row`   : stub — implémenté en task 10.3
+  - `_run_video_pipeline`   : stub — implémenté en task 10.2
+  - `_run_linkedin_pipeline`: stub — implémenté en task 10.3
+
+Requirements : 9.1, 9.2, 10.1, 15.1, 15.2
+"""
+
+from __future__ import annotations
+
+import asyncio
+import logging
+import uuid
+from datetime import datetime
+from typing import TYPE_CHECKING, Optional
+
+from app.core.config import settings
+from app.models.pipeline import PipelineBatch, PipelineRow, PipelineStatus
+from app.services.excel_importer import ExcelImporter, ExcelRowV2
+
+if TYPE_CHECKING:
+    from sqlalchemy.orm import Session
+
+    from app.services.ai_service_v2 import AIServiceV2
+    from app.services.routing_engine import RoutingEngine
+    from app.services.social_publisher import SocialPublisher
+    from app.services.srt_generator import SRTGenerator
+    from app.services.storage_service import StorageService
+    from app.services.tts_service import TTSService
+    from app.services.video_composer import VideoComposer
+
+logger = logging.getLogger(__name__)
+
+
+class PipelineOrchestrator:
+    """
+    Orchestre le pipeline de génération et publication pour un batch Excel.
+
+    Tous les services sont injectés en paramètres du constructeur. Les valeurs
+    par défaut instancient les implémentations réelles, ce qui permet
+    l'injection de mocks lors des tests.
+
+    Args:
+        excel_importer:   Service d'import et validation du fichier Excel.
+        routing_engine:   Moteur de sélection et d'injection des templates prompt.
+        ai_service:       Service de génération de texte (stack V2 gratuite).
+        tts_service:      Service de synthèse vocale Edge TTS.
+        srt_generator:    Générateur de sous-titres .srt.
+        video_composer:   Compositeur vidéo MoviePy.
+        social_publisher: Service de publication sur les réseaux sociaux.
+        storage_service:  Service de stockage MinIO.
+    """
+
+    def __init__(
+        self,
+        excel_importer: Optional["ExcelImporter"] = None,
+        routing_engine: Optional["RoutingEngine"] = None,
+        ai_service: Optional["AIServiceV2"] = None,
+        tts_service: Optional["TTSService"] = None,
+        srt_generator: Optional["SRTGenerator"] = None,
+        video_composer: Optional["VideoComposer"] = None,
+        social_publisher: Optional["SocialPublisher"] = None,
+        storage_service: Optional["StorageService"] = None,
+    ) -> None:
+        # Lazy imports only when building defaults to avoid circular imports
+        # and unnecessary heavy instantiation at import time.
+
+        if excel_importer is None:
+            excel_importer = ExcelImporter()
+        if routing_engine is None:
+            from app.services.prompt_template_service import PromptTemplateService
+            from app.services.routing_engine import RoutingEngine as _RoutingEngine
+            routing_engine = _RoutingEngine(PromptTemplateService())
+        if ai_service is None:
+            from app.services.ai_service_v2 import AIServiceV2 as _AIServiceV2
+            ai_service = _AIServiceV2()
+        if tts_service is None:
+            from app.services.storage_service import StorageService as _StorageService
+            from app.services.tts_service import TTSService as _TTSService
+            _storage = storage_service if storage_service is not None else _StorageService()
+            tts_service = _TTSService(_storage)
+        if srt_generator is None:
+            from app.services.srt_generator import SRTGenerator as _SRTGenerator
+            srt_generator = _SRTGenerator()
+        if video_composer is None:
+            from app.services.video_composer import VideoComposer as _VideoComposer
+            video_composer = _VideoComposer()
+        if social_publisher is None:
+            from app.services.social_publisher import SocialPublisher as _SocialPublisher
+            social_publisher = _SocialPublisher()
+        if storage_service is None:
+            from app.services.storage_service import StorageService as _StorageService
+            storage_service = _StorageService()
+
+        self._excel_importer: ExcelImporter = excel_importer
+        self._routing_engine = routing_engine
+        self._ai_service = ai_service
+        self._tts_service = tts_service
+        self._srt_generator = srt_generator
+        self._video_composer = video_composer
+        self._social_publisher = social_publisher
+        self._storage_service = storage_service
+
+    # ------------------------------------------------------------------
+    # Public API
+    # ------------------------------------------------------------------
+
+    async def run_batch(
+        self,
+        file_bytes: bytes,
+        filename: str,
+        user_id: str,
+        db: "Session",
+    ) -> str:
+        """
+        Lance le traitement d'un batch de publications Excel.
+
+        Étapes :
+        1. Parser le fichier Excel via ExcelImporter.
+        2. Créer l'enregistrement PipelineBatch en BDD.
+        3. Créer un PipelineRow (PENDING) par ligne valide en BDD.
+        4. Lancer le traitement asynchrone (fire-and-forget) avec un Semaphore
+           pour limiter la concurrence à settings.PIPELINE_MAX_CONCURRENCY.
+        5. Retourner immédiatement le batch_id.
+
+        Args:
+            file_bytes: Contenu brut du fichier Excel.
+            filename:   Nom d'origine du fichier (utilisé pour la validation d'extension).
+            user_id:    Identifiant de l'utilisateur déclenchant le batch.
+            db:         Session SQLAlchemy active (fournie par la dépendance FastAPI).
+
+        Returns:
+            L'identifiant UUID du PipelineBatch créé.
+
+        Raises:
+            ValueError: Si l'ImportResult ne contient aucune ligne valide.
+        """
+        # 1 — Parsing Excel
+        logger.info(
+            "PipelineOrchestrator.run_batch : démarrage — fichier=%r user_id=%s",
+            filename,
+            user_id,
+        )
+        result = self._excel_importer.parse(file_bytes, filename)
+
+        if result.errors:
+            logger.error(
+                "PipelineOrchestrator.run_batch : erreurs d'import — %s",
+                result.errors,
+            )
+            raise ValueError(
+                f"Erreurs lors de l'import du fichier Excel : {result.errors}"
+            )
+
+        logger.info(
+            "PipelineOrchestrator.run_batch : %d ligne(s) valide(s), "
+            "%d ignorée(s) — fichier=%r",
+            len(result.valid_rows),
+            len(result.skipped_rows),
+            filename,
+        )
+
+        # 2 — Création du PipelineBatch
+        batch = PipelineBatch(
+            id=str(uuid.uuid4()),
+            user_id=user_id,
+            filename=filename,
+            total_rows=len(result.valid_rows),
+            status="RUNNING",
+        )
+        db.add(batch)
+        db.commit()
+        db.refresh(batch)
+        batch_id: str = batch.id
+
+        logger.info(
+            "PipelineOrchestrator.run_batch : PipelineBatch créé — batch_id=%s total_rows=%d",
+            batch_id,
+            batch.total_rows,
+        )
+
+        # 3 — Création des PipelineRow (une par ligne valide)
+        pipeline_rows: list[PipelineRow] = []
+        for excel_row in result.valid_rows:
+            row_record = PipelineRow(
+                id=str(uuid.uuid4()),
+                batch_id=batch_id,
+                user_id=user_id,
+                row_number=excel_row.row_number,
+                id_video=excel_row.id_video,
+                type_publication=excel_row.type_publication,
+                plateforme_cible=excel_row.plateforme_cible,
+                status=PipelineStatus.PENDING,
+                current_step="PENDING",
+                log_data={"steps": []},
+            )
+            db.add(row_record)
+            pipeline_rows.append(row_record)
+
+        db.commit()
+        for r in pipeline_rows:
+            db.refresh(r)
+
+        logger.info(
+            "PipelineOrchestrator.run_batch : %d PipelineRow(s) créées — batch_id=%s",
+            len(pipeline_rows),
+            batch_id,
+        )
+
+        # 4 — Lancement asynchrone (fire-and-forget)
+        semaphore = asyncio.Semaphore(settings.PIPELINE_MAX_CONCURRENCY)
+
+        async def _process_all() -> None:
+            tasks = [
+                self._process_row(
+                    row=excel_row,
+                    batch_id=batch_id,
+                    db=db,
+                    semaphore=semaphore,
+                )
+                for excel_row in result.valid_rows
+            ]
+            results = await asyncio.gather(*tasks, return_exceptions=True)
+
+            # Log any unhandled exceptions (should all be caught in _process_row)
+            for i, res in enumerate(results):
+                if isinstance(res, Exception):
+                    logger.error(
+                        "PipelineOrchestrator: exception non gérée pour la ligne %d — %s",
+                        result.valid_rows[i].row_number,
+                        res,
+                    )
+
+            # Update batch status to COMPLETED or FAILED
+            self._finalize_batch(db, batch_id, len(pipeline_rows))
+
+        asyncio.create_task(_process_all())
+
+        # 5 — Retour immédiat du batch_id
+        return batch_id
+
+    # ------------------------------------------------------------------
+    # Status update helper
+    # ------------------------------------------------------------------
+
+    def _update_status(
+        self,
+        db: "Session",
+        row_id: str,
+        status: "PipelineStatus",
+        step: str,
+        error: Optional[str] = None,
+    ) -> None:
+        """
+        Met à jour le statut d'une PipelineRow en BDD.
+
+        Args:
+            db:     Session SQLAlchemy active.
+            row_id: Identifiant UUID de la PipelineRow à mettre à jour.
+            status: Nouveau statut (PipelineStatus enum).
+            step:   Étape courante (ex : "ROUTING", "GENERATING", …).
+            error:  Message d'erreur optionnel (renseigné en cas d'échec).
+        """
+        row: Optional[PipelineRow] = db.query(PipelineRow).filter(
+            PipelineRow.id == row_id
+        ).first()
+
+        if row is None:
+            logger.warning(
+                "_update_status : PipelineRow introuvable — row_id=%s", row_id
+            )
+            return
+
+        row.status = status
+        row.current_step = step
+        row.updated_at = datetime.utcnow()
+
+        if error is not None:
+            row.error_message = error
+
+        db.commit()
+
+        logger.debug(
+            "_update_status : row_id=%s → status=%s step=%s error=%r",
+            row_id,
+            status.value,
+            step,
+            error,
+        )
+
+    # ------------------------------------------------------------------
+    # Stubs — implémentés dans les tâches 10.2 et 10.3
+    # ------------------------------------------------------------------
+
+    async def _process_row(
+        self,
+        row: "ExcelRowV2",
+        batch_id: str,
+        db: "Session",
+        semaphore: asyncio.Semaphore,
+    ) -> None:
+        """
+        Wrapper principal pour le traitement d'une ligne du batch.
+
+        Sélectionne le pipeline adapté au type de publication et isole les
+        erreurs : un échec sur cette ligne ne bloque pas les autres.
+
+        Requirements : 8.1, 8.2, 8.3, 9.2
+
+        Args:
+            row:       Ligne Excel validée à traiter.
+            batch_id:  Identifiant UUID du PipelineBatch.
+            db:        Session SQLAlchemy active.
+            semaphore: Semaphore asyncio pour limiter la concurrence.
+        """
+        async with semaphore:
+            # Récupérer la PipelineRow correspondante en BDD
+            pipeline_row: Optional[PipelineRow] = (
+                db.query(PipelineRow)
+                .filter(
+                    PipelineRow.batch_id == batch_id,
+                    PipelineRow.row_number == row.row_number,
+                )
+                .first()
+            )
+
+            if pipeline_row is None:
+                logger.error(
+                    "_process_row : PipelineRow introuvable — "
+                    "batch_id=%s row_number=%d",
+                    batch_id,
+                    row.row_number,
+                )
+                return
+
+            try:
+                if row.type_publication == "message_linkedin":
+                    await self._run_linkedin_pipeline(
+                        excel_row=row,
+                        pipeline_row_id=pipeline_row.id,
+                        batch_id=batch_id,
+                        db=db,
+                    )
+                else:
+                    await self._run_video_pipeline(
+                        excel_row=row,
+                        pipeline_row_id=pipeline_row.id,
+                        batch_id=batch_id,
+                        db=db,
+                    )
+            except Exception as exc:  # noqa: BLE001
+                logger.exception(
+                    "_process_row : FAILED — batch_id=%s row_number=%d — %s",
+                    batch_id,
+                    row.row_number,
+                    exc,
+                )
+                self._update_status(
+                    db,
+                    pipeline_row.id,
+                    PipelineStatus.FAILED,
+                    "failed",
+                    str(exc),
+                )
+
+    async def _run_video_pipeline(
+        self,
+        excel_row: "ExcelRowV2",
+        pipeline_row_id: str,
+        batch_id: str,
+        db: "Session",
+    ) -> None:
+        """
+        Pipeline complet pour une publication de type 'video' (6 étapes).
+
+        Étape 1 : ROUTING    — RoutingEngine sélectionne et assemble le prompt.
+        Étape 2 : GENERATING — AIServiceV2 génère le script et la légende.
+        Étape 3 : TTS        — TTSService synthétise le MP3 + timings.
+        Étape 4 : SRT        — SRTGenerator produit le fichier .srt.
+        Étape 5 : COMPOSING  — VideoComposer assemble le MP4 final.
+        Étape 6 : PUBLISHING — SocialPublisher publie sur la plateforme cible.
+
+        Chaque étape écrit ses résultats dans PipelineRow.log_data.
+        Toute exception non gérée doit être interceptée par l'appelant
+        (_process_row) qui marquera la ligne FAILED.
+
+        Requirements : 9.1, 9.3, 9.4
+
+        Args:
+            excel_row:        Ligne Excel validée.
+            pipeline_row_id:  Identifiant UUID de la PipelineRow en BDD.
+            batch_id:         Identifiant UUID du PipelineBatch.
+            db:               Session SQLAlchemy active.
+        """
+        from app.services.video_composer import VideoCompositionParams
+
+        row_id = pipeline_row_id
+
+        # Helper — ajoute une entrée dans log_data["steps"] et persist.
+        def _log_step(step: str, data: dict) -> None:
+            pipeline_row: Optional[PipelineRow] = db.query(PipelineRow).filter(
+                PipelineRow.id == row_id
+            ).first()
+            if pipeline_row is None:
+                return
+            log = pipeline_row.log_data or {"steps": []}
+            log.setdefault("steps", [])
+            log["steps"].append({
+                "step": step,
+                "timestamp": datetime.utcnow().isoformat(),
+                **data,
+            })
+            pipeline_row.log_data = log
+            db.commit()
+
+        # ------------------------------------------------------------------
+        # Étape 1 — ROUTING
+        # ------------------------------------------------------------------
+        self._update_status(db, row_id, PipelineStatus.ROUTING, "routing")
+        logger.info(
+            "_run_video_pipeline : ROUTING — batch_id=%s row_id=%s id_video=%r",
+            batch_id, row_id, excel_row.id_video,
+        )
+
+        prompt = self._routing_engine.route(excel_row, db)
+        _log_step("ROUTING", {
+            "status": "ok",
+            "prompt_length": len(prompt),
+        })
+        logger.debug(
+            "_run_video_pipeline : prompt assemblé — %d caractères", len(prompt)
+        )
+
+        # ------------------------------------------------------------------
+        # Étape 2 — GENERATING
+        # ------------------------------------------------------------------
+        self._update_status(db, row_id, PipelineStatus.GENERATING, "generating")
+        logger.info(
+            "_run_video_pipeline : GENERATING — batch_id=%s row_id=%s",
+            batch_id, row_id,
+        )
+
+        generation = await self._ai_service.generate(prompt, "video")
+        script: str = generation.script or ""
+        legende: str = generation.legende or ""
+        _log_step("GENERATING", {
+            "status": "ok",
+            "provider": generation.provider_used,
+            "script_length": len(script),
+            "legende_length": len(legende),
+        })
+        logger.info(
+            "_run_video_pipeline : script généré via '%s' — %d mots",
+            generation.provider_used,
+            len(script.split()),
+        )
+
+        # ------------------------------------------------------------------
+        # Étape 3 — TTS
+        # ------------------------------------------------------------------
+        self._update_status(db, row_id, PipelineStatus.TTS, "tts")
+        logger.info(
+            "_run_video_pipeline : TTS — batch_id=%s row_id=%s",
+            batch_id, row_id,
+        )
+
+        tts_result = await self._tts_service.synthesize(
+            text=script,
+            batch_id=batch_id,
+            row_id=row_id,
+        )
+        _log_step("TTS", {
+            "status": "ok",
+            "mp3_url": tts_result.mp3_url,
+            "duration_ms": tts_result.duration_ms,
+            "word_count": len(tts_result.timings),
+        })
+        logger.info(
+            "_run_video_pipeline : TTS terminé — durée=%d ms mp3=%r",
+            tts_result.duration_ms, tts_result.mp3_url,
+        )
+
+        # ------------------------------------------------------------------
+        # Étape 4 — SRT
+        # ------------------------------------------------------------------
+        self._update_status(db, row_id, PipelineStatus.SRT, "srt")
+        logger.info(
+            "_run_video_pipeline : SRT — batch_id=%s row_id=%s",
+            batch_id, row_id,
+        )
+
+        srt_url = await self._srt_generator.generate(
+            timings=tts_result.timings,
+            batch_id=batch_id,
+            row_id=row_id,
+            storage_service=self._storage_service,
+        )
+        _log_step("SRT", {
+            "status": "ok",
+            "srt_url": srt_url,
+        })
+        logger.info(
+            "_run_video_pipeline : SRT généré — url=%r", srt_url
+        )
+
+        # ------------------------------------------------------------------
+        # Étape 5 — COMPOSING
+        # ------------------------------------------------------------------
+        self._update_status(db, row_id, PipelineStatus.COMPOSING, "composing")
+        logger.info(
+            "_run_video_pipeline : COMPOSING — batch_id=%s row_id=%s",
+            batch_id, row_id,
+        )
+
+        composition_params = VideoCompositionParams(
+            script=script,
+            legende=legende,
+            timings=tts_result.timings,
+            audio_url=tts_result.mp3_url,
+            publication_type="video",
+            plateforme_cible=excel_row.plateforme_cible,
+            background_image_url=excel_row.url_image_illustration,
+        )
+
+        video_url: str = self._video_composer.compose(
+            params=composition_params,
+            batch_id=batch_id,
+            row_id=row_id,
+            storage_service=self._storage_service,
+        )
+        _log_step("COMPOSING", {
+            "status": "ok",
+            "video_url": video_url,
+        })
+        logger.info(
+            "_run_video_pipeline : vidéo composée — url=%r", video_url
+        )
+
+        # ------------------------------------------------------------------
+        # Étape 6 — PUBLISHING
+        # ------------------------------------------------------------------
+        self._update_status(db, row_id, PipelineStatus.PUBLISHING, "publishing")
+        logger.info(
+            "_run_video_pipeline : PUBLISHING — batch_id=%s row_id=%s plateforme=%r",
+            batch_id, row_id, excel_row.plateforme_cible,
+        )
+
+        # Mapper plateforme_cible → Platform enum (ou chaîne pour Facebook)
+        from app.models.enums import Platform as PlatformEnum
+
+        _platform_map: dict = {
+            "TikTok": PlatformEnum.TIKTOK,
+            "LinkedIn": PlatformEnum.LINKEDIN,
+            "YouTube": PlatformEnum.YOUTUBE,
+        }
+        platform = _platform_map.get(excel_row.plateforme_cible)
+
+        publish_result: dict = self._social_publisher.publish(
+            video_url=video_url,
+            content=legende,
+            platform=platform,  # type: ignore[arg-type]
+        )
+
+        published_url: str = publish_result.get("external_id", video_url)
+        _log_step("PUBLISHING", {
+            "status": "ok",
+            "platform": excel_row.plateforme_cible,
+            "external_id": publish_result.get("external_id"),
+            "published_at": publish_result.get("published_at", datetime.utcnow()).isoformat()
+            if publish_result.get("published_at")
+            else datetime.utcnow().isoformat(),
+        })
+
+        # Marquer PUBLISHED et stocker l'URL de la publication
+        pipeline_row: Optional[PipelineRow] = db.query(PipelineRow).filter(
+            PipelineRow.id == row_id
+        ).first()
+        if pipeline_row is not None:
+            pipeline_row.status = PipelineStatus.PUBLISHED
+            pipeline_row.current_step = "published"
+            pipeline_row.published_url = published_url
+            pipeline_row.updated_at = datetime.utcnow()
+            db.commit()
+
+        logger.info(
+            "_run_video_pipeline : PUBLISHED — batch_id=%s row_id=%s "
+            "plateforme=%r external_id=%r",
+            batch_id, row_id, excel_row.plateforme_cible,
+            publish_result.get("external_id"),
+        )
+
+    async def _run_linkedin_pipeline(
+        self,
+        excel_row: "ExcelRowV2",
+        pipeline_row_id: str,
+        batch_id: str,
+        db: "Session",
+    ) -> None:
+        """
+        Pipeline pour une publication de type 'message_linkedin' (3 étapes).
+
+        Étape 1 : ROUTING    — RoutingEngine sélectionne et assemble le prompt.
+        Étape 2 : GENERATING — AIServiceV2 génère le message LinkedIn.
+        Étape 3 : PUBLISHING — SocialPublisher publie le message sur LinkedIn.
+
+        Les étapes TTS, SRT et VideoComposer ne sont PAS déclenchées pour ce
+        type de publication (Requirements 8.1).
+
+        Requirements : 8.1, 8.2, 8.3, 8.4
+
+        Args:
+            excel_row:        Ligne Excel validée.
+            pipeline_row_id:  Identifiant UUID de la PipelineRow en BDD.
+            batch_id:         Identifiant UUID du PipelineBatch.
+            db:               Session SQLAlchemy active.
+        """
+        row_id = pipeline_row_id
+
+        # Helper — ajoute une entrée dans log_data["steps"] et persist.
+        def _log_step(step: str, data: dict) -> None:
+            pipeline_row: Optional[PipelineRow] = db.query(PipelineRow).filter(
+                PipelineRow.id == row_id
+            ).first()
+            if pipeline_row is None:
+                return
+            log = pipeline_row.log_data or {"steps": []}
+            log.setdefault("steps", [])
+            log["steps"].append({
+                "step": step,
+                "timestamp": datetime.utcnow().isoformat(),
+                **data,
+            })
+            pipeline_row.log_data = log
+            db.commit()
+
+        # ------------------------------------------------------------------
+        # Étape 1 — ROUTING
+        # ------------------------------------------------------------------
+        self._update_status(db, row_id, PipelineStatus.ROUTING, "routing")
+        logger.info(
+            "_run_linkedin_pipeline : ROUTING — batch_id=%s row_id=%s id_video=%r",
+            batch_id, row_id, excel_row.id_video,
+        )
+
+        prompt = self._routing_engine.route(excel_row, db)
+        _log_step("ROUTING", {
+            "status": "ok",
+            "prompt_length": len(prompt),
+        })
+        logger.debug(
+            "_run_linkedin_pipeline : prompt assemblé — %d caractères", len(prompt)
+        )
+
+        # ------------------------------------------------------------------
+        # Étape 2 — GENERATING
+        # ------------------------------------------------------------------
+        self._update_status(db, row_id, PipelineStatus.GENERATING, "generating")
+        logger.info(
+            "_run_linkedin_pipeline : GENERATING — batch_id=%s row_id=%s",
+            batch_id, row_id,
+        )
+
+        generation = await self._ai_service.generate(prompt, "message_linkedin")
+        message_linkedin: str = generation.message_linkedin or ""
+        _log_step("GENERATING", {
+            "status": "ok",
+            "provider": generation.provider_used,
+            "message_length": len(message_linkedin),
+        })
+        logger.info(
+            "_run_linkedin_pipeline : message généré via '%s' — %d caractères",
+            generation.provider_used,
+            len(message_linkedin),
+        )
+
+        # ------------------------------------------------------------------
+        # Étape 3 — PUBLISHING
+        # ------------------------------------------------------------------
+        self._update_status(db, row_id, PipelineStatus.PUBLISHING, "publishing")
+        logger.info(
+            "_run_linkedin_pipeline : PUBLISHING — batch_id=%s row_id=%s",
+            batch_id, row_id,
+        )
+
+        from app.models.enums import Platform as PlatformEnum
+
+        publish_result: dict = self._social_publisher.publish(
+            video_url="",
+            content=message_linkedin,
+            platform=PlatformEnum.LINKEDIN,
+        )
+
+        published_url: str = publish_result.get("external_id", "")
+        _log_step("PUBLISHING", {
+            "status": "ok",
+            "platform": "LinkedIn",
+            "external_id": publish_result.get("external_id"),
+            "published_at": publish_result.get("published_at", datetime.utcnow()).isoformat()
+            if publish_result.get("published_at")
+            else datetime.utcnow().isoformat(),
+        })
+
+        # Marquer PUBLISHED et stocker l'URL de la publication
+        pipeline_row: Optional[PipelineRow] = db.query(PipelineRow).filter(
+            PipelineRow.id == row_id
+        ).first()
+        if pipeline_row is not None:
+            pipeline_row.status = PipelineStatus.PUBLISHED
+            pipeline_row.current_step = "published"
+            pipeline_row.published_url = published_url
+            pipeline_row.updated_at = datetime.utcnow()
+            db.commit()
+
+        logger.info(
+            "_run_linkedin_pipeline : PUBLISHED — batch_id=%s row_id=%s "
+            "external_id=%r",
+            batch_id, row_id, publish_result.get("external_id"),
+        )
+
+    # ------------------------------------------------------------------
+    # Internal helpers
+    # ------------------------------------------------------------------
+
+    def _finalize_batch(
+        self,
+        db: "Session",
+        batch_id: str,
+        total_rows: int,
+    ) -> None:
+        """
+        Détermine et enregistre le statut final du PipelineBatch.
+
+        Le statut est COMPLETED si au moins une ligne a été publiée avec
+        succès, FAILED si toutes les lignes ont échoué.
+
+        Args:
+            db:         Session SQLAlchemy active.
+            batch_id:   Identifiant du batch.
+            total_rows: Nombre total de lignes attendues.
+        """
+        batch: Optional[PipelineBatch] = db.query(PipelineBatch).filter(
+            PipelineBatch.id == batch_id
+        ).first()
+
+        if batch is None:
+            logger.warning(
+                "_finalize_batch : PipelineBatch introuvable — batch_id=%s", batch_id
+            )
+            return
+
+        failed_count: int = (
+            db.query(PipelineRow)
+            .filter(
+                PipelineRow.batch_id == batch_id,
+                PipelineRow.status == PipelineStatus.FAILED,
+            )
+            .count()
+        )
+
+        batch.status = "FAILED" if failed_count == total_rows else "COMPLETED"
+        batch.updated_at = datetime.utcnow()
+        db.commit()
+
+        logger.info(
+            "_finalize_batch : batch_id=%s → status=%s "
+            "(total=%d, failed=%d)",
+            batch_id,
+            batch.status,
+            total_rows,
+            failed_count,
+        )

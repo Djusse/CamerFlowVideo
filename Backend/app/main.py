@@ -10,7 +10,7 @@ from app.core.db import engine, get_db, init_db
 from app.core.minio_client import minio_client, MINIO_BUCKET, get_presigned_url
 from app.crud.video_version import create_video_version, get_video_version, get_all_video_versions
 from app.schemas.video_version import VideoVersionCreate, VideoVersionResponse
-from app.api.v1.endpoints import auth, projects, users, source_documents, generation_params, script_versions, publications, workflow, monitor, project_actions, scripts, external_services, json2video, social, branding, batch, google_sheets, linkedin
+from app.api.v1.endpoints import auth, projects, users, source_documents, generation_params, script_versions, publications, workflow, monitor, project_actions, scripts, external_services, json2video, social, branding, batch, google_sheets, linkedin, pipeline, prompt_templates
 from fastapi.responses import JSONResponse, StreamingResponse, RedirectResponse
 from app.models.enums import VideoStatus
 from app.core.exceptions import AppError
@@ -32,6 +32,27 @@ async def lifespan(app: FastAPI):
         print("✅ Base de données initialisée au démarrage")
     except Exception as e:
         print(f"⚠️ Erreur d'initialisation de la BD: {e}")
+
+    # Seed les templates de prompts par défaut (idempotent)
+    try:
+        from app.services.prompt_template_service import PromptTemplateService as _PTS
+        from app.core.db import SessionLocal
+        _db = SessionLocal()
+        try:
+            _PTS().seed_defaults(_db)
+            print("✅ Templates de prompts par défaut seedés")
+        finally:
+            _db.close()
+    except Exception as e:
+        print(f"⚠️ Impossible de seeder les templates de prompts : {e}")
+
+    # Télécharger les polices Roboto/Montserrat pour VideoComposer
+    try:
+        from app.utils.font_utils import _download_fonts_if_needed
+        _download_fonts_if_needed()
+        print("✅ Polices téléchargées/vérifiées au démarrage")
+    except Exception as e:
+        print(f"⚠️ Impossible de télécharger les polices : {e}")
 
     # Rendre le préfixe branding/ public-read pour que JSON2Video puisse télécharger les logos
     # Ceci est nécessaire pour que les services tiers accèdent aux ressources statiques.
@@ -121,6 +142,8 @@ app.include_router(branding.router, prefix="/branding", tags=["branding"])
 app.include_router(batch.router, prefix="/batch", tags=["batch"])
 app.include_router(google_sheets.router, prefix="/v1/google-sheets", tags=["google-sheets"])
 app.include_router(linkedin.router, prefix="/api/v1/linkedin", tags=["linkedin"])
+app.include_router(pipeline.router, prefix="/pipeline", tags=["pipeline"])
+app.include_router(prompt_templates.router, prefix="/prompt-templates", tags=["prompt-templates"])
 
 @app.exception_handler(AppError)
 async def app_error_handler(request, exc: AppError):

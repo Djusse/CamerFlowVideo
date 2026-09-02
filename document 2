@@ -1,0 +1,576 @@
+\documentclass[11pt,a4paper]{article}
+
+% ==================== PACKAGES ====================
+\usepackage[T1]{fontenc}
+\usepackage[utf8]{inputenc}
+\usepackage[french]{babel}
+\usepackage[a4paper,margin=2.3cm]{geometry}
+\usepackage{xcolor}
+\usepackage{titlesec}
+\usepackage{fancyhdr}
+\usepackage{longtable}
+\usepackage{tabularx}
+\usepackage{array}
+\usepackage{graphicx}
+\usepackage{float}
+\usepackage{enumitem}
+\usepackage{amssymb}
+\usepackage{hyperref}
+\usepackage{colortbl}
+\usepackage{parskip}
+\usepackage{booktabs}
+
+% ==================== COULEURS ====================
+\definecolor{primaryblue}{HTML}{1E3A8A}
+\definecolor{accentamber}{HTML}{F59E0B}
+\definecolor{slate}{HTML}{0F172A}
+\definecolor{lightgray}{HTML}{F3F4F6}
+\definecolor{greencheck}{HTML}{22C55E}
+
+% ==================== MISE EN PAGE ====================
+\titleformat{\section}{\Large\bfseries\color{primaryblue}}{\thesection}{0.5em}{}[{\color{primaryblue}\titlerule[1pt]}]
+\titleformat{\subsection}{\large\bfseries\color{slate}}{\thesubsection}{0.5em}{}
+\titleformat{\subsubsection}{\normalsize\bfseries\color{primaryblue}}{\thesubsubsection}{0.5em}{}
+
+\pagestyle{fancy}
+\fancyhf{}
+\renewcommand{\headrulewidth}{0.4pt}
+\fancyhead[L]{\small\color{slate}Document 2 -- Templates de Prompts -- Formations}
+\fancyhead[R]{\small\color{slate}\thepage}
+\fancyfoot[C]{\small\color{gray}Megasoft -- CamerFlow}
+
+\hypersetup{
+    colorlinks=true,
+    linkcolor=primaryblue,
+    urlcolor=primaryblue,
+    pdftitle={Document 2 - Templates de Prompts pour Formations - CamerFlow},
+    pdfauthor={Megasoft}
+}
+
+\setlist[itemize]{leftmargin=1.4em}
+\setlist[enumerate]{leftmargin=1.6em}
+
+% ==================== DOCUMENT ====================
+\begin{document}
+
+% -------------------- PAGE DE GARDE --------------------
+\begin{titlepage}
+    \centering
+    
+    \includegraphics[width=0.35\textwidth]{logo.png}\\[1cm]
+    
+    \vspace*{0.5cm}
+    {\Large \color{slate} \textsc{Megasoft -- CamerFlow}}\\[0.3cm]
+
+    \rule{\linewidth}{2pt}\\[0.6cm]
+    {\Huge \bfseries \color{primaryblue} Document 2 \\[0.2cm]
+    Templates de Prompts}\\[0.3cm]
+    {\Large \color{accentamber} \bfseries Promotion des Formations}\\[0.6cm]
+    \rule{\linewidth}{2pt}\\[2cm]
+
+    \vfill
+    {\small \color{gray} Document générique contenant les templates de prompts paramétriques \\ pour la génération de vidéos et légendes commerciales dédiées aux formations Megasoft. \\ \vspace{0.3cm} Utilise exclusivement les variables définies dans le Document 0.}
+\end{titlepage}
+
+\tableofcontents
+\newpage
+
+% ==================== SECTION 1 ====================
+\section{Introduction et principes généraux}
+
+\subsection*{Rappel du lien avec le Document 0}
+Le présent document (Document 2) fournit l'ensemble des templates de prompts génériques destinés à la promotion des \textbf{formations} Megasoft. Ces templates utilisent \textbf{exclusivement} les variables définies dans le Document 0. Aucune information figée n'est incluse.
+
+\subsection*{Spécificité des formations : l'accent sur la transformation}
+Contrairement aux logiciels, où l'on met en avant une démonstration et un bénéfice métier direct, la promotion d'une formation repose sur :
+\begin{itemize}
+    \item La \textbf{transformation personnelle ou professionnelle} : ce que l'apprenant saura \textit{faire} ou \textit{être} après la formation.
+    \item La \textbf{crédibilité humaine} : l'expertise du formateur, les témoignages d'anciens participants.
+    \item La \textbf{projection} : aider la cible à s'imaginer dans un futur où elle maîtrise la compétence.
+\end{itemize}
+
+\subsection*{Variables communes utilisées dans ce document}
+Tous les templates ci-dessous utilisent les variables suivantes, dont les valeurs proviennent directement des colonnes du tableau Excel (voir Document 0) :
+
+\begin{center}
+\begin{tabularx}{0.9\textwidth}{|>{\ttfamily\small}l|X|}
+\hline
+\rowcolor{primaryblue}
+\textcolor{white}{\textbf{Variable}} & \textcolor{white}{\textbf{Description}} \\
+\hline
+\{\{nom\_formation\}\} & Nom de la formation (ex: \texttt{Formation MDAL}). \\
+\{\{probleme\}\} & Problème ou frustration lié à un manque de compétence. \\
+\{\{transformation\}\} & Ce que l'apprenant saura faire après la formation. \\
+\{\{formateur\}\} & Nom et expertise du formateur. \\
+\{\{benefice\}\} & Bénéfice principal en une phrase courte. \\
+\{\{preuve\}\} & Taux de satisfaction, résultats obtenus (si renseigné). \\
+\{\{temoignage\}\} & Citation d'un ancien participant (si renseignée). \\
+\{\{plateforme\}\} & Plateforme cible (TikTok, Facebook, LinkedIn). \\
+\{\{duree\}\} & Durée souhaitée (15, 30 ou 60 secondes). \\
+\{\{categorie\_formation\}\} & Catégorie (Technique, Gestion, Bureautique, etc.). \\
+\{\{ton\}\} & Ton souhaité (Pro, Dynamique, Rassurant, Inspirant). \\
+\{\{hashtags\}\} & Hashtags suggérés. \\
+\{\{cta\}\} & Appel à l'action principal (ex: \texttt{Inscrivez-vous}). \\
+\hline
+\end{tabularx}
+\end{center}
+
+\newpage
+
+% ==================== SECTION 2 ====================
+\section{Template de prompt générique – Formation (base)}
+
+Ce template constitue le socle commun. Il est ensuite adapté selon la plateforme, la catégorie et la durée.
+
+\subsection{Prompt de génération du script (version base)}
+\begin{quote}
+\small
+\textbf{Instruction IA :} \\
+En tant qu'expert en marketing vidéo pour formations professionnelles, génère un script de voix-off pour une vidéo commerciale promouvant \{\{nom\_formation\}\}. Utilise strictement les informations suivantes :
+
+- Problème ou frustration : \{\{probleme\}\}
+- Transformation attendue : \{\{transformation\}\}
+- Formateur : \{\{formateur\}\}
+- Bénéfice principal : \{\{benefice\}\}
+- Preuve (si disponible) : \{\{preuve\}\}
+- Témoignage ancien participant (si disponible) : \{\{temoignage\}\}
+
+\textbf{Structure imposée (dans l'ordre) :}
+1. Accroche (question ou constat qui identifie une frustration ou un manque).
+2. Description du problème : ce que vit la cible aujourd'hui (blocage, opportunités manquées).
+3. Présentation de la solution : la formation comme chemin vers la transformation, en insistant sur \textit{ce que la personne saura faire après} (pas sur le programme module par module).
+4. Preuve sociale : témoignage ou résultat obtenu (si disponible).
+5. Appel à l'action clair : \{\{cta\}\}.
+
+\textbf{Contraintes :} Ne mentionne aucun chiffre, service ou fonctionnalité qui ne figure pas dans les données ci-dessus. Ton général : \{\{ton\}\}. Phrase courte, humain, inspirant. Durée approximative : \{\{duree\}\} secondes.
+\end{quote}
+
+\subsection{Prompt de génération du storyboard (version base)}
+\begin{quote}
+\small
+\textbf{Instruction IA :} \\
+À partir du script généré pour \{\{nom\_formation\}\}, propose un storyboard détaillé plan par plan. Indique pour chaque plan :
+- La description de l'image (ex: « visage du formateur souriant », « salle de formation en action », « écran montrant le contenu pédagogique »).
+- Le type de plan (gros plan, plan moyen, plan large).
+- La durée approximative (en secondes).
+- Les éléments graphiques à superposer (logo, texte clé, CTA).
+
+Contraintes : Intègre autant que possible des visages (formateur, participants) pour créer une connexion humaine. Alterner entre plan du formateur, plan des participants (si disponibles), et plan du contenu.
+\end{quote}
+
+\subsection{Prompt de génération des sous-titres (version base)}
+\begin{quote}
+\small
+\textbf{Instruction IA :} \\
+À partir du script généré pour \{\{nom\_formation\}\}, génère des sous-titres synchronisés. Respecte les règles suivantes :
+- Un sous-titre par phrase ou par groupe de mots naturel.
+- Maximum 2 lignes par sous-titre, 42 caractères par ligne max (pour lisibilité sur mobile).
+- Police blanche sur fond noir semi-transparente, centrée en bas de l'image.
+- Les sous-titres doivent être compréhensibles même si la vidéo est regardée sans le son.
+\end{quote}
+
+\subsection{Prompt de génération de la légende (caption) – version base}
+\begin{quote}
+\small
+\textbf{Instruction IA :} \\
+À partir du script généré pour \{\{nom\_formation\}\}, rédige une légende de publication (caption) pour la plateforme \{\{plateforme\}\}. \\
+\textbf{Règles générales :} Phrase courte, langage direct. Intègre \{\{hashtags\}\} en fin de message. Ne dépasse pas 150 mots. Un appel à l'action clair : \{\{cta\}\}.
+\end{quote}
+
+\newpage
+
+% ==================== SECTION 3 ====================
+\section{Variantes selon la plateforme}
+
+\subsection{Adaptation du prompt pour TikTok}
+\textbf{Objectif} : Accroche émotionnelle et visuelle dès la 1\up{re} seconde, témoignage ou transformation percutante, durée \{\{duree\}\} (idéalement 15s).
+
+\subsubsection{Script (variant)}
+\begin{quote}
+\small
+\textbf{Instruction complémentaire :} \\
+Pour la plateforme TikTok, adapte le script comme suit :
+- L'accroche doit toucher une émotion (frustration, peur de rater une opportunité) ou poser une question identitaire (« Vous stagnez ? »).
+- Le problème doit être exposé en 1 phrase très courte.
+- La solution (transformation) doit être présentée en 1 phrase, idéalement avec un témoignage visuel ou une promesse forte.
+- Le CTA doit être intégré à la fin, sur 2 secondes, et inviter à la fois à l'action commerciale et à l'interaction (suivre, commenter).
+- Ne dépasse pas \{\{duree\}\} secondes.
+\end{quote}
+
+\subsubsection{Légende (variant)}
+\begin{quote}
+\small
+\textbf{Instruction complémentaire :} \\
+Pour TikTok, la légende doit être courte (2-3 lignes max), avec un ton authentique et des émojis. Le CTA doit inclure une incitation à commenter (« Tu en penses quoi ? »). Hashtags : \{\{hashtags\}\}.
+\end{quote}
+
+\subsection{Adaptation du prompt pour Facebook}
+\textbf{Objectif} : Ton humain, témoignage développé, preuve sociale, durée \{\{duree\}\} (idéalement 30s).
+
+\subsubsection{Script (variant)}
+\begin{quote}
+\small
+\textbf{Instruction complémentaire :} \\
+Pour Facebook, adapte le script comme suit :
+- L'accroche doit capter l'attention dans les 3 premières secondes (frustration ou objectif).
+- Structure : problème (5s) → transformation et bénéfice (15s) → preuve/témoignage (5s) → CTA (5s).
+- Le message doit être compréhensible sans le son : les sous-titres doivent porter le sens.
+- Ton : humain, inspirant, crédible.
+\end{quote}
+
+\subsubsection{Légende (variant)}
+\begin{quote}
+\small
+\textbf{Instruction complémentaire :} \\
+Pour Facebook, la légende doit être plus développée (5-7 lignes). Inclure une question pour engager les commentaires. Hashtags : \{\{hashtags\}\}.
+\end{quote}
+
+\subsection{Adaptation du prompt pour LinkedIn}
+\textbf{Objectif} : Ton professionnel, accent sur la crédibilité du formateur, le ROI de la formation et le témoignage, durée \{\{duree\}\} (idéalement 60s). \textbf{Attention particulière à la légende.}
+
+\subsubsection{Script (variant)}
+\begin{quote}
+\small
+\textbf{Instruction complémentaire :} \\
+Pour LinkedIn, adapte le script comme suit :
+- Accroche : une question professionnelle ou une affirmation forte sur un enjeu de carrière.
+- Développement plus approfondi : contexte métier, conséquences du manque de compétence.
+- Insister sur l'expertise du formateur (\{\{formateur\}\}) et les résultats obtenus par d'anciens participants.
+- Ton : professionnel, crédible, orienté carrière.
+- CTA : orienté conversation ou inscription (ex: « Découvrez le programme complet »).
+\end{quote}
+
+\subsubsection{Légende – cas particulier LinkedIn (instructions détaillées)}
+\begin{quote}
+\small
+\textbf{Instruction spécifique pour LinkedIn :} \\
+La légende est cruciale. Elle doit être rédigée comme un post professionnel. Respecte strictement les règles suivantes :
+
+\begin{enumerate}
+    \item \textbf{Accroche (140 à 210 caractères maximum)} : Les premiers caractères doivent constituer une phrase percutante sur un problème de carrière ou de compétence.
+    \item \textbf{Structure} : Accroche → contexte du besoin en compétence (1 paragraphe) → conséquences du manque (1 paragraphe) → transformation apportée par la formation et témoignage (1-2 paragraphes) → appel à l'action conversationnel.
+    \item \textbf{Interdictions formelles} :
+        \begin{itemize}
+            \item Aucun lien externe dans le corps du message.
+            \item Pas de formules génériques (« Je suis ravi »).
+            \item Pas d'incitation artificielle (« Commentez OUI »).
+        \end{itemize}
+    \item \textbf{Encouragements} :
+        \begin{itemize}
+            \item Paragraphes courts (1-2 phrases max).
+            \item Retours à la ligne fréquents.
+            \item Émojis très limités (1 ou 2 max).
+            \item Terminer par une question ouverte sur un enjeu professionnel.
+        \end{itemize}
+    \item \textbf{Hashtags} : Maximum 3, en fin de message.
+\end{enumerate}
+\end{quote}
+
+\newpage
+
+% ==================== SECTION 4 ====================
+\section{Variantes selon la catégorie de formation}
+
+Le tableau suivant indique les instructions complémentaires à ajouter au prompt de base, en fonction de la colonne \texttt{\{\{categorie\_formation\}\}}.
+
+\begin{longtable}{|p{3cm}|p{11cm}|}
+\hline
+\rowcolor{primaryblue}
+\textcolor{white}{\textbf{Catégorie}} & \textcolor{white}{\textbf{Instructions supplémentaires pour le prompt}} \\
+\hline
+\endfirsthead
+\hline
+\rowcolor{primaryblue}
+\textcolor{white}{\textbf{Catégorie}} & \textcolor{white}{\textbf{Instructions supplémentaires pour le prompt}} \\
+\hline
+\endhead
+\textbf{Technique (informatique, développement, sécurité)} & Insister sur l'acquisition de compétences opérationnelles concrètes (ex: maîtrise d'un framework, sécurisation d'une application). Mettre en avant les cas pratiques et les exercices réels. Valoriser la certification obtenue (si disponible). Ton : technique mais accessible. \\
+\hline
+\textbf{Gestion / Management} & Insister sur la prise de décision, le leadership, la gestion d'équipe et la stratégie. Mettre en avant la carrière et l'évolution professionnelle. Citer des mises en situation concrètes. Ton : stratégique et inspirant. \\
+\hline
+\textbf{Bureautique / Productivité} & Insister sur le gain de temps quotidien, l'automatisation des tâches répétitives et la réduction des erreurs. Montrer des exemples avant/après. Ton : pratique et rassurant. \\
+\hline
+\textbf{Dactylographie / Compétences transversales} & Insister sur l'employabilité, la vitesse d'exécution, la réduction de la fatigue. Mettre en avant la progression mesurable (ex: nombre de mots par minute). Ton : motivant et accessible à tous. \\
+\hline
+\textbf{Autre / Généraliste} & Adapter l'instruction au contexte indiqué dans la colonne \{\{nom\_formation\}\}. Privilégier l'aspect transformation et l'accessibilité. \\
+\hline
+\end{longtable}
+
+\newpage
+
+% ==================== SECTION 5 ====================
+\section{Variantes selon la durée souhaitée}
+
+\subsection{Prompt pour durée courte (15s)}
+\begin{quote}
+\small
+\textbf{Instruction complémentaire :} \\
+Le script doit être ultra-synthétique (environ 25 mots). Structure :
+- Accroche (3 mots max) – une frustration.
+- Problème (1 phrase).
+- Transformation (1 phrase – ce que vous saurez faire).
+- CTA (1 phrase courte).
+
+Supprime tout élément non essentiel. Le témoignage n'est mentionné que s'il tient en 5 mots.
+\end{quote}
+
+\subsection{Prompt pour durée moyenne (30s)}
+\begin{quote}
+\small
+\textbf{Instruction complémentaire :} \\
+Le script doit suivre la structure standard (accroche → problème → transformation/preuve → CTA). Environ 50 mots. Peut inclure un témoignage court et un bénéfice concret.
+\end{quote}
+
+\subsection{Prompt pour durée longue (60s)}
+\begin{quote}
+\small
+\textbf{Instruction complémentaire :} \\
+Le script peut être plus développé (environ 100 mots). Structure :
+- Accroche (2 phrases).
+- Contexte et problème détaillé (3-4 phrases).
+- Transformation détaillée avec bénéfices (3-4 phrases).
+- Témoignage et/ou expertise du formateur (2-3 phrases).
+- CTA (1-2 phrases).
+
+Convient pour LinkedIn et les formats longs Facebook. Le témoignage d'anciens participants est fortement recommandé si disponible.
+\end{quote}
+
+\newpage
+
+
+% ==================== SECTION 6 ====================
+\section{Exemples complets d'application}
+
+\subsection{Exemple 1 : Formation MDAL (Prise en main) → Facebook 30s}
+\subsubsection*{Données d'entrée (extrait du tableau Excel)}
+\begin{verbatim}
+nom_formation: Formation MDAL - Prise en main du framework
+probleme: Vous développez des applications trop lentement avec trop de code ?
+transformation: Générez des applications multi-interfaces en 2h sans écrire de code.
+formateur: Pr. Dr. Ibrahim Moukouop Nguena (20+ ans d'expérience)
+benefice: Réduisez vos délais de développement de 90%.
+preuve: 95% de taux de satisfaction des participants.
+temoignage: "MDAL a transformé notre façon de développer" - participant.
+cta: Inscrivez-vous à la prochaine session.
+plateforme: Facebook
+duree: 30
+categorie_formation: Technique
+ton: Inspirant
+\end{verbatim}
+
+\subsubsection*{Script généré (exemple attendu)}
+\begin{quote}
+\small
+« Vous passez des semaines à coder des applications qui pourraient être générées en 2 heures ? \newline
+Le développement traditionnel vous freine. Coûts, délais, maintenance... \newline
+Avec la formation MDAL, apprenez à générer des applications multi-interfaces sans écrire une ligne de code. \newline
+Encadré par le Pr. Dr. Ibrahim Moukouop Nguena, fort de 20 ans d'expérience. \newline
+Taux de satisfaction : 95\%. \newline
+« MDAL a transformé notre façon de développer » – participant. \newline
+Inscrivez-vous à la prochaine session dès maintenant ! »
+\end{quote}
+
+\subsubsection*{Légende Facebook générée (exemple attendu)}
+\begin{quote}
+\small
+Vous passez des semaines à coder ? Et si vous pouviez le faire en 2 heures ?
+
+\vspace{0.2cm}
+Le développement d'applications métier est souvent un gouffre. Délais qui s'allongent, maintenance complexe, dépendance aux technologies.
+
+\vspace{0.2cm}
+Avec la formation MDAL, apprenez à utiliser le framework no-code de Megasoft. En 2 jours, vous maîtrisez la génération d'applications multi-interfaces sans écrire de code.
+
+\vspace{0.2cm}
+Encadrement par le Pr. Dr. Ibrahim Moukouop Nguena, 20 ans d'expertise. Résultat : -90\% de délais de développement. 95\% de satisfaction.
+
+\vspace{0.2cm}
+Vous aussi, vous voulez développer plus vite ?
+\vspace{0.2cm}
+\#NoCode \#Formation \#Développement
+\end{quote}
+
+\newpage
+
+\subsection{Exemple 2 : Formation en Gestion du Temps et Productivité → LinkedIn 60s}
+\subsubsection*{Données d'entrée}
+\begin{verbatim}
+nom_formation: Formation Gestion du Temps et Productivité
+probleme: Vous avez l'impression de stagner, de courir après le temps sans avancer ?
+transformation: Reprenez le contrôle de votre agenda et doublez votre efficacité.
+formateur: Expert en management Megasoft
+benefice: Réduction du stress et amélioration de la performance.
+preuve: +40% de productivité constatée chez les participants.
+temoignage: "Je n'avais jamais réalisé à quel point je perdais du temps. Cette formation m'a sauvé." - Ancien participant.
+cta: Réservez votre place pour la prochaine session.
+plateforme: LinkedIn
+duree: 60
+categorie_formation: Gestion/Management
+ton: Pro
+\end{verbatim}
+
+\subsubsection*{Script généré (exemple attendu)}
+\begin{quote}
+\small
+« Vous gérez des projets, des équipes, et pourtant vous avez toujours l'impression de courir après le temps ? \newline
+Cette frustration n'est pas une fatalité. La plupart des professionnels perdent 2 heures par jour en tâches inefficaces. \newline
+Notre formation en Gestion du Temps et Productivité vous donne les clés pour prioriser, déléguer et automatiser. Vous ne travaillez pas plus, vous travaillez mieux. \newline
+Les résultats sont concrets : +40\% de productivité en moyenne, un stress réduit et une vision claire de vos objectifs. \newline
+Comme le dit un ancien participant : « Je n'avais jamais réalisé à quel point je perdais du temps. » \newline
+Réservez votre place pour la prochaine session et reprenez le contrôle de votre vie professionnelle. »
+\end{quote}
+
+\subsubsection*{Légende LinkedIn générée (exemple attendu)}
+\begin{quote}
+\small
+\textbf{Vous gérez des équipes, des projets, mais vous avez toujours l'impression de courir après le temps ?}
+
+\vspace{0.2cm}
+Ce n'est pas un signe de faiblesse, c'est un signal. La plupart des professionnels perdent l'équivalent de 2 heures par jour dans des tâches inefficaces ou mal priorisées.
+
+\vspace{0.2cm}
+Dans notre formation Gestion du Temps et Productivité, nous vous apprenons à :
+- Prioriser ce qui compte vraiment.
+- Déléguer efficacement.
+- Automatiser les tâches chronophages.
+
+\vspace{0.2cm}
+Le résultat : +40\% de productivité, une réduction du stress, et une vision claire de vos objectifs.
+
+\vspace{0.2cm}
+\emph{« Je n'avais jamais réalisé à quel point je perdais du temps. Cette formation m'a sauvé. »} – retour d'un participant.
+
+\vspace{0.2cm}
+Et vous, combien de temps perdez-vous chaque jour dans des tâches inefficaces ?
+
+\vspace{0.2cm}
+\#Productivité \#GestionDuTemps \#Management
+\end{quote}
+
+\newpage
+% ==================== SECTION 8 ====================
+\section{Template de génération de message LinkedIn – Formation}
+
+Cette section est dédiée à la génération de publications \textbf{textuelles} (messages) sur LinkedIn, sans vidéo associée. Elle s'applique lorsque, dans le tableau Excel :
+\begin{itemize}
+    \item \texttt{type\_publication} = \texttt{message\_linkedin}
+    \item \texttt{type\_contenu} = \texttt{formation}
+\end{itemize}
+
+Contrairement à la légende d'une vidéo, le message LinkedIn est un texte autonome qui doit capter l'attention, convaincre et engager la conversation, sans support visuel dynamique.
+
+\subsection{Prompt de génération de message LinkedIn – Formation}
+
+\begin{quote}
+\small
+\textbf{Instruction IA :} \\
+En tant que rédacteur expert en communication professionnelle sur LinkedIn, génère un message de publication (texte seul) pour promouvoir la formation \{\{nom\_formation\}\}. Utilise strictement les informations suivantes :
+
+\begin{itemize}
+    \item Problème ou frustration : \{\{probleme\}\}
+    \item Transformation attendue : \{\{transformation\}\}
+    \item Formateur : \{\{formateur\}\}
+    \item Bénéfice principal : \{\{benefice\}\}
+    \item Preuve (si disponible) : \{\{preuve\}\}
+    \item Témoignage ancien participant (si disponible) : \{\{temoignage\}\}
+    \item Appel à l'action : \{\{cta\}\}
+\end{itemize}
+
+\textbf{Règles strictes à respecter (issues du guide de conception Megasoft) :}
+\begin{enumerate}
+    \item \textbf{Accroche (140 à 210 caractères maximum)} : Les premiers caractères doivent constituer une phrase percutante qui donne envie de cliquer sur « voir plus ». Utilise une question, un constat choc ou une affirmation forte liée à un enjeu de carrière ou de compétence.
+    \item \textbf{Structure imposée} :
+        \begin{enumerate}
+            \item Accroche (1 phrase).
+            \item Contexte : pourquoi ce sujet est important aujourd'hui (1 paragraphe).
+            \item Problème : conséquences du manque de compétence (1 paragraphe).
+            \item Solution : présentation de la formation, de la transformation attendue et du formateur (1-2 paragraphes).
+            \item Preuve sociale : témoignage ou résultat chiffré (si disponible).
+            \item Appel à l'action : une question ouverte et sincère pour susciter les commentaires.
+        \end{enumerate}
+    \item \textbf{Interdictions formelles} :
+        \begin{itemize}
+            \item Aucun lien externe dans le corps du message.
+            \item Pas de formules génériques (« Je suis ravi d'annoncer... », « Heureux de partager... »).
+            \item Pas d'incitation artificielle (« Commentez OUI si... ») – pénalisée par l'algorithme.
+        \end{itemize}
+    \item \textbf{Encouragements} :
+        \begin{itemize}
+            \item Paragraphes courts (1 à 2 phrases maximum).
+            \item Retours à la ligne fréquents pour créer des espaces blancs.
+            \item Émojis très limités (1 ou 2 maximum, uniquement pour ponctuer).
+            \item Terminer par une question ouverte, sincère et en lien avec le sujet.
+        \end{itemize}
+    \item \textbf{Hashtags} : Maximum 3, placés en fin de message.
+    \item \textbf{Longueur} : Respecter \{\{longueur\_message\}\} (court = 100-200 mots, développé = 200-400 mots).
+\end{enumerate}
+\end{quote}
+
+\subsection{Exemple d'application}
+
+\subsubsection*{Données d'entrée (extrait du tableau Excel)}
+\begin{verbatim}
+type_publication: message_linkedin
+type_contenu: formation
+nom_formation: Formation Gestion du Temps et Productivité
+probleme: Vous avez l'impression de stagner, de courir après le temps sans avancer ?
+transformation: Reprenez le contrôle de votre agenda et doublez votre efficacité.
+formateur: Expert en management Megasoft (20+ ans d'expérience)
+benefice: Réduction du stress et amélioration de la performance.
+preuve: +40% de productivité constatée chez les participants.
+temoignage: "Je n'avais jamais réalisé à quel point je perdais du temps."
+cta: Réservez votre place pour la prochaine session.
+longueur_message: développé
+\end{verbatim}
+
+\subsubsection*{Message LinkedIn généré (exemple attendu)}
+\begin{quote}
+\small
+\textbf{Vous gérez des équipes, des projets, mais vous avez toujours l'impression de courir après le temps ?}
+
+\vspace{0.2cm}
+Ce n'est pas un signe de faiblesse, c'est un signal. La plupart des professionnels perdent l'équivalent de 2 heures par jour dans des tâches inefficaces ou mal priorisées.
+
+\vspace{0.2cm}
+Les conséquences sont bien réelles : stress chronique, opportunités manquées, et cette sensation frustrante de ne jamais avancer sur l'essentiel.
+
+\vspace{0.2cm}
+Dans notre formation Gestion du Temps et Productivité, encadrée par un expert en management fort de 20 ans d'expérience, nous vous apprenons à :
+\begin{itemize}
+    \item Prioriser ce qui compte vraiment.
+    \item Déléguer efficacement.
+    \item Automatiser les tâches chronophages.
+\end{itemize}
+
+\vspace{0.2cm}
+Le résultat est concret : +40\% de productivité en moyenne, une réduction du stress, et une vision claire de vos objectifs.
+
+\vspace{0.2cm}
+\emph{« Je n'avais jamais réalisé à quel point je perdais du temps. Cette formation m'a sauvé. »} – retour d'un participant.
+
+\vspace{0.2cm}
+Et vous, combien de temps perdez-vous chaque jour dans des tâches inefficaces ?
+
+\vspace{0.2cm}
+\#Productivité \#GestionDuTemps \#Management
+\end{quote}
+
+\newpage
+% ==================== CONCLUSION ====================
+\section*{Conclusion du Document 2}
+\addcontentsline{toc}{section}{Conclusion du Document 2}
+
+Le Document 2 fournit l'ensemble des templates de prompts paramétriques nécessaires à la génération de vidéos et légendes pour les formations Megasoft. Il repose sur la même architecture générique que le Document 1, mais avec un accent renforcé sur la transformation personnelle, la crédibilité humaine et la projection dans un futur compétent.
+
+Les points clés de ce document sont :
+\begin{itemize}
+    \item La structure du script est orientée « frustration → transformation → preuve sociale ».
+    \item Le témoignage d'anciens participants est valorisé comme levier de conversion.
+    \item La légende LinkedIn est traitée avec des instructions spécifiques pour maximiser le temps de lecture et l'engagement.
+\end{itemize}
+
+Le document suivant (\textbf{Document 3}) traitera de la promotion de l'\textbf{entreprise (branding)} : présentation institutionnelle, projets phares (Nexus++), équipe dirigeante et contenus éducatifs.
+
+
+
+\end{document}

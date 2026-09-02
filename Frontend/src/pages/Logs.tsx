@@ -73,14 +73,12 @@ const Logs = () => {
      * @returns Icône Lucide React
      */
     const getIcon = (name: string) => {
-        switch (name.toLowerCase()) {
-            case 'openai': return Cpu;
-            case 'sora': return Film;
-            case 'elevenlabs': return Mic2;
-            case 'apis sociales': return Share2;
-            case 'json2video': return Cpu;
-            default: return Cpu;
-        }
+        const n = name.toLowerCase();
+        if (n.includes('gemini') || n.includes('openai') || n.includes('groq') || n.includes('ollama') || n.includes('ia')) return Cpu;
+        if (n.includes('video') || n.includes('sora') || n.includes('moviepy') || n.includes('json2video')) return Film;
+        if (n.includes('tts') || n.includes('edge') || n.includes('voice') || n.includes('audio') || n.includes('elevenlabs')) return Mic2;
+        if (n.includes('social') || n.includes('tiktok') || n.includes('linkedin') || n.includes('youtube') || n.includes('facebook')) return Share2;
+        return Cpu;
     };
 
     /**

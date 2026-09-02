@@ -359,15 +359,86 @@ class YouTubeOAuthProvider(OAuthProvider):
         return response.json()
 
 
+class FacebookOAuthProvider(OAuthProvider):
+    """OAuth Provider pour Facebook Graph API (Pages Facebook).
+
+    Utilise le flux OAuth 2.0 standard (sans PKCE — Facebook ne supporte pas
+    code_challenge) pour obtenir un token d'accès de Page permettant la
+    publication de vidéos.
+    """
+
+    def _get_client_id(self) -> str:
+        return settings.FACEBOOK_APP_ID or os.getenv("FACEBOOK_APP_ID", "")
+
+    def get_provider_name(self) -> str:
+        return "facebook"
+
+    def get_auth_url(self, code_challenge: str, state: str) -> str:
+        """Génère l'URL d'autorisation Facebook (sans PKCE)."""
+        params = {
+            "client_id": self.client_id,
+            "redirect_uri": self.redirect_uri,
+            "scope": "pages_manage_posts,pages_read_engagement,pages_show_list,publish_video",
+            "response_type": "code",
+            "state": state,
+        }
+        from urllib.parse import urlencode
+        return f"https://www.facebook.com/dialog/oauth?{urlencode(params)}"
+
+    async def exchange_code_for_token(self, code: str, code_verifier: str) -> Dict[str, Any]:
+        """Échange le code d'autorisation contre un token d'accès."""
+        url = "https://graph.facebook.com/v19.0/oauth/access_token"
+
+        params = {
+            "client_id": self.client_id,
+            "client_secret": os.getenv("FACEBOOK_APP_SECRET", ""),
+            "redirect_uri": self.redirect_uri,
+            "code": code,
+        }
+
+        response = requests.get(url, params=params)
+        response.raise_for_status()
+        return response.json()
+
+    async def refresh_token(self, refresh_token: str) -> Dict[str, Any]:
+        """Facebook n'a pas de refresh token classique ; échange en token long-terme."""
+        url = "https://graph.facebook.com/v19.0/oauth/access_token"
+
+        params = {
+            "grant_type": "fb_exchange_token",
+            "client_id": self.client_id,
+            "client_secret": os.getenv("FACEBOOK_APP_SECRET", ""),
+            "fb_exchange_token": refresh_token,
+        }
+
+        response = requests.get(url, params=params)
+        response.raise_for_status()
+        return response.json()
+
+    async def get_user_info(self, access_token: str) -> Dict[str, Any]:
+        """Récupère les infos de l'utilisateur/page Facebook."""
+        url = "https://graph.facebook.com/v19.0/me"
+
+        params = {
+            "fields": "id,name,email",
+            "access_token": access_token,
+        }
+
+        response = requests.get(url, params=params)
+        response.raise_for_status()
+        return response.json()
+
+
 class OAuthManager:
     """Gestionnaire centralisé OAuth avec chiffrement"""
-    
+
     def __init__(self):
         self.providers = {
             "tiktok": TikTokOAuthProvider(),
             "linkedin": LinkedInOAuthProvider(),
             "youtube": YouTubeOAuthProvider(),
-            "google": YouTubeOAuthProvider()  # Utilisé pour Google Sheets
+            "google": YouTubeOAuthProvider(),   # Utilisé pour Google Sheets
+            "facebook": FacebookOAuthProvider(),
         }
         
         # Initialiser la clé de chiffrement Fernet avec OAUTH_ENCRYPTION_KEY
@@ -716,7 +787,9 @@ class OAuthManager:
             return user_info.get("id", "")
         elif provider_name == "youtube":
             return user_info.get("id", "")
-        
+        elif provider_name == "facebook":
+            return user_info.get("id", "")
+
         return ""
 
 

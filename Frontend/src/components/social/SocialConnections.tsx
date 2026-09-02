@@ -181,6 +181,13 @@ const SocialConnections: React.FC = () => {
         color: 'bg-red-600',
         description: 'Publication avec YouTube Data API v3',
         features: ['Upload résilable', 'Planification', 'Statistiques']
+      },
+      facebook: {
+        name: 'Facebook Pages',
+        icon: Users,
+        color: 'bg-blue-700',
+        description: 'Publication de vidéos sur les Pages Facebook via OAuth',
+        features: ['Upload vidéo chunké', 'OAuth 2.0', 'Pages Facebook']
       }
     };
 
@@ -229,7 +236,7 @@ const SocialConnections: React.FC = () => {
       )}
 
       <div className="grid gap-4">
-        {['tiktok', 'linkedin', 'youtube'].map((provider) => {
+        {['tiktok', 'linkedin', 'youtube', 'facebook'].map((provider) => {
           const providerInfo = getProviderInfo(provider);
           const isConnected = isProviderConnected(provider);
           const Icon = providerInfo.icon;

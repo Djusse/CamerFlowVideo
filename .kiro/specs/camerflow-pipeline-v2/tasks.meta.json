@@ -1,0 +1,1301 @@
+{
+  "pbtResults": {},
+  "executionHistory": {
+    "1.1 Mettre à jour `Backend/app/core/config.py` avec les nouvelles variables d'environnement": [
+      {
+        "executionId": "bb850f73-6f9f-4bf0-b8f9-cd351e9bfb35",
+        "chatSessionId": "sess_c3cafcd9-cd2a-476b-ae9a-9f4ac2c5050d",
+        "timestamp": 1788277206066
+      },
+      {
+        "executionId": "bb850f73-6f9f-4bf0-b8f9-cd351e9bfb35",
+        "chatSessionId": "sess_c3cafcd9-cd2a-476b-ae9a-9f4ac2c5050d",
+        "timestamp": 1788277231083
+      },
+      {
+        "executionId": "bb850f73-6f9f-4bf0-b8f9-cd351e9bfb35",
+        "chatSessionId": "sess_c3cafcd9-cd2a-476b-ae9a-9f4ac2c5050d",
+        "timestamp": 1788277338081
+      }
+    ],
+    "1.2 Mettre à jour `Backend/requirements.txt` avec les nouvelles dépendances": [
+      {
+        "executionId": "bb850f73-6f9f-4bf0-b8f9-cd351e9bfb35",
+        "chatSessionId": "sess_c3cafcd9-cd2a-476b-ae9a-9f4ac2c5050d",
+        "timestamp": 1788277206737
+      },
+      {
+        "executionId": "bb850f73-6f9f-4bf0-b8f9-cd351e9bfb35",
+        "chatSessionId": "sess_c3cafcd9-cd2a-476b-ae9a-9f4ac2c5050d",
+        "timestamp": 1788277231453
+      },
+      {
+        "executionId": "bb850f73-6f9f-4bf0-b8f9-cd351e9bfb35",
+        "chatSessionId": "sess_c3cafcd9-cd2a-476b-ae9a-9f4ac2c5050d",
+        "timestamp": 1788277339403
+      }
+    ],
+    "1.3 Créer le modèle SQLAlchemy `PromptTemplate` dans `Backend/app/models/prompt_template.py`": [
+      {
+        "executionId": "bb850f73-6f9f-4bf0-b8f9-cd351e9bfb35",
+        "chatSessionId": "sess_c3cafcd9-cd2a-476b-ae9a-9f4ac2c5050d",
+        "timestamp": 1788277207039
+      },
+      {
+        "executionId": "bb850f73-6f9f-4bf0-b8f9-cd351e9bfb35",
+        "chatSessionId": "sess_c3cafcd9-cd2a-476b-ae9a-9f4ac2c5050d",
+        "timestamp": 1788277358227
+      },
+      {
+        "executionId": "b7a722be-e128-41b4-85ac-d44e3fec3573",
+        "chatSessionId": "sess_f5e2954b-c819-40ee-874a-019c5f12e62d",
+        "timestamp": 1788279023073
+      }
+    ],
+    "1.4 Créer les modèles SQLAlchemy `PipelineBatch` et `PipelineRow` dans `Backend/app/models/pipeline.py`": [
+      {
+        "executionId": "bb850f73-6f9f-4bf0-b8f9-cd351e9bfb35",
+        "chatSessionId": "sess_c3cafcd9-cd2a-476b-ae9a-9f4ac2c5050d",
+        "timestamp": 1788277207143
+      },
+      {
+        "executionId": "bb850f73-6f9f-4bf0-b8f9-cd351e9bfb35",
+        "chatSessionId": "sess_c3cafcd9-cd2a-476b-ae9a-9f4ac2c5050d",
+        "timestamp": 1788277360010
+      },
+      {
+        "executionId": "b7a722be-e128-41b4-85ac-d44e3fec3573",
+        "chatSessionId": "sess_f5e2954b-c819-40ee-874a-019c5f12e62d",
+        "timestamp": 1788279032704
+      }
+    ],
+    "1.5 Créer la migration Alembic pour les trois nouveaux modèles": [
+      {
+        "executionId": "bb850f73-6f9f-4bf0-b8f9-cd351e9bfb35",
+        "chatSessionId": "sess_c3cafcd9-cd2a-476b-ae9a-9f4ac2c5050d",
+        "timestamp": 1788277207227
+      },
+      {
+        "executionId": "b7a722be-e128-41b4-85ac-d44e3fec3573",
+        "chatSessionId": "sess_f5e2954b-c819-40ee-874a-019c5f12e62d",
+        "timestamp": 1788279038792
+      },
+      {
+        "executionId": "b7a722be-e128-41b4-85ac-d44e3fec3573",
+        "chatSessionId": "sess_f5e2954b-c819-40ee-874a-019c5f12e62d",
+        "timestamp": 1788279703107
+      }
+    ],
+    "2.1 Créer `Backend/app/services/excel_importer.py`": [
+      {
+        "executionId": "bb850f73-6f9f-4bf0-b8f9-cd351e9bfb35",
+        "chatSessionId": "sess_c3cafcd9-cd2a-476b-ae9a-9f4ac2c5050d",
+        "timestamp": 1788277207313
+      },
+      {
+        "executionId": "b7a722be-e128-41b4-85ac-d44e3fec3573",
+        "chatSessionId": "sess_f5e2954b-c819-40ee-874a-019c5f12e62d",
+        "timestamp": 1788279713380
+      },
+      {
+        "executionId": "b7a722be-e128-41b4-85ac-d44e3fec3573",
+        "chatSessionId": "sess_f5e2954b-c819-40ee-874a-019c5f12e62d",
+        "timestamp": 1788280269065
+      }
+    ],
+    "3.1 Créer `Backend/app/services/prompt_template_service.py`": [
+      {
+        "executionId": "bb850f73-6f9f-4bf0-b8f9-cd351e9bfb35",
+        "chatSessionId": "sess_c3cafcd9-cd2a-476b-ae9a-9f4ac2c5050d",
+        "timestamp": 1788277207397
+      },
+      {
+        "executionId": "b7a722be-e128-41b4-85ac-d44e3fec3573",
+        "chatSessionId": "sess_f5e2954b-c819-40ee-874a-019c5f12e62d",
+        "timestamp": 1788279717255
+      },
+      {
+        "executionId": "b7a722be-e128-41b4-85ac-d44e3fec3573",
+        "chatSessionId": "sess_f5e2954b-c819-40ee-874a-019c5f12e62d",
+        "timestamp": 1788280408530
+      }
+    ],
+    "4.1 Créer `Backend/app/services/routing_engine.py`": [
+      {
+        "executionId": "bb850f73-6f9f-4bf0-b8f9-cd351e9bfb35",
+        "chatSessionId": "sess_c3cafcd9-cd2a-476b-ae9a-9f4ac2c5050d",
+        "timestamp": 1788277207531
+      },
+      {
+        "executionId": "273b67f6-ff72-4f38-9b3c-af47d3c84cb8",
+        "chatSessionId": "sess_f0283acb-f9aa-4190-a3b7-2df1f27ae565",
+        "timestamp": 1788281133926
+      },
+      {
+        "executionId": "273b67f6-ff72-4f38-9b3c-af47d3c84cb8",
+        "chatSessionId": "sess_f0283acb-f9aa-4190-a3b7-2df1f27ae565",
+        "timestamp": 1788281515822
+      }
+    ],
+    "5. Checkpoint — Tests fondations": [
+      {
+        "executionId": "bb850f73-6f9f-4bf0-b8f9-cd351e9bfb35",
+        "chatSessionId": "sess_c3cafcd9-cd2a-476b-ae9a-9f4ac2c5050d",
+        "timestamp": 1788277207689
+      },
+      {
+        "executionId": "ae9f0d95-2a2c-4f76-b27b-0bdb9e36ff25",
+        "chatSessionId": "sess_ec876fb0-2486-4e42-8f83-d3751d22ec06",
+        "timestamp": 1788305343059
+      },
+      {
+        "executionId": "e019234e-4982-4a02-b078-345ef31ea646",
+        "chatSessionId": "sess_ec876fb0-2486-4e42-8f83-d3751d22ec06",
+        "timestamp": 1788338314690
+      },
+      {
+        "executionId": "8685e248-a14a-43be-9aeb-541b0f3806a7",
+        "chatSessionId": "sess_ec876fb0-2486-4e42-8f83-d3751d22ec06",
+        "timestamp": 1788342385971
+      }
+    ],
+    "6.1 Créer l'interface abstraite `LLMProvider` dans `Backend/app/connectors/ai/base.py`": [
+      {
+        "executionId": "bb850f73-6f9f-4bf0-b8f9-cd351e9bfb35",
+        "chatSessionId": "sess_c3cafcd9-cd2a-476b-ae9a-9f4ac2c5050d",
+        "timestamp": 1788277207776
+      },
+      {
+        "executionId": "273b67f6-ff72-4f38-9b3c-af47d3c84cb8",
+        "chatSessionId": "sess_f0283acb-f9aa-4190-a3b7-2df1f27ae565",
+        "timestamp": 1788281528339
+      },
+      {
+        "executionId": "273b67f6-ff72-4f38-9b3c-af47d3c84cb8",
+        "chatSessionId": "sess_f0283acb-f9aa-4190-a3b7-2df1f27ae565",
+        "timestamp": 1788283133008
+      }
+    ],
+    "6.2 Créer `Backend/app/connectors/ai/gemini_connector.py`": [
+      {
+        "executionId": "bb850f73-6f9f-4bf0-b8f9-cd351e9bfb35",
+        "chatSessionId": "sess_c3cafcd9-cd2a-476b-ae9a-9f4ac2c5050d",
+        "timestamp": 1788277208337
+      },
+      {
+        "executionId": "273b67f6-ff72-4f38-9b3c-af47d3c84cb8",
+        "chatSessionId": "sess_f0283acb-f9aa-4190-a3b7-2df1f27ae565",
+        "timestamp": 1788283139520
+      },
+      {
+        "executionId": "273b67f6-ff72-4f38-9b3c-af47d3c84cb8",
+        "chatSessionId": "sess_f0283acb-f9aa-4190-a3b7-2df1f27ae565",
+        "timestamp": 1788283475869
+      }
+    ],
+    "6.3 Créer `Backend/app/connectors/ai/groq_connector.py`": [
+      {
+        "executionId": "bb850f73-6f9f-4bf0-b8f9-cd351e9bfb35",
+        "chatSessionId": "sess_c3cafcd9-cd2a-476b-ae9a-9f4ac2c5050d",
+        "timestamp": 1788277208600
+      },
+      {
+        "executionId": "273b67f6-ff72-4f38-9b3c-af47d3c84cb8",
+        "chatSessionId": "sess_f0283acb-f9aa-4190-a3b7-2df1f27ae565",
+        "timestamp": 1788283144876
+      },
+      {
+        "executionId": "273b67f6-ff72-4f38-9b3c-af47d3c84cb8",
+        "chatSessionId": "sess_f0283acb-f9aa-4190-a3b7-2df1f27ae565",
+        "timestamp": 1788283484522
+      }
+    ],
+    "6.4 Créer `Backend/app/connectors/ai/ollama_connector.py`": [
+      {
+        "executionId": "bb850f73-6f9f-4bf0-b8f9-cd351e9bfb35",
+        "chatSessionId": "sess_c3cafcd9-cd2a-476b-ae9a-9f4ac2c5050d",
+        "timestamp": 1788277208811
+      },
+      {
+        "executionId": "273b67f6-ff72-4f38-9b3c-af47d3c84cb8",
+        "chatSessionId": "sess_f0283acb-f9aa-4190-a3b7-2df1f27ae565",
+        "timestamp": 1788283152571
+      },
+      {
+        "executionId": "273b67f6-ff72-4f38-9b3c-af47d3c84cb8",
+        "chatSessionId": "sess_f0283acb-f9aa-4190-a3b7-2df1f27ae565",
+        "timestamp": 1788283495824
+      }
+    ],
+    "6.5 Créer `Backend/app/services/ai_service_v2.py`": [
+      {
+        "executionId": "bb850f73-6f9f-4bf0-b8f9-cd351e9bfb35",
+        "chatSessionId": "sess_c3cafcd9-cd2a-476b-ae9a-9f4ac2c5050d",
+        "timestamp": 1788277209261
+      },
+      {
+        "executionId": "273b67f6-ff72-4f38-9b3c-af47d3c84cb8",
+        "chatSessionId": "sess_f0283acb-f9aa-4190-a3b7-2df1f27ae565",
+        "timestamp": 1788283500675
+      },
+      {
+        "executionId": "ae9f0d95-2a2c-4f76-b27b-0bdb9e36ff25",
+        "chatSessionId": "sess_ec876fb0-2486-4e42-8f83-d3751d22ec06",
+        "timestamp": 1788305343251
+      },
+      {
+        "executionId": "ae9f0d95-2a2c-4f76-b27b-0bdb9e36ff25",
+        "chatSessionId": "sess_ec876fb0-2486-4e42-8f83-d3751d22ec06",
+        "timestamp": 1788305937972
+      },
+      {
+        "executionId": "d88d305b-f73f-46f1-a4eb-ea3213c0082c",
+        "chatSessionId": "sess_ec876fb0-2486-4e42-8f83-d3751d22ec06",
+        "timestamp": 1788307802103
+      }
+    ],
+    "7.1 Créer `Backend/app/services/tts_service.py`": [
+      {
+        "executionId": "bb850f73-6f9f-4bf0-b8f9-cd351e9bfb35",
+        "chatSessionId": "sess_c3cafcd9-cd2a-476b-ae9a-9f4ac2c5050d",
+        "timestamp": 1788277209393
+      },
+      {
+        "executionId": "273b67f6-ff72-4f38-9b3c-af47d3c84cb8",
+        "chatSessionId": "sess_f0283acb-f9aa-4190-a3b7-2df1f27ae565",
+        "timestamp": 1788283505522
+      },
+      {
+        "executionId": "ae9f0d95-2a2c-4f76-b27b-0bdb9e36ff25",
+        "chatSessionId": "sess_ec876fb0-2486-4e42-8f83-d3751d22ec06",
+        "timestamp": 1788305343897
+      },
+      {
+        "executionId": "ae9f0d95-2a2c-4f76-b27b-0bdb9e36ff25",
+        "chatSessionId": "sess_ec876fb0-2486-4e42-8f83-d3751d22ec06",
+        "timestamp": 1788306245819
+      },
+      {
+        "executionId": "d88d305b-f73f-46f1-a4eb-ea3213c0082c",
+        "chatSessionId": "sess_ec876fb0-2486-4e42-8f83-d3751d22ec06",
+        "timestamp": 1788307812145
+      }
+    ],
+    "7.2 Créer `Backend/app/services/srt_generator.py`": [
+      {
+        "executionId": "bb850f73-6f9f-4bf0-b8f9-cd351e9bfb35",
+        "chatSessionId": "sess_c3cafcd9-cd2a-476b-ae9a-9f4ac2c5050d",
+        "timestamp": 1788277209499
+      },
+      {
+        "executionId": "273b67f6-ff72-4f38-9b3c-af47d3c84cb8",
+        "chatSessionId": "sess_f0283acb-f9aa-4190-a3b7-2df1f27ae565",
+        "timestamp": 1788283511331
+      },
+      {
+        "executionId": "ae9f0d95-2a2c-4f76-b27b-0bdb9e36ff25",
+        "chatSessionId": "sess_ec876fb0-2486-4e42-8f83-d3751d22ec06",
+        "timestamp": 1788305344039
+      },
+      {
+        "executionId": "ae9f0d95-2a2c-4f76-b27b-0bdb9e36ff25",
+        "chatSessionId": "sess_ec876fb0-2486-4e42-8f83-d3751d22ec06",
+        "timestamp": 1788306249859
+      },
+      {
+        "executionId": "d88d305b-f73f-46f1-a4eb-ea3213c0082c",
+        "chatSessionId": "sess_ec876fb0-2486-4e42-8f83-d3751d22ec06",
+        "timestamp": 1788307816431
+      }
+    ],
+    "8.1 Implémenter le téléchargement des polices au démarrage dans `Backend/app/main.py`": [
+      {
+        "executionId": "bb850f73-6f9f-4bf0-b8f9-cd351e9bfb35",
+        "chatSessionId": "sess_c3cafcd9-cd2a-476b-ae9a-9f4ac2c5050d",
+        "timestamp": 1788277209603
+      },
+      {
+        "executionId": "6f01f8b4-660c-4f4e-95cd-1e814c24e1c1",
+        "chatSessionId": "sess_ec876fb0-2486-4e42-8f83-d3751d22ec06",
+        "timestamp": 1788299024983
+      },
+      {
+        "executionId": "ae9f0d95-2a2c-4f76-b27b-0bdb9e36ff25",
+        "chatSessionId": "sess_ec876fb0-2486-4e42-8f83-d3751d22ec06",
+        "timestamp": 1788305344474
+      },
+      {
+        "executionId": "d88d305b-f73f-46f1-a4eb-ea3213c0082c",
+        "chatSessionId": "sess_ec876fb0-2486-4e42-8f83-d3751d22ec06",
+        "timestamp": 1788307838746
+      }
+    ],
+    "8.2 Créer `Backend/app/services/video_composer.py` — Couche 1 (fond)": [
+      {
+        "executionId": "bb850f73-6f9f-4bf0-b8f9-cd351e9bfb35",
+        "chatSessionId": "sess_c3cafcd9-cd2a-476b-ae9a-9f4ac2c5050d",
+        "timestamp": 1788277209718
+      },
+      {
+        "executionId": "ae9f0d95-2a2c-4f76-b27b-0bdb9e36ff25",
+        "chatSessionId": "sess_ec876fb0-2486-4e42-8f83-d3751d22ec06",
+        "timestamp": 1788305344631
+      },
+      {
+        "executionId": "d88d305b-f73f-46f1-a4eb-ea3213c0082c",
+        "chatSessionId": "sess_ec876fb0-2486-4e42-8f83-d3751d22ec06",
+        "timestamp": 1788307848231
+      }
+    ],
+    "8.3 Compléter `VideoComposer` — Couche 2 (branding : voile + logo)": [
+      {
+        "executionId": "bb850f73-6f9f-4bf0-b8f9-cd351e9bfb35",
+        "chatSessionId": "sess_c3cafcd9-cd2a-476b-ae9a-9f4ac2c5050d",
+        "timestamp": 1788277209862
+      },
+      {
+        "executionId": "ae9f0d95-2a2c-4f76-b27b-0bdb9e36ff25",
+        "chatSessionId": "sess_ec876fb0-2486-4e42-8f83-d3751d22ec06",
+        "timestamp": 1788305344776
+      },
+      {
+        "executionId": "d88d305b-f73f-46f1-a4eb-ea3213c0082c",
+        "chatSessionId": "sess_ec876fb0-2486-4e42-8f83-d3751d22ec06",
+        "timestamp": 1788307852294
+      }
+    ],
+    "8.4 Compléter `VideoComposer` — Couche 3 (texte animé synchronisé)": [
+      {
+        "executionId": "bb850f73-6f9f-4bf0-b8f9-cd351e9bfb35",
+        "chatSessionId": "sess_c3cafcd9-cd2a-476b-ae9a-9f4ac2c5050d",
+        "timestamp": 1788277210156
+      },
+      {
+        "executionId": "ae9f0d95-2a2c-4f76-b27b-0bdb9e36ff25",
+        "chatSessionId": "sess_ec876fb0-2486-4e42-8f83-d3751d22ec06",
+        "timestamp": 1788305344924
+      },
+      {
+        "executionId": "d88d305b-f73f-46f1-a4eb-ea3213c0082c",
+        "chatSessionId": "sess_ec876fb0-2486-4e42-8f83-d3751d22ec06",
+        "timestamp": 1788307856346
+      }
+    ],
+    "8.5 Compléter `VideoComposer` — Couche 4 (audio) + export + méthode `compose`": [
+      {
+        "executionId": "bb850f73-6f9f-4bf0-b8f9-cd351e9bfb35",
+        "chatSessionId": "sess_c3cafcd9-cd2a-476b-ae9a-9f4ac2c5050d",
+        "timestamp": 1788277210446
+      },
+      {
+        "executionId": "ae9f0d95-2a2c-4f76-b27b-0bdb9e36ff25",
+        "chatSessionId": "sess_ec876fb0-2486-4e42-8f83-d3751d22ec06",
+        "timestamp": 1788305345057
+      },
+      {
+        "executionId": "d88d305b-f73f-46f1-a4eb-ea3213c0082c",
+        "chatSessionId": "sess_ec876fb0-2486-4e42-8f83-d3751d22ec06",
+        "timestamp": 1788307860315
+      }
+    ],
+    "9. Checkpoint — Tests services core": [
+      {
+        "executionId": "bb850f73-6f9f-4bf0-b8f9-cd351e9bfb35",
+        "chatSessionId": "sess_c3cafcd9-cd2a-476b-ae9a-9f4ac2c5050d",
+        "timestamp": 1788277210553
+      },
+      {
+        "executionId": "ae9f0d95-2a2c-4f76-b27b-0bdb9e36ff25",
+        "chatSessionId": "sess_ec876fb0-2486-4e42-8f83-d3751d22ec06",
+        "timestamp": 1788305345355
+      },
+      {
+        "executionId": "8685e248-a14a-43be-9aeb-541b0f3806a7",
+        "chatSessionId": "sess_ec876fb0-2486-4e42-8f83-d3751d22ec06",
+        "timestamp": 1788340403669
+      },
+      {
+        "executionId": "8685e248-a14a-43be-9aeb-541b0f3806a7",
+        "chatSessionId": "sess_ec876fb0-2486-4e42-8f83-d3751d22ec06",
+        "timestamp": 1788342396562
+      }
+    ],
+    "10.1 Créer `Backend/app/services/pipeline_orchestrator.py`": [
+      {
+        "executionId": "bb850f73-6f9f-4bf0-b8f9-cd351e9bfb35",
+        "chatSessionId": "sess_c3cafcd9-cd2a-476b-ae9a-9f4ac2c5050d",
+        "timestamp": 1788277210667
+      },
+      {
+        "executionId": "ae9f0d95-2a2c-4f76-b27b-0bdb9e36ff25",
+        "chatSessionId": "sess_ec876fb0-2486-4e42-8f83-d3751d22ec06",
+        "timestamp": 1788305345492
+      },
+      {
+        "executionId": "d88d305b-f73f-46f1-a4eb-ea3213c0082c",
+        "chatSessionId": "sess_ec876fb0-2486-4e42-8f83-d3751d22ec06",
+        "timestamp": 1788307869332
+      }
+    ],
+    "10.2 Implémenter `_run_video_pipeline` dans `PipelineOrchestrator`": [
+      {
+        "executionId": "bb850f73-6f9f-4bf0-b8f9-cd351e9bfb35",
+        "chatSessionId": "sess_c3cafcd9-cd2a-476b-ae9a-9f4ac2c5050d",
+        "timestamp": 1788277210782
+      },
+      {
+        "executionId": "ae9f0d95-2a2c-4f76-b27b-0bdb9e36ff25",
+        "chatSessionId": "sess_ec876fb0-2486-4e42-8f83-d3751d22ec06",
+        "timestamp": 1788305345664
+      },
+      {
+        "executionId": "d88d305b-f73f-46f1-a4eb-ea3213c0082c",
+        "chatSessionId": "sess_ec876fb0-2486-4e42-8f83-d3751d22ec06",
+        "timestamp": 1788307873437
+      },
+      {
+        "executionId": "d88d305b-f73f-46f1-a4eb-ea3213c0082c",
+        "chatSessionId": "sess_ec876fb0-2486-4e42-8f83-d3751d22ec06",
+        "timestamp": 1788308339148
+      }
+    ],
+    "10.3 Implémenter `_run_linkedin_pipeline` et `_process_row` dans `PipelineOrchestrator`": [
+      {
+        "executionId": "bb850f73-6f9f-4bf0-b8f9-cd351e9bfb35",
+        "chatSessionId": "sess_c3cafcd9-cd2a-476b-ae9a-9f4ac2c5050d",
+        "timestamp": 1788277210889
+      },
+      {
+        "executionId": "ae9f0d95-2a2c-4f76-b27b-0bdb9e36ff25",
+        "chatSessionId": "sess_ec876fb0-2486-4e42-8f83-d3751d22ec06",
+        "timestamp": 1788305345844
+      },
+      {
+        "executionId": "d88d305b-f73f-46f1-a4eb-ea3213c0082c",
+        "chatSessionId": "sess_ec876fb0-2486-4e42-8f83-d3751d22ec06",
+        "timestamp": 1788308343298
+      },
+      {
+        "executionId": "9b1574ec-6139-4fac-98b5-682077db514e",
+        "chatSessionId": "sess_ec876fb0-2486-4e42-8f83-d3751d22ec06",
+        "timestamp": 1788310200900
+      }
+    ],
+    "11.1 Créer le routeur `Backend/app/api/v1/endpoints/pipeline.py`": [
+      {
+        "executionId": "bb850f73-6f9f-4bf0-b8f9-cd351e9bfb35",
+        "chatSessionId": "sess_c3cafcd9-cd2a-476b-ae9a-9f4ac2c5050d",
+        "timestamp": 1788277210994
+      },
+      {
+        "executionId": "ae9f0d95-2a2c-4f76-b27b-0bdb9e36ff25",
+        "chatSessionId": "sess_ec876fb0-2486-4e42-8f83-d3751d22ec06",
+        "timestamp": 1788305346283
+      },
+      {
+        "executionId": "9b1574ec-6139-4fac-98b5-682077db514e",
+        "chatSessionId": "sess_ec876fb0-2486-4e42-8f83-d3751d22ec06",
+        "timestamp": 1788308888095
+      },
+      {
+        "executionId": "9b1574ec-6139-4fac-98b5-682077db514e",
+        "chatSessionId": "sess_ec876fb0-2486-4e42-8f83-d3751d22ec06",
+        "timestamp": 1788310214347
+      }
+    ],
+    "11.2 Ajouter les endpoints de monitoring au routeur `pipeline.py`": [
+      {
+        "executionId": "bb850f73-6f9f-4bf0-b8f9-cd351e9bfb35",
+        "chatSessionId": "sess_c3cafcd9-cd2a-476b-ae9a-9f4ac2c5050d",
+        "timestamp": 1788277211111
+      },
+      {
+        "executionId": "ae9f0d95-2a2c-4f76-b27b-0bdb9e36ff25",
+        "chatSessionId": "sess_ec876fb0-2486-4e42-8f83-d3751d22ec06",
+        "timestamp": 1788305346426
+      },
+      {
+        "executionId": "9b1574ec-6139-4fac-98b5-682077db514e",
+        "chatSessionId": "sess_ec876fb0-2486-4e42-8f83-d3751d22ec06",
+        "timestamp": 1788310227958
+      },
+      {
+        "executionId": "fb08fecb-2def-4a49-9966-6914415beb68",
+        "chatSessionId": "sess_ec876fb0-2486-4e42-8f83-d3751d22ec06",
+        "timestamp": 1788310920017
+      },
+      {
+        "executionId": "fb08fecb-2def-4a49-9966-6914415beb68",
+        "chatSessionId": "sess_ec876fb0-2486-4e42-8f83-d3751d22ec06",
+        "timestamp": 1788311255933
+      }
+    ],
+    "11.3 Enregistrer le routeur pipeline dans `Backend/app/main.py`": [
+      {
+        "executionId": "bb850f73-6f9f-4bf0-b8f9-cd351e9bfb35",
+        "chatSessionId": "sess_c3cafcd9-cd2a-476b-ae9a-9f4ac2c5050d",
+        "timestamp": 1788277211227
+      },
+      {
+        "executionId": "ae9f0d95-2a2c-4f76-b27b-0bdb9e36ff25",
+        "chatSessionId": "sess_ec876fb0-2486-4e42-8f83-d3751d22ec06",
+        "timestamp": 1788305346584
+      },
+      {
+        "executionId": "fb08fecb-2def-4a49-9966-6914415beb68",
+        "chatSessionId": "sess_ec876fb0-2486-4e42-8f83-d3751d22ec06",
+        "timestamp": 1788311273734
+      },
+      {
+        "executionId": "fb08fecb-2def-4a49-9966-6914415beb68",
+        "chatSessionId": "sess_ec876fb0-2486-4e42-8f83-d3751d22ec06",
+        "timestamp": 1788312230369
+      }
+    ],
+    "12.1 Créer le routeur `Backend/app/api/v1/endpoints/prompt_templates.py`": [
+      {
+        "executionId": "bb850f73-6f9f-4bf0-b8f9-cd351e9bfb35",
+        "chatSessionId": "sess_c3cafcd9-cd2a-476b-ae9a-9f4ac2c5050d",
+        "timestamp": 1788277211340
+      },
+      {
+        "executionId": "ae9f0d95-2a2c-4f76-b27b-0bdb9e36ff25",
+        "chatSessionId": "sess_ec876fb0-2486-4e42-8f83-d3751d22ec06",
+        "timestamp": 1788305346804
+      },
+      {
+        "executionId": "fb08fecb-2def-4a49-9966-6914415beb68",
+        "chatSessionId": "sess_ec876fb0-2486-4e42-8f83-d3751d22ec06",
+        "timestamp": 1788311291489
+      },
+      {
+        "executionId": "fb08fecb-2def-4a49-9966-6914415beb68",
+        "chatSessionId": "sess_ec876fb0-2486-4e42-8f83-d3751d22ec06",
+        "timestamp": 1788312237110
+      }
+    ],
+    "12.2 Enregistrer le routeur et déclencher le seed au démarrage": [
+      {
+        "executionId": "bb850f73-6f9f-4bf0-b8f9-cd351e9bfb35",
+        "chatSessionId": "sess_c3cafcd9-cd2a-476b-ae9a-9f4ac2c5050d",
+        "timestamp": 1788277211506
+      },
+      {
+        "executionId": "ae9f0d95-2a2c-4f76-b27b-0bdb9e36ff25",
+        "chatSessionId": "sess_ec876fb0-2486-4e42-8f83-d3751d22ec06",
+        "timestamp": 1788305347149
+      },
+      {
+        "executionId": "fb08fecb-2def-4a49-9966-6914415beb68",
+        "chatSessionId": "sess_ec876fb0-2486-4e42-8f83-d3751d22ec06",
+        "timestamp": 1788312250244
+      },
+      {
+        "executionId": "fb08fecb-2def-4a49-9966-6914415beb68",
+        "chatSessionId": "sess_ec876fb0-2486-4e42-8f83-d3751d22ec06",
+        "timestamp": 1788312426885
+      }
+    ],
+    "13.1 Créer `Backend/app/connectors/social/facebook_connector.py`": [
+      {
+        "executionId": "bb850f73-6f9f-4bf0-b8f9-cd351e9bfb35",
+        "chatSessionId": "sess_c3cafcd9-cd2a-476b-ae9a-9f4ac2c5050d",
+        "timestamp": 1788277211855
+      },
+      {
+        "executionId": "ae9f0d95-2a2c-4f76-b27b-0bdb9e36ff25",
+        "chatSessionId": "sess_ec876fb0-2486-4e42-8f83-d3751d22ec06",
+        "timestamp": 1788305347329
+      },
+      {
+        "executionId": "9b1574ec-6139-4fac-98b5-682077db514e",
+        "chatSessionId": "sess_ec876fb0-2486-4e42-8f83-d3751d22ec06",
+        "timestamp": 1788308892144
+      },
+      {
+        "executionId": "9b1574ec-6139-4fac-98b5-682077db514e",
+        "chatSessionId": "sess_ec876fb0-2486-4e42-8f83-d3751d22ec06",
+        "timestamp": 1788310218557
+      }
+    ],
+    "13.2 Ajouter les endpoints OAuth Facebook dans `Backend/app/api/v1/endpoints/social.py`": [
+      {
+        "executionId": "bb850f73-6f9f-4bf0-b8f9-cd351e9bfb35",
+        "chatSessionId": "sess_c3cafcd9-cd2a-476b-ae9a-9f4ac2c5050d",
+        "timestamp": 1788277212014
+      },
+      {
+        "executionId": "ae9f0d95-2a2c-4f76-b27b-0bdb9e36ff25",
+        "chatSessionId": "sess_ec876fb0-2486-4e42-8f83-d3751d22ec06",
+        "timestamp": 1788305347503
+      },
+      {
+        "executionId": "9b1574ec-6139-4fac-98b5-682077db514e",
+        "chatSessionId": "sess_ec876fb0-2486-4e42-8f83-d3751d22ec06",
+        "timestamp": 1788310233230
+      },
+      {
+        "executionId": "fb08fecb-2def-4a49-9966-6914415beb68",
+        "chatSessionId": "sess_ec876fb0-2486-4e42-8f83-d3751d22ec06",
+        "timestamp": 1788310927070
+      },
+      {
+        "executionId": "fb08fecb-2def-4a49-9966-6914415beb68",
+        "chatSessionId": "sess_ec876fb0-2486-4e42-8f83-d3751d22ec06",
+        "timestamp": 1788311263196
+      }
+    ],
+    "14.1 Nettoyer `Backend/app/api/v1/endpoints/workflow.py` et `Backend/app/connectors/video/`": [
+      {
+        "executionId": "bb850f73-6f9f-4bf0-b8f9-cd351e9bfb35",
+        "chatSessionId": "sess_c3cafcd9-cd2a-476b-ae9a-9f4ac2c5050d",
+        "timestamp": 1788277212167
+      },
+      {
+        "executionId": "ae9f0d95-2a2c-4f76-b27b-0bdb9e36ff25",
+        "chatSessionId": "sess_ec876fb0-2486-4e42-8f83-d3751d22ec06",
+        "timestamp": 1788305347625
+      },
+      {
+        "executionId": "fb08fecb-2def-4a49-9966-6914415beb68",
+        "chatSessionId": "sess_ec876fb0-2486-4e42-8f83-d3751d22ec06",
+        "timestamp": 1788311299886
+      },
+      {
+        "executionId": "fb08fecb-2def-4a49-9966-6914415beb68",
+        "chatSessionId": "sess_ec876fb0-2486-4e42-8f83-d3751d22ec06",
+        "timestamp": 1788312243131
+      }
+    ],
+    "15. Checkpoint — Tests backend complets": [
+      {
+        "executionId": "bb850f73-6f9f-4bf0-b8f9-cd351e9bfb35",
+        "chatSessionId": "sess_c3cafcd9-cd2a-476b-ae9a-9f4ac2c5050d",
+        "timestamp": 1788277212286
+      },
+      {
+        "executionId": "ae9f0d95-2a2c-4f76-b27b-0bdb9e36ff25",
+        "chatSessionId": "sess_ec876fb0-2486-4e42-8f83-d3751d22ec06",
+        "timestamp": 1788305347934
+      },
+      {
+        "executionId": "8685e248-a14a-43be-9aeb-541b0f3806a7",
+        "chatSessionId": "sess_ec876fb0-2486-4e42-8f83-d3751d22ec06",
+        "timestamp": 1788342409779
+      }
+    ],
+    "16.1 Créer le composant `PromptTemplateEditor` dans `Frontend/src/components/settings/PromptTemplateEditor.tsx`": [
+      {
+        "executionId": "bb850f73-6f9f-4bf0-b8f9-cd351e9bfb35",
+        "chatSessionId": "sess_c3cafcd9-cd2a-476b-ae9a-9f4ac2c5050d",
+        "timestamp": 1788277212432
+      },
+      {
+        "executionId": "ae9f0d95-2a2c-4f76-b27b-0bdb9e36ff25",
+        "chatSessionId": "sess_ec876fb0-2486-4e42-8f83-d3751d22ec06",
+        "timestamp": 1788305348124
+      },
+      {
+        "executionId": "fb08fecb-2def-4a49-9966-6914415beb68",
+        "chatSessionId": "sess_ec876fb0-2486-4e42-8f83-d3751d22ec06",
+        "timestamp": 1788312441300
+      },
+      {
+        "executionId": "e019234e-4982-4a02-b078-345ef31ea646",
+        "chatSessionId": "sess_ec876fb0-2486-4e42-8f83-d3751d22ec06",
+        "timestamp": 1788337595856
+      }
+    ],
+    "16.2 Implémenter les actions Save et Reset dans `PromptTemplateEditor`": [
+      {
+        "executionId": "bb850f73-6f9f-4bf0-b8f9-cd351e9bfb35",
+        "chatSessionId": "sess_c3cafcd9-cd2a-476b-ae9a-9f4ac2c5050d",
+        "timestamp": 1788277212604
+      },
+      {
+        "executionId": "ae9f0d95-2a2c-4f76-b27b-0bdb9e36ff25",
+        "chatSessionId": "sess_ec876fb0-2486-4e42-8f83-d3751d22ec06",
+        "timestamp": 1788305348275
+      },
+      {
+        "executionId": "e019234e-4982-4a02-b078-345ef31ea646",
+        "chatSessionId": "sess_ec876fb0-2486-4e42-8f83-d3751d22ec06",
+        "timestamp": 1788336642608
+      },
+      {
+        "executionId": "e019234e-4982-4a02-b078-345ef31ea646",
+        "chatSessionId": "sess_ec876fb0-2486-4e42-8f83-d3751d22ec06",
+        "timestamp": 1788337607572
+      }
+    ],
+    "16.3 Intégrer `PromptTemplateEditor` dans la page `Settings.tsx`": [
+      {
+        "executionId": "bb850f73-6f9f-4bf0-b8f9-cd351e9bfb35",
+        "chatSessionId": "sess_c3cafcd9-cd2a-476b-ae9a-9f4ac2c5050d",
+        "timestamp": 1788277212716
+      },
+      {
+        "executionId": "ae9f0d95-2a2c-4f76-b27b-0bdb9e36ff25",
+        "chatSessionId": "sess_ec876fb0-2486-4e42-8f83-d3751d22ec06",
+        "timestamp": 1788305348411
+      },
+      {
+        "executionId": "e019234e-4982-4a02-b078-345ef31ea646",
+        "chatSessionId": "sess_ec876fb0-2486-4e42-8f83-d3751d22ec06",
+        "timestamp": 1788337654824
+      }
+    ],
+    "17.1 Créer le composant `PipelineMonitor` dans `Frontend/src/components/pipeline/PipelineMonitor.tsx`": [
+      {
+        "executionId": "bb850f73-6f9f-4bf0-b8f9-cd351e9bfb35",
+        "chatSessionId": "sess_c3cafcd9-cd2a-476b-ae9a-9f4ac2c5050d",
+        "timestamp": 1788277212848
+      },
+      {
+        "executionId": "ae9f0d95-2a2c-4f76-b27b-0bdb9e36ff25",
+        "chatSessionId": "sess_ec876fb0-2486-4e42-8f83-d3751d22ec06",
+        "timestamp": 1788305348576
+      },
+      {
+        "executionId": "fb08fecb-2def-4a49-9966-6914415beb68",
+        "chatSessionId": "sess_ec876fb0-2486-4e42-8f83-d3751d22ec06",
+        "timestamp": 1788312450661
+      },
+      {
+        "executionId": "e019234e-4982-4a02-b078-345ef31ea646",
+        "chatSessionId": "sess_ec876fb0-2486-4e42-8f83-d3751d22ec06",
+        "timestamp": 1788337644127
+      }
+    ],
+    "17.2 Créer le composant modal d'upload Excel `ExcelUploadModal` (ou mettre à jour l'existant dans `Frontend/src/components/`)": [
+      {
+        "executionId": "bb850f73-6f9f-4bf0-b8f9-cd351e9bfb35",
+        "chatSessionId": "sess_c3cafcd9-cd2a-476b-ae9a-9f4ac2c5050d",
+        "timestamp": 1788277212999
+      },
+      {
+        "executionId": "ae9f0d95-2a2c-4f76-b27b-0bdb9e36ff25",
+        "chatSessionId": "sess_ec876fb0-2486-4e42-8f83-d3751d22ec06",
+        "timestamp": 1788305348698
+      },
+      {
+        "executionId": "e019234e-4982-4a02-b078-345ef31ea646",
+        "chatSessionId": "sess_ec876fb0-2486-4e42-8f83-d3751d22ec06",
+        "timestamp": 1788336650700
+      },
+      {
+        "executionId": "e019234e-4982-4a02-b078-345ef31ea646",
+        "chatSessionId": "sess_ec876fb0-2486-4e42-8f83-d3751d22ec06",
+        "timestamp": 1788337631022
+      }
+    ],
+    "17.3 Intégrer `ExcelUploadModal` et `PipelineMonitor` dans le Dashboard existant": [
+      {
+        "executionId": "bb850f73-6f9f-4bf0-b8f9-cd351e9bfb35",
+        "chatSessionId": "sess_c3cafcd9-cd2a-476b-ae9a-9f4ac2c5050d",
+        "timestamp": 1788277213121
+      },
+      {
+        "executionId": "ae9f0d95-2a2c-4f76-b27b-0bdb9e36ff25",
+        "chatSessionId": "sess_ec876fb0-2486-4e42-8f83-d3751d22ec06",
+        "timestamp": 1788305348841
+      },
+      {
+        "executionId": "e019234e-4982-4a02-b078-345ef31ea646",
+        "chatSessionId": "sess_ec876fb0-2486-4e42-8f83-d3751d22ec06",
+        "timestamp": 1788337667819
+      }
+    ],
+    "18.1 Ajouter l'endpoint `GET /pipeline/video/{row_id}/stream-url` dans `Backend/app/api/v1/endpoints/pipeline.py`": [
+      {
+        "executionId": "bb850f73-6f9f-4bf0-b8f9-cd351e9bfb35",
+        "chatSessionId": "sess_c3cafcd9-cd2a-476b-ae9a-9f4ac2c5050d",
+        "timestamp": 1788277213254
+      },
+      {
+        "executionId": "ae9f0d95-2a2c-4f76-b27b-0bdb9e36ff25",
+        "chatSessionId": "sess_ec876fb0-2486-4e42-8f83-d3751d22ec06",
+        "timestamp": 1788305348992
+      },
+      {
+        "executionId": "e019234e-4982-4a02-b078-345ef31ea646",
+        "chatSessionId": "sess_ec876fb0-2486-4e42-8f83-d3751d22ec06",
+        "timestamp": 1788337696535
+      },
+      {
+        "executionId": "e019234e-4982-4a02-b078-345ef31ea646",
+        "chatSessionId": "sess_ec876fb0-2486-4e42-8f83-d3751d22ec06",
+        "timestamp": 1788338247623
+      }
+    ],
+    "18.2 Créer le composant `VideoPlayer` dans `Frontend/src/components/pipeline/VideoPlayer.tsx`": [
+      {
+        "executionId": "bb850f73-6f9f-4bf0-b8f9-cd351e9bfb35",
+        "chatSessionId": "sess_c3cafcd9-cd2a-476b-ae9a-9f4ac2c5050d",
+        "timestamp": 1788277213377
+      },
+      {
+        "executionId": "ae9f0d95-2a2c-4f76-b27b-0bdb9e36ff25",
+        "chatSessionId": "sess_ec876fb0-2486-4e42-8f83-d3751d22ec06",
+        "timestamp": 1788305349133
+      },
+      {
+        "executionId": "e019234e-4982-4a02-b078-345ef31ea646",
+        "chatSessionId": "sess_ec876fb0-2486-4e42-8f83-d3751d22ec06",
+        "timestamp": 1788338269398
+      }
+    ],
+    "18.3 Intégrer le bouton \"Visionner\" dans `PipelineMonitor`": [
+      {
+        "executionId": "bb850f73-6f9f-4bf0-b8f9-cd351e9bfb35",
+        "chatSessionId": "sess_c3cafcd9-cd2a-476b-ae9a-9f4ac2c5050d",
+        "timestamp": 1788277213522
+      },
+      {
+        "executionId": "ae9f0d95-2a2c-4f76-b27b-0bdb9e36ff25",
+        "chatSessionId": "sess_ec876fb0-2486-4e42-8f83-d3751d22ec06",
+        "timestamp": 1788305349275
+      },
+      {
+        "executionId": "e019234e-4982-4a02-b078-345ef31ea646",
+        "chatSessionId": "sess_ec876fb0-2486-4e42-8f83-d3751d22ec06",
+        "timestamp": 1788338290239
+      }
+    ],
+    "19. Checkpoint final — Validation bout en bout": [
+      {
+        "executionId": "bb850f73-6f9f-4bf0-b8f9-cd351e9bfb35",
+        "chatSessionId": "sess_c3cafcd9-cd2a-476b-ae9a-9f4ac2c5050d",
+        "timestamp": 1788277213679
+      },
+      {
+        "executionId": "ae9f0d95-2a2c-4f76-b27b-0bdb9e36ff25",
+        "chatSessionId": "sess_ec876fb0-2486-4e42-8f83-d3751d22ec06",
+        "timestamp": 1788305349423
+      },
+      {
+        "executionId": "8685e248-a14a-43be-9aeb-541b0f3806a7",
+        "chatSessionId": "sess_ec876fb0-2486-4e42-8f83-d3751d22ec06",
+        "timestamp": 1788342418042
+      }
+    ],
+    "2.2 Écrire les tests unitaires pour `ExcelImporter` dans `Backend/tests/test_excel_importer.py`": [
+      {
+        "executionId": "eff94958-1733-4635-8637-f7c238f817e6",
+        "chatSessionId": "sess_6a01ac00-71b7-4917-8a44-0399480e5b36",
+        "timestamp": 1788278538038
+      },
+      {
+        "executionId": "b7a722be-e128-41b4-85ac-d44e3fec3573",
+        "chatSessionId": "sess_f5e2954b-c819-40ee-874a-019c5f12e62d",
+        "timestamp": 1788280422175
+      },
+      {
+        "executionId": "ae9f0d95-2a2c-4f76-b27b-0bdb9e36ff25",
+        "chatSessionId": "sess_ec876fb0-2486-4e42-8f83-d3751d22ec06",
+        "timestamp": 1788305341241
+      },
+      {
+        "executionId": "ae9f0d95-2a2c-4f76-b27b-0bdb9e36ff25",
+        "chatSessionId": "sess_ec876fb0-2486-4e42-8f83-d3751d22ec06",
+        "timestamp": 1788305359317
+      },
+      {
+        "executionId": "ae9f0d95-2a2c-4f76-b27b-0bdb9e36ff25",
+        "chatSessionId": "sess_ec876fb0-2486-4e42-8f83-d3751d22ec06",
+        "timestamp": 1788305914803
+      }
+    ],
+    "2.3 Écrire les tests de propriétés Hypothesis pour `ExcelImporter` dans `Backend/tests/test_pipeline_v2_properties.py`": [
+      {
+        "executionId": "eff94958-1733-4635-8637-f7c238f817e6",
+        "chatSessionId": "sess_6a01ac00-71b7-4917-8a44-0399480e5b36",
+        "timestamp": 1788278539060
+      },
+      {
+        "executionId": "b7a722be-e128-41b4-85ac-d44e3fec3573",
+        "chatSessionId": "sess_f5e2954b-c819-40ee-874a-019c5f12e62d",
+        "timestamp": 1788280437006
+      },
+      {
+        "executionId": "ae9f0d95-2a2c-4f76-b27b-0bdb9e36ff25",
+        "chatSessionId": "sess_ec876fb0-2486-4e42-8f83-d3751d22ec06",
+        "timestamp": 1788305341952
+      },
+      {
+        "executionId": "ae9f0d95-2a2c-4f76-b27b-0bdb9e36ff25",
+        "chatSessionId": "sess_ec876fb0-2486-4e42-8f83-d3751d22ec06",
+        "timestamp": 1788305364007
+      },
+      {
+        "executionId": "ae9f0d95-2a2c-4f76-b27b-0bdb9e36ff25",
+        "chatSessionId": "sess_ec876fb0-2486-4e42-8f83-d3751d22ec06",
+        "timestamp": 1788305918893
+      }
+    ],
+    "3.2 Écrire les tests unitaires pour `PromptTemplateService` dans `Backend/tests/test_prompt_template_service.py`": [
+      {
+        "executionId": "eff94958-1733-4635-8637-f7c238f817e6",
+        "chatSessionId": "sess_6a01ac00-71b7-4917-8a44-0399480e5b36",
+        "timestamp": 1788278539320
+      },
+      {
+        "executionId": "b7a722be-e128-41b4-85ac-d44e3fec3573",
+        "chatSessionId": "sess_f5e2954b-c819-40ee-874a-019c5f12e62d",
+        "timestamp": 1788280449651
+      },
+      {
+        "executionId": "ae9f0d95-2a2c-4f76-b27b-0bdb9e36ff25",
+        "chatSessionId": "sess_ec876fb0-2486-4e42-8f83-d3751d22ec06",
+        "timestamp": 1788305342409
+      },
+      {
+        "executionId": "ae9f0d95-2a2c-4f76-b27b-0bdb9e36ff25",
+        "chatSessionId": "sess_ec876fb0-2486-4e42-8f83-d3751d22ec06",
+        "timestamp": 1788305367952
+      },
+      {
+        "executionId": "ae9f0d95-2a2c-4f76-b27b-0bdb9e36ff25",
+        "chatSessionId": "sess_ec876fb0-2486-4e42-8f83-d3751d22ec06",
+        "timestamp": 1788305923622
+      }
+    ],
+    "3.3 Écrire les tests de propriétés pour `PromptTemplateService` dans `Backend/tests/test_pipeline_v2_properties.py`": [
+      {
+        "executionId": "eff94958-1733-4635-8637-f7c238f817e6",
+        "chatSessionId": "sess_6a01ac00-71b7-4917-8a44-0399480e5b36",
+        "timestamp": 1788278539504
+      },
+      {
+        "executionId": "b7a722be-e128-41b4-85ac-d44e3fec3573",
+        "chatSessionId": "sess_f5e2954b-c819-40ee-874a-019c5f12e62d",
+        "timestamp": 1788280455070
+      },
+      {
+        "executionId": "ae9f0d95-2a2c-4f76-b27b-0bdb9e36ff25",
+        "chatSessionId": "sess_ec876fb0-2486-4e42-8f83-d3751d22ec06",
+        "timestamp": 1788305342755
+      },
+      {
+        "executionId": "ae9f0d95-2a2c-4f76-b27b-0bdb9e36ff25",
+        "chatSessionId": "sess_ec876fb0-2486-4e42-8f83-d3751d22ec06",
+        "timestamp": 1788305372321
+      },
+      {
+        "executionId": "ae9f0d95-2a2c-4f76-b27b-0bdb9e36ff25",
+        "chatSessionId": "sess_ec876fb0-2486-4e42-8f83-d3751d22ec06",
+        "timestamp": 1788305928420
+      }
+    ],
+    "4.2 Écrire les tests unitaires pour `RoutingEngine` dans `Backend/tests/test_routing_engine.py`": [
+      {
+        "executionId": "eff94958-1733-4635-8637-f7c238f817e6",
+        "chatSessionId": "sess_6a01ac00-71b7-4917-8a44-0399480e5b36",
+        "timestamp": 1788278539852
+      },
+      {
+        "executionId": "273b67f6-ff72-4f38-9b3c-af47d3c84cb8",
+        "chatSessionId": "sess_f0283acb-f9aa-4190-a3b7-2df1f27ae565",
+        "timestamp": 1788281519937
+      },
+      {
+        "executionId": "273b67f6-ff72-4f38-9b3c-af47d3c84cb8",
+        "chatSessionId": "sess_f0283acb-f9aa-4190-a3b7-2df1f27ae565",
+        "timestamp": 1788282212640
+      }
+    ],
+    "4.3 Écrire les tests de propriétés pour `RoutingEngine` dans `Backend/tests/test_pipeline_v2_properties.py`": [
+      {
+        "executionId": "eff94958-1733-4635-8637-f7c238f817e6",
+        "chatSessionId": "sess_6a01ac00-71b7-4917-8a44-0399480e5b36",
+        "timestamp": 1788278540128
+      },
+      {
+        "executionId": "273b67f6-ff72-4f38-9b3c-af47d3c84cb8",
+        "chatSessionId": "sess_f0283acb-f9aa-4190-a3b7-2df1f27ae565",
+        "timestamp": 1788281523688
+      },
+      {
+        "executionId": "273b67f6-ff72-4f38-9b3c-af47d3c84cb8",
+        "chatSessionId": "sess_f0283acb-f9aa-4190-a3b7-2df1f27ae565",
+        "timestamp": 1788283127707
+      }
+    ],
+    "6.6 Écrire les tests unitaires pour `AIServiceV2` dans `Backend/tests/test_ai_service_v2.py`": [
+      {
+        "executionId": "eff94958-1733-4635-8637-f7c238f817e6",
+        "chatSessionId": "sess_6a01ac00-71b7-4917-8a44-0399480e5b36",
+        "timestamp": 1788278540361
+      },
+      {
+        "executionId": "6f01f8b4-660c-4f4e-95cd-1e814c24e1c1",
+        "chatSessionId": "sess_ec876fb0-2486-4e42-8f83-d3751d22ec06",
+        "timestamp": 1788299007420
+      },
+      {
+        "executionId": "ae9f0d95-2a2c-4f76-b27b-0bdb9e36ff25",
+        "chatSessionId": "sess_ec876fb0-2486-4e42-8f83-d3751d22ec06",
+        "timestamp": 1788305343533
+      },
+      {
+        "executionId": "d88d305b-f73f-46f1-a4eb-ea3213c0082c",
+        "chatSessionId": "sess_ec876fb0-2486-4e42-8f83-d3751d22ec06",
+        "timestamp": 1788307821744
+      }
+    ],
+    "6.7 Écrire les tests de propriétés pour `AIServiceV2` dans `Backend/tests/test_pipeline_v2_properties.py`": [
+      {
+        "executionId": "eff94958-1733-4635-8637-f7c238f817e6",
+        "chatSessionId": "sess_6a01ac00-71b7-4917-8a44-0399480e5b36",
+        "timestamp": 1788278540523
+      },
+      {
+        "executionId": "6f01f8b4-660c-4f4e-95cd-1e814c24e1c1",
+        "chatSessionId": "sess_ec876fb0-2486-4e42-8f83-d3751d22ec06",
+        "timestamp": 1788299011583
+      },
+      {
+        "executionId": "ae9f0d95-2a2c-4f76-b27b-0bdb9e36ff25",
+        "chatSessionId": "sess_ec876fb0-2486-4e42-8f83-d3751d22ec06",
+        "timestamp": 1788305343726
+      },
+      {
+        "executionId": "d88d305b-f73f-46f1-a4eb-ea3213c0082c",
+        "chatSessionId": "sess_ec876fb0-2486-4e42-8f83-d3751d22ec06",
+        "timestamp": 1788307825687
+      }
+    ],
+    "7.3 Écrire les tests unitaires pour `SRTGenerator` dans `Backend/tests/test_srt_generator.py`": [
+      {
+        "executionId": "eff94958-1733-4635-8637-f7c238f817e6",
+        "chatSessionId": "sess_6a01ac00-71b7-4917-8a44-0399480e5b36",
+        "timestamp": 1788278540687
+      },
+      {
+        "executionId": "6f01f8b4-660c-4f4e-95cd-1e814c24e1c1",
+        "chatSessionId": "sess_ec876fb0-2486-4e42-8f83-d3751d22ec06",
+        "timestamp": 1788299015590
+      },
+      {
+        "executionId": "ae9f0d95-2a2c-4f76-b27b-0bdb9e36ff25",
+        "chatSessionId": "sess_ec876fb0-2486-4e42-8f83-d3751d22ec06",
+        "timestamp": 1788305344180
+      },
+      {
+        "executionId": "d88d305b-f73f-46f1-a4eb-ea3213c0082c",
+        "chatSessionId": "sess_ec876fb0-2486-4e42-8f83-d3751d22ec06",
+        "timestamp": 1788307829976
+      }
+    ],
+    "7.4 Écrire les tests de propriétés pour `SRTGenerator` dans `Backend/tests/test_pipeline_v2_properties.py`": [
+      {
+        "executionId": "eff94958-1733-4635-8637-f7c238f817e6",
+        "chatSessionId": "sess_6a01ac00-71b7-4917-8a44-0399480e5b36",
+        "timestamp": 1788278540894
+      },
+      {
+        "executionId": "6f01f8b4-660c-4f4e-95cd-1e814c24e1c1",
+        "chatSessionId": "sess_ec876fb0-2486-4e42-8f83-d3751d22ec06",
+        "timestamp": 1788299020859
+      },
+      {
+        "executionId": "ae9f0d95-2a2c-4f76-b27b-0bdb9e36ff25",
+        "chatSessionId": "sess_ec876fb0-2486-4e42-8f83-d3751d22ec06",
+        "timestamp": 1788305344323
+      },
+      {
+        "executionId": "d88d305b-f73f-46f1-a4eb-ea3213c0082c",
+        "chatSessionId": "sess_ec876fb0-2486-4e42-8f83-d3751d22ec06",
+        "timestamp": 1788307834229
+      }
+    ],
+    "8.6 Écrire les tests unitaires pour `VideoComposer` dans `Backend/tests/test_video_composer.py`": [
+      {
+        "executionId": "eff94958-1733-4635-8637-f7c238f817e6",
+        "chatSessionId": "sess_6a01ac00-71b7-4917-8a44-0399480e5b36",
+        "timestamp": 1788278541173
+      },
+      {
+        "executionId": "ae9f0d95-2a2c-4f76-b27b-0bdb9e36ff25",
+        "chatSessionId": "sess_ec876fb0-2486-4e42-8f83-d3751d22ec06",
+        "timestamp": 1788305345195
+      },
+      {
+        "executionId": "d88d305b-f73f-46f1-a4eb-ea3213c0082c",
+        "chatSessionId": "sess_ec876fb0-2486-4e42-8f83-d3751d22ec06",
+        "timestamp": 1788307864350
+      }
+    ],
+    "10.4 Écrire les tests d'intégration pour `PipelineOrchestrator` dans `Backend/tests/integration/test_pipeline_orchestrator.py`": [
+      {
+        "executionId": "eff94958-1733-4635-8637-f7c238f817e6",
+        "chatSessionId": "sess_6a01ac00-71b7-4917-8a44-0399480e5b36",
+        "timestamp": 1788278541338
+      },
+      {
+        "executionId": "ae9f0d95-2a2c-4f76-b27b-0bdb9e36ff25",
+        "chatSessionId": "sess_ec876fb0-2486-4e42-8f83-d3751d22ec06",
+        "timestamp": 1788305345990
+      },
+      {
+        "executionId": "9b1574ec-6139-4fac-98b5-682077db514e",
+        "chatSessionId": "sess_ec876fb0-2486-4e42-8f83-d3751d22ec06",
+        "timestamp": 1788308879304
+      },
+      {
+        "executionId": "9b1574ec-6139-4fac-98b5-682077db514e",
+        "chatSessionId": "sess_ec876fb0-2486-4e42-8f83-d3751d22ec06",
+        "timestamp": 1788310205341
+      }
+    ],
+    "10.5 Écrire les tests de propriétés pour `PipelineOrchestrator` dans `Backend/tests/test_pipeline_v2_properties.py`": [
+      {
+        "executionId": "eff94958-1733-4635-8637-f7c238f817e6",
+        "chatSessionId": "sess_6a01ac00-71b7-4917-8a44-0399480e5b36",
+        "timestamp": 1788278541490
+      },
+      {
+        "executionId": "ae9f0d95-2a2c-4f76-b27b-0bdb9e36ff25",
+        "chatSessionId": "sess_ec876fb0-2486-4e42-8f83-d3751d22ec06",
+        "timestamp": 1788305346146
+      },
+      {
+        "executionId": "9b1574ec-6139-4fac-98b5-682077db514e",
+        "chatSessionId": "sess_ec876fb0-2486-4e42-8f83-d3751d22ec06",
+        "timestamp": 1788308883637
+      },
+      {
+        "executionId": "9b1574ec-6139-4fac-98b5-682077db514e",
+        "chatSessionId": "sess_ec876fb0-2486-4e42-8f83-d3751d22ec06",
+        "timestamp": 1788310209926
+      }
+    ],
+    "14.2 Écrire les tests de non-régression dans `Backend/tests/test_non_regression.py`": [
+      {
+        "executionId": "eff94958-1733-4635-8637-f7c238f817e6",
+        "chatSessionId": "sess_6a01ac00-71b7-4917-8a44-0399480e5b36",
+        "timestamp": 1788278541656
+      },
+      {
+        "executionId": "ae9f0d95-2a2c-4f76-b27b-0bdb9e36ff25",
+        "chatSessionId": "sess_ec876fb0-2486-4e42-8f83-d3751d22ec06",
+        "timestamp": 1788305347795
+      },
+      {
+        "executionId": "fb08fecb-2def-4a49-9966-6914415beb68",
+        "chatSessionId": "sess_ec876fb0-2486-4e42-8f83-d3751d22ec06",
+        "timestamp": 1788312257106
+      },
+      {
+        "executionId": "fb08fecb-2def-4a49-9966-6914415beb68",
+        "chatSessionId": "sess_ec876fb0-2486-4e42-8f83-d3751d22ec06",
+        "timestamp": 1788312433593
+      }
+    ],
+    "1. Fondations — Modèles de données, configuration et dépendances": [
+      {
+        "executionId": "b7a722be-e128-41b4-85ac-d44e3fec3573",
+        "chatSessionId": "sess_f5e2954b-c819-40ee-874a-019c5f12e62d",
+        "timestamp": 1788279703365
+      }
+    ],
+    "4. RoutingEngine": [
+      {
+        "executionId": "273b67f6-ff72-4f38-9b3c-af47d3c84cb8",
+        "chatSessionId": "sess_f0283acb-f9aa-4190-a3b7-2df1f27ae565",
+        "timestamp": 1788283128238
+      }
+    ],
+    "2. ExcelImporter + structures de données": [
+      {
+        "executionId": "ae9f0d95-2a2c-4f76-b27b-0bdb9e36ff25",
+        "chatSessionId": "sess_ec876fb0-2486-4e42-8f83-d3751d22ec06",
+        "timestamp": 1788305919222
+      }
+    ],
+    "3. PromptTemplateService + seed des templates par défaut": [
+      {
+        "executionId": "ae9f0d95-2a2c-4f76-b27b-0bdb9e36ff25",
+        "chatSessionId": "sess_ec876fb0-2486-4e42-8f83-d3751d22ec06",
+        "timestamp": 1788305928595
+      }
+    ],
+    "6. AIServiceV2 — Stack IA gratuite": [
+      {
+        "executionId": "d88d305b-f73f-46f1-a4eb-ea3213c0082c",
+        "chatSessionId": "sess_ec876fb0-2486-4e42-8f83-d3751d22ec06",
+        "timestamp": 1788307825868
+      }
+    ],
+    "7. TTSService + SRTGenerator": [
+      {
+        "executionId": "d88d305b-f73f-46f1-a4eb-ea3213c0082c",
+        "chatSessionId": "sess_ec876fb0-2486-4e42-8f83-d3751d22ec06",
+        "timestamp": 1788307834432
+      }
+    ],
+    "8. VideoComposer": [
+      {
+        "executionId": "d88d305b-f73f-46f1-a4eb-ea3213c0082c",
+        "chatSessionId": "sess_ec876fb0-2486-4e42-8f83-d3751d22ec06",
+        "timestamp": 1788307864544
+      }
+    ],
+    "10. PipelineOrchestrator": [
+      {
+        "executionId": "9b1574ec-6139-4fac-98b5-682077db514e",
+        "chatSessionId": "sess_ec876fb0-2486-4e42-8f83-d3751d22ec06",
+        "timestamp": 1788310210076
+      }
+    ],
+    "13. Facebook Connector + OAuth": [
+      {
+        "executionId": "fb08fecb-2def-4a49-9966-6914415beb68",
+        "chatSessionId": "sess_ec876fb0-2486-4e42-8f83-d3751d22ec06",
+        "timestamp": 1788311263346
+      }
+    ],
+    "11. Endpoints API Pipeline": [
+      {
+        "executionId": "fb08fecb-2def-4a49-9966-6914415beb68",
+        "chatSessionId": "sess_ec876fb0-2486-4e42-8f83-d3751d22ec06",
+        "timestamp": 1788312230862
+      }
+    ],
+    "12. Endpoints API PromptTemplates": [
+      {
+        "executionId": "fb08fecb-2def-4a49-9966-6914415beb68",
+        "chatSessionId": "sess_ec876fb0-2486-4e42-8f83-d3751d22ec06",
+        "timestamp": 1788312427732
+      }
+    ],
+    "14. Suppression des dépendances payantes + nettoyage": [
+      {
+        "executionId": "fb08fecb-2def-4a49-9966-6914415beb68",
+        "chatSessionId": "sess_ec876fb0-2486-4e42-8f83-d3751d22ec06",
+        "timestamp": 1788312434184
+      }
+    ],
+    "16. Frontend — Template Editor (onglet Settings)": [
+      {
+        "executionId": "e019234e-4982-4a02-b078-345ef31ea646",
+        "chatSessionId": "sess_ec876fb0-2486-4e42-8f83-d3751d22ec06",
+        "timestamp": 1788337654997
+      }
+    ],
+    "17. Frontend — Pipeline Monitor": [
+      {
+        "executionId": "e019234e-4982-4a02-b078-345ef31ea646",
+        "chatSessionId": "sess_ec876fb0-2486-4e42-8f83-d3751d22ec06",
+        "timestamp": 1788337668247
+      }
+    ],
+    "18. Frontend — Lecteur vidéo intégré": [
+      {
+        "executionId": "e019234e-4982-4a02-b078-345ef31ea646",
+        "chatSessionId": "sess_ec876fb0-2486-4e42-8f83-d3751d22ec06",
+        "timestamp": 1788338290526
+      }
+    ]
+  }
+}

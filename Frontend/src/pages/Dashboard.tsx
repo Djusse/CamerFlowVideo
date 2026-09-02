@@ -22,13 +22,14 @@
 import Sidebar from '../components/dashboard/Sidebar';
 import ProjectsTable from '../components/dashboard/ProjectsTable';
 import MetricCard from '../components/dashboard/MetricCard';
-import { Plus, FileSpreadsheet, FolderOpen, ArrowRight, Sparkles } from 'lucide-react';
+import { Plus, FileSpreadsheet, FolderOpen, ArrowRight, Sparkles, Zap } from 'lucide-react';
 import CreateProjectModal from '../components/CreateProjectModal';
-import ExcelUploadModal from '../components/ExcelUploadModal';
 import { GoogleSheetsModal } from '../components/GoogleSheetsModal';
+import ExcelUploadModalV2 from '../components/pipeline/ExcelUploadModalV2';
 import { useTranslation } from '../context/LanguageContext';
 
 import { useState, useEffect } from 'react';
+import { useAuth } from '../context/AuthContext';
 import { useNavigate } from 'react-router-dom';
 import { createProject } from '../api/projects';
 import { getDashboardStats, type DashboardStats } from '../api/logs';
@@ -42,11 +43,12 @@ import { getDashboardStats, type DashboardStats } from '../api/logs';
 const Dashboard = () => {
     const { t } = useTranslation();
     const navigate = useNavigate();
+    const { user } = useAuth();
     
     // États pour les modals et UI
     const [isModalOpen, setIsModalOpen] = useState(false);
-    const [isExcelModalOpen, setIsExcelModalOpen] = useState(false);
     const [isGoogleSheetsModalOpen, setIsGoogleSheetsModalOpen] = useState(false);
+    const [isPipelineV2ModalOpen, setIsPipelineV2ModalOpen] = useState(false);
     const [isSidebarCollapsed, setIsSidebarCollapsed] = useState(false);
     const [stats, setStats] = useState<DashboardStats | null>(null);
 
@@ -98,6 +100,9 @@ const Dashboard = () => {
                     {/* Header */}
                     <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4">
                         <div>
+                            <p className="text-xs text-gray-400 dark:text-gray-500 font-medium mb-1">
+                                {(() => { const h = new Date().getHours(); return h < 12 ? 'Bonjour' : h < 18 ? 'Bon après-midi' : 'Bonsoir'; })()}, {user?.name || 'utilisateur'} 👋
+                            </p>
                             <h1 className="text-2xl font-bold text-gray-900 dark:text-white tracking-tight">
                                 Tableau de Bord
                             </h1>
@@ -107,8 +112,8 @@ const Dashboard = () => {
                         </div>
                     </div>
 
-                    {/* ── Double mode ─────────────────────────────────── */}
-                    <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
+                    {/* ── Triple mode ─────────────────────────────────── */}
+                    <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-5">
 
                         {/* Mode A — Google Sheets */}
                         <div className="group relative bg-white dark:bg-gray-900 rounded-3xl border border-gray-100 dark:border-gray-800 shadow-sm hover:shadow-xl hover:shadow-blue-500/5 transition-all duration-300 overflow-hidden">
@@ -208,6 +213,56 @@ const Dashboard = () => {
                                 </button>
                             </div>
                         </div>
+
+                        {/* Mode C — Pipeline V2 */}
+                        <div className="group relative bg-white dark:bg-gray-900 rounded-3xl border border-gray-100 dark:border-gray-800 shadow-sm hover:shadow-xl hover:shadow-indigo-500/5 transition-all duration-300 overflow-hidden">
+                            {/* Gradient accent */}
+                            <div className="absolute inset-0 bg-gradient-to-br from-indigo-50/60 via-transparent to-transparent dark:from-indigo-950/20 pointer-events-none" />
+
+                            <div className="relative p-7 flex flex-col h-full gap-5">
+                                {/* Badge */}
+                                <div className="flex items-center gap-3">
+                                    <div className="w-12 h-12 bg-indigo-100 dark:bg-indigo-900/30 rounded-2xl flex items-center justify-center group-hover:scale-110 transition-transform duration-300">
+                                        <Zap className="w-6 h-6 text-indigo-600 dark:text-indigo-400" />
+                                    </div>
+                                    <span className="text-[10px] font-black text-indigo-600 dark:text-indigo-400 bg-indigo-100 dark:bg-indigo-900/30 px-2.5 py-1 rounded-full uppercase tracking-widest">
+                                        Mode C — Pipeline V2
+                                    </span>
+                                </div>
+
+                                <div className="flex-1">
+                                    <h2 className="text-xl font-extrabold text-gray-900 dark:text-white mb-2">
+                                        Pipeline V2 — Importer Excel
+                                    </h2>
+                                    <p className="text-sm text-gray-500 dark:text-gray-400 leading-relaxed">
+                                        Uploadez un fichier <span className="font-semibold text-gray-700 dark:text-gray-300">Excel</span> pour lancer le pipeline V2. Génération, TTS, sous-titres, composition et publication automatiques avec suivi en temps réel.
+                                    </p>
+
+                                    <ul className="mt-4 space-y-2">
+                                        {[
+                                            'Pipeline entièrement automatisé (V2)',
+                                            'Suivi en temps réel ligne par ligne',
+                                            'Logs structurés et statuts détaillés',
+                                            'Publication multi-plateformes',
+                                        ].map(item => (
+                                            <li key={item} className="flex items-center gap-2 text-sm text-gray-500 dark:text-gray-400">
+                                                <span className="w-1.5 h-1.5 rounded-full bg-indigo-400 shrink-0" />
+                                                {item}
+                                            </li>
+                                        ))}
+                                    </ul>
+                                </div>
+
+                                <button
+                                    onClick={() => setIsPipelineV2ModalOpen(true)}
+                                    className="flex items-center justify-center gap-2 w-full py-3.5 px-6 bg-indigo-600 hover:bg-indigo-700 text-white font-bold rounded-2xl shadow-lg shadow-indigo-500/20 transition-all hover:scale-[1.02] active:scale-[0.98]"
+                                >
+                                    <FileSpreadsheet className="w-4 h-4" />
+                                    Importer Excel Pipeline V2
+                                    <ArrowRight className="w-4 h-4" />
+                                </button>
+                            </div>
+                        </div>
                     </div>
 
                     {/* ── Tableau des projets ──────────────────────────── */}
@@ -220,11 +275,23 @@ const Dashboard = () => {
                     </div>
 
                     {/* ── Statistiques ─────────────────────────────────── */}
-                    <div className="grid grid-cols-1 gap-6">
+                    <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
                         <MetricCard
                             label={t('dashboard.metrics.videosGenerated')}
-                            value={stats?.videosGenerated.toString() || "0"}
+                            value={stats?.videosGenerated?.toString() || '0'}
                             icon="video"
+                            description=""
+                        />
+                        <MetricCard
+                            label="Temps moyen de génération"
+                            value={stats?.avgGenTime || '—'}
+                            icon="clock"
+                            description=""
+                        />
+                        <MetricCard
+                            label="Stockage utilisé"
+                            value={stats?.storageUsed ? `${(stats.storageUsed / 1024 / 1024).toFixed(1)} MB` : '0 MB'}
+                            icon="storage"
                             description=""
                         />
                     </div>
@@ -238,18 +305,14 @@ const Dashboard = () => {
                 onClose={() => setIsModalOpen(false)}
                 onSubmit={handleCreateProject}
             />
-            <ExcelUploadModal
-                isOpen={isExcelModalOpen}
-                onClose={() => setIsExcelModalOpen(false)}
-                onSuccess={() => {
-                    setIsExcelModalOpen(false);
-                    fetchStats();
-                    window.dispatchEvent(new Event('project-created'));
-                }}
-            />
+
             <GoogleSheetsModal
                 isOpen={isGoogleSheetsModalOpen}
                 onClose={() => setIsGoogleSheetsModalOpen(false)}
+            />
+            <ExcelUploadModalV2
+                isOpen={isPipelineV2ModalOpen}
+                onClose={() => setIsPipelineV2ModalOpen(false)}
             />
         </div>
     );

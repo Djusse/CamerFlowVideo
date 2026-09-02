@@ -12,14 +12,14 @@ router = APIRouter()
 
 class ServiceConfig(BaseModel):
     """Représentation de l'état de configuration d'un service externe."""
-    id: str                 # Identifiant unique (ex: 'openai_script')
-    name: str               # Nom d'affichage (ex: 'OpenAI GPT')
-    provider: str           # Nom du fournisseur (ex: 'OpenAI')
-    configured: bool        # True si le service est prêt à l'emploi
-    api_key_present: bool   # True si une clé API est détectée
-    additional_config: Dict[str, Any] = {} # Paramètres spécifiques
-    status: Optional[str] = None           # État de santé actuel (UP/DOWN/UNKNOWN)
-    last_checked: Optional[str] = None     # Horodatage du dernier test de connexion
+    id: str
+    name: str
+    provider: str
+    configured: bool
+    api_key_present: bool
+    additional_config: Dict[str, Any] = {}
+    status: Optional[str] = None
+    last_checked: Optional[str] = None
 
 class ServiceConfigUpdate(BaseModel):
     """Données reçues pour modifier la configuration d'un service tiers."""
@@ -32,10 +32,9 @@ class ServiceConfigUpdate(BaseModel):
 def get_external_services():
     """
     Répertorie tous les services tiers intégrés à la plateforme.
-    Indique pour chacun s'il est configuré et fournit des détails sur son rôle.
     """
     services = []
-    
+
     # --- Services de Génération Textuelle (IA) ---
     services.append(ServiceConfig(
         id="openai_script",
@@ -48,30 +47,26 @@ def get_external_services():
             "description": "Utilisé pour la création de scripts vidéo et de légendes sociales."
         }
     ))
-    
-    # --- Services de Rendu Vidéo (IA Vidéo / Engines) ---
+
+    # --- Services de Rendu Vidéo ---
     services.append(ServiceConfig(
         id="sora",
         name="OpenAI Sora",
         provider="OpenAI",
         configured=bool(os.getenv("SORA_API_KEY") or settings.OPENAI_API_KEY),
         api_key_present=bool(os.getenv("SORA_API_KEY") or settings.OPENAI_API_KEY),
-        additional_config={
-            "description": "Génération de vidéos réalistes via l'API Sora."
-        }
+        additional_config={"description": "Génération de vidéos réalistes via l'API Sora."}
     ))
-    
+
     services.append(ServiceConfig(
         id="json2video",
         name="JSON2Video",
         provider="JSON2Video",
         configured=bool(os.getenv("JSON2VIDEO_API_KEY")),
         api_key_present=bool(os.getenv("JSON2VIDEO_API_KEY")),
-        additional_config={
-            "description": "Moteur de rendu basé sur des templates et du JSON."
-        }
+        additional_config={"description": "Moteur de rendu basé sur des templates et du JSON."}
     ))
-    
+
     # --- Infrastructure de Stockage ---
     services.append(ServiceConfig(
         id="minio",
@@ -85,7 +80,7 @@ def get_external_services():
             "description": "Lieu de stockage final des exports vidéos."
         }
     ))
-    
+
     # --- Plateformes de Destination (Réseaux Sociaux) ---
     services.append(ServiceConfig(
         id="youtube",
@@ -98,7 +93,7 @@ def get_external_services():
             "oauth_required": True
         }
     ))
-    
+
     services.append(ServiceConfig(
         id="linkedin",
         name="LinkedIn",
@@ -110,7 +105,7 @@ def get_external_services():
             "oauth_required": True
         }
     ))
-    
+
     services.append(ServiceConfig(
         id="tiktok",
         name="TikTok",
@@ -122,8 +117,40 @@ def get_external_services():
             "oauth_required": True
         }
     ))
-    
+
+    services.append(ServiceConfig(
+        id="facebook",
+        name="Facebook Pages",
+        provider="Meta",
+        configured=bool(settings.FACEBOOK_APP_ID and settings.FACEBOOK_APP_SECRET),
+        api_key_present=bool(settings.FACEBOOK_APP_ID and settings.FACEBOOK_APP_SECRET),
+        additional_config={
+            "description": "Publication de vidéos sur les Pages Facebook via OAuth.",
+            "oauth_required": True
+        }
+    ))
+
+    # --- Services IA V2 (stack gratuite) ---
+    services.append(ServiceConfig(
+        id="gemini",
+        name="Gemini Flash (Pipeline V2)",
+        provider="Google",
+        configured=bool(settings.GEMINI_API_KEY),
+        api_key_present=bool(settings.GEMINI_API_KEY),
+        additional_config={"description": "Provider IA principal du Pipeline V2 (gratuit)."}
+    ))
+
+    services.append(ServiceConfig(
+        id="groq",
+        name="Groq / LLaMA (Pipeline V2)",
+        provider="Groq",
+        configured=bool(settings.GROQ_API_KEY),
+        api_key_present=bool(settings.GROQ_API_KEY),
+        additional_config={"description": "Provider IA fallback #1 du Pipeline V2 (gratuit)."}
+    ))
+
     return services
+
 
 @router.post("/services/{service_id}/configure")
 async def configure_service(
@@ -132,8 +159,7 @@ async def configure_service(
     db: Session = Depends(get_db)
 ):
     """
-    Enregistre les nouveaux identifiants (Clés API, Client IDs) pour un service.
-    Les modifications sont appliquées immédiatement en mémoire et sauvegardées dans le fichier .env.
+    Enregistre les nouveaux identifiants pour un service et persiste dans .env.
     """
     try:
         service_mappings = {
@@ -141,12 +167,8 @@ async def configure_service(
                 "api_key_env": "OPENAI_API_KEY",
                 "provider_env": "SCRIPT_PROVIDER"
             },
-            "sora": {
-                "api_key_env": "SORA_API_KEY"
-            },
-            "json2video": {
-                "api_key_env": "JSON2VIDEO_API_KEY"
-            },
+            "sora": {"api_key_env": "SORA_API_KEY"},
+            "json2video": {"api_key_env": "JSON2VIDEO_API_KEY"},
             "youtube": {
                 "client_id_env": "YOUTUBE_CLIENT_ID",
                 "client_secret_env": "YOUTUBE_CLIENT_SECRET"
@@ -158,32 +180,38 @@ async def configure_service(
             "tiktok": {
                 "client_id_env": "TIKTOK_CLIENT_ID",
                 "client_secret_env": "TIKTOK_CLIENT_SECRET"
-            }
+            },
+            "facebook": {
+                "client_id_env": "FACEBOOK_APP_ID",
+                "client_secret_env": "FACEBOOK_APP_SECRET"
+            },
+            "gemini": {"api_key_env": "GEMINI_API_KEY"},
+            "groq": {"api_key_env": "GROQ_API_KEY"},
         }
-        
+
         if service_id not in service_mappings:
             raise HTTPException(status_code=404, detail=f"Service {service_id} inconnu.")
-        
+
         mapping = service_mappings[service_id]
         updated_vars = []
-        
+
         if config.api_key and "api_key_env" in mapping:
             os.environ[mapping["api_key_env"]] = config.api_key
             updated_vars.append(mapping["api_key_env"])
-        
+
         if config.client_id and "client_id_env" in mapping:
             os.environ[mapping["client_id_env"]] = config.client_id
             updated_vars.append(mapping["client_id_env"])
-        
+
         if config.client_secret and "client_secret_env" in mapping:
             os.environ[mapping["client_secret_env"]] = config.client_secret
             updated_vars.append(mapping["client_secret_env"])
-        
+
         if service_id == "openai_script" and config.additional_config:
             if "provider" in config.additional_config:
                 os.environ[mapping["provider_env"]] = config.additional_config["provider"]
                 updated_vars.append(mapping["provider_env"])
-        
+
         try:
             env_file_path = ".env"
             env_vars = {}
@@ -194,40 +222,41 @@ async def configure_service(
                         if line and not line.startswith('#') and '=' in line:
                             key, value = line.split('=', 1)
                             env_vars[key.strip()] = value.strip()
-            
+
             for var in updated_vars:
                 if var in os.environ:
                     env_vars[var] = os.environ[var]
-            
+
             with open(env_file_path, 'w', encoding='utf-8') as f:
                 for key, value in env_vars.items():
                     f.write(f"{key}={value}\n")
-            
+
             persistence_success = True
-        except Exception as persist_error:
+        except Exception:
             persistence_success = False
-        
+
         return {
             "message": f"Service {service_id} mis à jour.",
             "updated_variables": updated_vars,
             "persisted": persistence_success,
             "note": "Les identifiants sont actifs immédiatement."
         }
-        
+
     except Exception as e:
         raise HTTPException(status_code=500, detail="Échec de la configuration.")
+
 
 @router.get("/services/{service_id}/status")
 async def get_service_status(service_id: str, db: Session = Depends(get_db)):
     """
-    Consulte le moniteur pour connaître l'état de fonctionnement réel d'un service.
+    Consulte le moniteur pour l'état de fonctionnement réel d'un service.
     """
     try:
         services_status = await monitor.get_all_services_status(db)
         for service in services_status:
             if service["id"] == service_id:
                 return service
-        
+
         all_services = get_external_services()
         for service in all_services:
             if service.id == service_id:
@@ -237,11 +266,12 @@ async def get_service_status(service_id: str, db: Session = Depends(get_db)):
                     "status": "configured" if service.configured else "not_configured",
                     "configured": service.configured
                 }
-        
+
         raise HTTPException(status_code=404, detail="Service non référencé.")
-        
-    except Exception as e:
+
+    except Exception:
         raise HTTPException(status_code=500, detail="Statut indisponible.")
+
 
 @router.delete("/services/{service_id}/reset")
 async def reset_service_configuration(service_id: str):
@@ -255,22 +285,25 @@ async def reset_service_configuration(service_id: str):
             "json2video": ["JSON2VIDEO_API_KEY"],
             "youtube": ["YOUTUBE_CLIENT_ID", "YOUTUBE_CLIENT_SECRET"],
             "linkedin": ["LINKEDIN_CLIENT_ID", "LINKEDIN_CLIENT_SECRET"],
-            "tiktok": ["TIKTOK_CLIENT_ID", "TIKTOK_CLIENT_SECRET"]
+            "tiktok": ["TIKTOK_CLIENT_ID", "TIKTOK_CLIENT_SECRET"],
+            "facebook": ["FACEBOOK_APP_ID", "FACEBOOK_APP_SECRET"],
+            "gemini": ["GEMINI_API_KEY"],
+            "groq": ["GROQ_API_KEY"],
         }
-        
+
         if service_id not in service_mappings:
             raise HTTPException(status_code=404, detail="Service non trouvé.")
-        
+
         removed_vars = []
         for var in service_mappings[service_id]:
             if var in os.environ:
                 del os.environ[var]
                 removed_vars.append(var)
-        
+
         return {
             "message": f"Configuration de {service_id} réinitialisée.",
             "removed_variables": removed_vars
         }
-        
-    except Exception as e:
+
+    except Exception:
         raise HTTPException(status_code=500, detail="Échec de la réinitialisation.")

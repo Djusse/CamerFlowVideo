@@ -249,140 +249,125 @@ class JSON2VideoProvider(BaseVideoProvider):
         Démarre le processus de rendu vidéo sur le cloud JSON2Video.
         Retourne l'ID du projet/rendu pour le suivi asynchrone.
         """
-        api_key = self._get_api_key()
-        if not api_key:
-            raise ValueError("Clé API JSON2Video manquante")
-
-        # Mapping des formats système vers résolutions standards
-        if hasattr(output_format, "value"):
-            fmt_str = output_format.value
-        else:
-            fmt_str = str(output_format)
-
-        clean_fmt = fmt_str.split(".")[-1].upper()
-        resolution_map = {
-            "LANDSCAPE_HD":  "1280x720",
-            "LANDSCAPE_FHD": "1920x1080",
-            "PORTRAIT_HD":   "720x1280",
-            "PORTRAIT_FHD":  "1080x1920",
-            "LANDSCAPE_16_9": "1280x720",
-            "VERTICAL_9_16":  "720x1280",
-        }
-        resolution = resolution_map.get(clean_fmt, "1920x1080")
-
-        # Analyse du contenu du script (JSON ou texte brut)
-        scenes = []
-        try:
-            raw = json.loads(script_content) if isinstance(script_content, str) else script_content
-            if isinstance(raw, list):
-                scenes = raw
-            elif isinstance(raw, dict):
-                scenes = raw.get("scenes", [raw])
-        except (json.JSONDecodeError, TypeError):
-            scenes = [{"narration": str(script_content), "visual_description": ""}]
-
-        if not scenes:
-            scenes = [{"narration": "Génération MegaFlow.", "visual_description": ""}]
-
-        voice    = generation_params.get("voice", "fr-FR-DeniseNeural")
-        branding = generation_params.get("branding")
-
-        # Génération du payload final
-        movie_json = self._build_movie_payload(scenes, resolution, voice, branding)
-
-        logger.info(f"[JSON2Video] Requête de rendu envoyée ({resolution}, {len(scenes)} scènes)")
-
-        try:
-            response = requests.post(
-                f"{self.BASE_URL}/movies",
-                headers=self._get_headers(),
-                json=movie_json,
-                timeout=60,
-            )
-
-            if response.status_code not in (200, 201, 202):
-                logger.error(f"[JSON2Video] API Error {response.status_code}")
-                response.raise_for_status()
-
-            result = response.json()
-            project_id = result.get("project")
-
-            if project_id:
-                return project_id
-
-            raise Exception(f"Echec création projet : {result}")
-
-        except Exception as e:
-            logger.error(f"[JSON2Video] Erreur Critique : {str(e)}")
-            raise
+        # [MIGRATION V2] Removed — replaced by PipelineV2 (MoviePy local composer)
+        # This method previously called https://api.json2video.com/v2/movies (JSON2Video API)
+        raise NotImplementedError(
+            "[MIGRATION V2] JSON2VideoProvider.render_video est désactivé. "
+            "Utiliser PipelineV2 avec VideoComposer (MoviePy local) à la place."
+        )
+        # ---- Code JSON2Video désactivé ci-dessous ----
+        # api_key = self._get_api_key()
+        # if not api_key:
+        #     raise ValueError("Clé API JSON2Video manquante")
+        # if hasattr(output_format, "value"):
+        #     fmt_str = output_format.value
+        # else:
+        #     fmt_str = str(output_format)
+        # clean_fmt = fmt_str.split(".")[-1].upper()
+        # resolution_map = {
+        #     "LANDSCAPE_HD":  "1280x720",
+        #     "LANDSCAPE_FHD": "1920x1080",
+        #     "PORTRAIT_HD":   "720x1280",
+        #     "PORTRAIT_FHD":  "1080x1920",
+        #     "LANDSCAPE_16_9": "1280x720",
+        #     "VERTICAL_9_16":  "720x1280",
+        # }
+        # resolution = resolution_map.get(clean_fmt, "1920x1080")
+        # scenes = []
+        # try:
+        #     raw = json.loads(script_content) if isinstance(script_content, str) else script_content
+        #     if isinstance(raw, list):
+        #         scenes = raw
+        #     elif isinstance(raw, dict):
+        #         scenes = raw.get("scenes", [raw])
+        # except (json.JSONDecodeError, TypeError):
+        #     scenes = [{"narration": str(script_content), "visual_description": ""}]
+        # if not scenes:
+        #     scenes = [{"narration": "Génération MegaFlow.", "visual_description": ""}]
+        # voice    = generation_params.get("voice", "fr-FR-DeniseNeural")
+        # branding = generation_params.get("branding")
+        # movie_json = self._build_movie_payload(scenes, resolution, voice, branding)
+        # logger.info(f"[JSON2Video] Requête de rendu envoyée ({resolution}, {len(scenes)} scènes)")
+        # try:
+        #     response = requests.post(
+        #         f"{self.BASE_URL}/movies",
+        #         headers=self._get_headers(),
+        #         json=movie_json,
+        #         timeout=60,
+        #     )
+        #     if response.status_code not in (200, 201, 202):
+        #         logger.error(f"[JSON2Video] API Error {response.status_code}")
+        #         response.raise_for_status()
+        #     result = response.json()
+        #     project_id = result.get("project")
+        #     if project_id:
+        #         return project_id
+        #     raise Exception(f"Echec création projet : {result}")
+        # except Exception as e:
+        #     logger.error(f"[JSON2Video] Erreur Critique : {str(e)}")
+        #     raise
 
     def get_render_status(self, render_id: str) -> Dict[str, Any]:
         """Récupère l'état d'avancement du rendu depuis l'API JSON2Video."""
-        if not render_id:
-            return {"status": "failed", "error": "ID manquant"}
-
-        # Si l'ID est déjà une URL, on considère le rendu fini
-        if render_id.startswith("http"):
-            return {
-                "render_id": render_id,
-                "status": "completed",
-                "progress": 100,
-                "video_url": render_id,
-            }
-
-        try:
-            response = requests.get(
-                f"{self.BASE_URL}/movies",
-                headers=self._get_headers(),
-                params={"project": render_id},
-                timeout=30,
-            )
-
-            if response.status_code != 200:
-                return {"render_id": render_id, "status": "processing", "progress": 0}
-
-            data = response.json()
-
-            if data.get("success"):
-                movie = data.get("movie", {})
-                j2v_status = movie.get("status")
-
-                if j2v_status in ["finished", "done"]:
-                    return {
-                        "render_id": render_id,
-                        "status": "completed",
-                        "progress": 100,
-                        "video_url": movie.get("url"),
-                    }
-                elif j2v_status == "error":
-                    error_msg = movie.get("message", "Erreur moteur JSON2Video")
-                    return {
-                        "render_id": render_id,
-                        "status": "failed",
-                        "error": error_msg,
-                    }
-                else:
-                    return {"render_id": render_id, "status": "processing", "progress": 50}
-            else:
-                return {"render_id": render_id, "status": "failed", "error": "API Error"}
-
-        except Exception as e:
-            logger.error(f"[JSON2Video] Poll Status Error : {e}")
-            return {"render_id": render_id, "status": "processing", "progress": 0}
+        # [MIGRATION V2] Removed — replaced by PipelineV2 (MoviePy local composer)
+        # This method previously called https://api.json2video.com/v2/movies (JSON2Video API)
+        raise NotImplementedError(
+            "[MIGRATION V2] JSON2VideoProvider.get_render_status est désactivé. "
+            "Utiliser PipelineV2 avec VideoComposer (MoviePy local) à la place."
+        )
+        # ---- Code JSON2Video désactivé ci-dessous ----
+        # if not render_id:
+        #     return {"status": "failed", "error": "ID manquant"}
+        # if render_id.startswith("http"):
+        #     return {
+        #         "render_id": render_id,
+        #         "status": "completed",
+        #         "progress": 100,
+        #         "video_url": render_id,
+        #     }
+        # try:
+        #     response = requests.get(
+        #         f"{self.BASE_URL}/movies",
+        #         headers=self._get_headers(),
+        #         params={"project": render_id},
+        #         timeout=30,
+        #     )
+        #     if response.status_code != 200:
+        #         return {"render_id": render_id, "status": "processing", "progress": 0}
+        #     data = response.json()
+        #     if data.get("success"):
+        #         movie = data.get("movie", {})
+        #         j2v_status = movie.get("status")
+        #         if j2v_status in ["finished", "done"]:
+        #             return {"render_id": render_id, "status": "completed", "progress": 100, "video_url": movie.get("url")}
+        #         elif j2v_status == "error":
+        #             return {"render_id": render_id, "status": "failed", "error": movie.get("message", "Erreur moteur JSON2Video")}
+        #         else:
+        #             return {"render_id": render_id, "status": "processing", "progress": 50}
+        #     else:
+        #         return {"render_id": render_id, "status": "failed", "error": "API Error"}
+        # except Exception as e:
+        #     logger.error(f"[JSON2Video] Poll Status Error : {e}")
+        #     return {"render_id": render_id, "status": "processing", "progress": 0}
 
     def download_video(self, video_url: str, local_path: str) -> bool:
         """Récupère le fichier binaire MP4 depuis le CDN de JSON2Video et le stocke localement."""
-        try:
-            logger.info(f"[JSON2Video] Début du rapatriement : {video_url}")
-            response = requests.get(video_url, stream=True, timeout=300)
-            response.raise_for_status()
-
-            with open(local_path, "wb") as f:
-                for chunk in response.iter_content(chunk_size=8192):
-                    f.write(chunk)
-
-            logger.info(f"[JSON2Video] Sauvegarde locale terminée.")
-            return True
-        except Exception as e:
-            logger.error(f"[JSON2Video] Échec du téléchargement : {e}")
-            return False
+        # [MIGRATION V2] Removed — replaced by PipelineV2 (MoviePy local composer)
+        # This method previously fetched from the JSON2Video CDN
+        raise NotImplementedError(
+            "[MIGRATION V2] JSON2VideoProvider.download_video est désactivé. "
+            "Utiliser PipelineV2 avec VideoComposer (MoviePy local) à la place."
+        )
+        # ---- Code JSON2Video désactivé ci-dessous ----
+        # try:
+        #     logger.info(f"[JSON2Video] Début du rapatriement : {video_url}")
+        #     response = requests.get(video_url, stream=True, timeout=300)
+        #     response.raise_for_status()
+        #     with open(local_path, "wb") as f:
+        #         for chunk in response.iter_content(chunk_size=8192):
+        #             f.write(chunk)
+        #     logger.info(f"[JSON2Video] Sauvegarde locale terminée.")
+        #     return True
+        # except Exception as e:
+        #     logger.error(f"[JSON2Video] Échec du téléchargement : {e}")
+        #     return False

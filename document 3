@@ -1,0 +1,636 @@
+\documentclass[11pt,a4paper]{article}
+
+% ==================== PACKAGES ====================
+\usepackage[T1]{fontenc}
+\usepackage[utf8]{inputenc}
+\usepackage[french]{babel}
+\usepackage[a4paper,margin=2.3cm]{geometry}
+\usepackage{xcolor}
+\usepackage{titlesec}
+\usepackage{fancyhdr}
+\usepackage{longtable}
+\usepackage{tabularx}
+\usepackage{array}
+\usepackage{graphicx}
+\usepackage{float}
+\usepackage{enumitem}
+\usepackage{amssymb}
+\usepackage{hyperref}
+\usepackage{colortbl}
+\usepackage{parskip}
+\usepackage{booktabs}
+
+% ==================== COULEURS ====================
+\definecolor{primaryblue}{HTML}{1E3A8A}
+\definecolor{accentamber}{HTML}{F59E0B}
+\definecolor{slate}{HTML}{0F172A}
+\definecolor{lightgray}{HTML}{F3F4F6}
+\definecolor{greencheck}{HTML}{22C55E}
+
+% ==================== MISE EN PAGE ====================
+\titleformat{\section}{\Large\bfseries\color{primaryblue}}{\thesection}{0.5em}{}[{\color{primaryblue}\titlerule[1pt]}]
+\titleformat{\subsection}{\large\bfseries\color{slate}}{\thesubsection}{0.5em}{}
+\titleformat{\subsubsection}{\normalsize\bfseries\color{primaryblue}}{\thesubsubsection}{0.5em}{}
+
+\pagestyle{fancy}
+\fancyhf{}
+\renewcommand{\headrulewidth}{0.4pt}
+\fancyhead[L]{\small\color{slate}Document 3 -- Templates de Prompts -- Branding}
+\fancyhead[R]{\small\color{slate}\thepage}
+\fancyfoot[C]{\small\color{gray}Megasoft -- CamerFlow}
+
+\hypersetup{
+    colorlinks=true,
+    linkcolor=primaryblue,
+    urlcolor=primaryblue,
+    pdftitle={Document 3 - Templates de Prompts pour Branding - CamerFlow},
+    pdfauthor={Megasoft}
+}
+
+\setlist[itemize]{leftmargin=1.4em}
+\setlist[enumerate]{leftmargin=1.6em}
+
+% ==================== DOCUMENT ====================
+\begin{document}
+
+% -------------------- PAGE DE GARDE --------------------
+\begin{titlepage}
+    \centering
+    \includegraphics[width=0.35\textwidth]{logo.png}\\[1cm]
+    \vspace*{0.5cm}
+    {\Large \color{slate} \textsc{Megasoft -- CamerFlow}}\\[0.3cm]
+    \rule{\linewidth}{2pt}\\[0.6cm]
+    {\Huge \bfseries \color{primaryblue} Document 3 \\[0.2cm]
+    Templates de Prompts}\\[0.3cm]
+    {\Large \color{accentamber} \bfseries Branding et Notoriété de l'Entreprise}\\[0.6cm]
+    \rule{\linewidth}{2pt}\\[2cm]
+    \vfill
+    {\small \color{gray} Document générique contenant les templates de prompts paramétriques \\ pour la génération de vidéos, légendes et messages LinkedIn dédiés à la notoriété de Megasoft \\ (présentation entreprise, équipe, projets phares, contenus éducatifs). \\ \vspace{0.3cm} Utilise exclusivement les variables définies dans le Document 0.}
+\end{titlepage}
+
+\tableofcontents
+\newpage
+
+% ==================== SECTION 1 ====================
+\section{Introduction et principes généraux}
+
+\subsection*{Rappel du lien avec le Document 0}
+Le présent document (Document 3) fournit l'ensemble des templates de prompts génériques destinés à la \textbf{promotion de l'entreprise Megasoft} (branding, notoriété, crédibilité). Ces templates utilisent \textbf{exclusivement} les variables définies dans le Document 0. Aucune information figée n'est incluse.
+
+Le système distingue désormais deux types de publications (via la colonne \texttt{type\_publication}) :
+\begin{itemize}
+    \item \textbf{Vidéo + légende} : production d'une vidéo (script, voix off, sous-titres, storyboard) accompagnée d'une légende.
+    \item \textbf{Message LinkedIn} : production d'un texte autonome (sans vidéo) publié directement sur LinkedIn, avec une structure spécifique.
+\end{itemize}
+
+\subsection*{Spécificité du branding : raconter une histoire, construire la crédibilité}
+Contrairement aux logiciels ou aux formations, le branding vise à :
+\begin{itemize}
+    \item \textbf{Faire connaître l'entreprise} : son histoire, sa mission, ses valeurs.
+    \item \textbf{Construire la crédibilité} : expertises reconnues, projets marquants, équipe dirigeante.
+    \item \textbf{Éduquer le marché} : partager des connaissances pour démontrer l'expertise.
+\end{itemize}
+Le ton est plus institutionnel, mais doit rester humain et accessible.
+
+\subsection*{Variables communes utilisées dans ce document}
+Tous les templates ci-dessous utilisent les variables suivantes, dont les valeurs proviennent directement des colonnes du tableau Excel (voir Document 0) :
+
+\begin{center}
+\begin{tabularx}{0.9\textwidth}{|>{\ttfamily\small}l|X|}
+\hline
+\rowcolor{primaryblue}
+\textcolor{white}{\textbf{Variable}} & \textcolor{white}{\textbf{Description}} \\
+\hline
+\{\{nom\_entreprise\}\} & Megasoft. \\
+\{\{mission\}\} & Énoncé de mission de l'entreprise. \\
+\{\{valeur\_ajoutee\}\} & Ce qui distingue Megasoft (ex: expertise, sécurité, innovation). \\
+\{\{nom\_dirigeant\}\} & Nom du dirigeant (ex: Pr. Dr. Ibrahim Moukouop Nguena). \\
+\{\{fonction\_dirigeant\}\} & Fonction (Directeur Général). \\
+\{\{parcours\_dirigeant\}\} & Parcours et expertises du dirigeant. \\
+\{\{projet\_marquant\}\} & Nom d'un projet emblématique (ex: Nexus++). \\
+\{\{client\_projet\}\} & Client du projet (ex: Douane camerounaise). \\
+\{\{probleme\_client\}\} & Problème initial du client. \\
+\{\{resultat\_obtenu\}\} & Résultat chiffré du projet. \\
+\{\{sujet\_educatif\}\} & Sujet d'un teaser éducatif (ex: risques des doublons). \\
+\{\{message\_educatif\}\} & Message clé du contenu éducatif. \\
+\{\{type\_publication\}\} & Format de publication : \texttt{video} ou \texttt{message\_linkedin}. \\
+\{\{plateforme\}\} & Plateforme cible (TikTok, Facebook, LinkedIn). \\
+\{\{duree\}\} & Durée souhaitée (15, 30 ou 60 secondes). \\
+\{\{longueur\_message\}\} & Longueur du message LinkedIn : \texttt{court} (100-200 mots) ou \texttt{développé} (200-400 mots). \\
+\{\{ton\}\} & Ton souhaité (Pro, Dynamique, Rassurant, Inspirant). \\
+\{\{hashtags\}\} & Hashtags suggérés. \\
+\{\{cta\}\} & Appel à l'action principal. \\
+\hline
+\end{tabularx}
+\end{center}
+
+\newpage
+
+% ==================== SECTION 2 ====================
+\section{Template de prompt – Présentation de l'entreprise}
+
+\subsection{Prompt générique pour vidéo institutionnelle}
+\begin{quote}
+\small
+\textbf{Instruction IA :} \\
+En tant que spécialiste en communication d'entreprise, génère un script de voix-off pour une vidéo de présentation institutionnelle de \{\{nom\_entreprise\}\}. Utilise strictement les informations suivantes :
+
+- Mission : \{\{mission\}\}
+- Valeur ajoutée : \{\{valeur\_ajoutee\}\}
+- Année de création et localisation (si disponibles dans \{\{mission\}\} ou \{\{valeur\_ajoutee\}\})
+- Clients reconnus (si disponibles)
+
+\textbf{Structure imposée (dans l'ordre) :}
+1. Accroche : une phrase qui interpelle sur l'importance de l'innovation ou de la sécurité en Afrique.
+2. Présentation : qui est Megasoft, sa mission.
+3. Expertise : domaines d'expertise (logiciels, sécurité, conseil, formation).
+4. Impact : clients reconnus, projets marquants.
+5. Appel à l'action : \{\{cta\}\}.
+
+\textbf{Contraintes :} Ne mentionne aucun chiffre ou service qui ne figure pas dans les données ci-dessus. Ton : \{\{ton\}\}. Durée approximative : \{\{duree\}\} secondes.
+\end{quote}
+
+\subsection{Prompt pour vidéo "valeurs et culture d'entreprise"}
+\begin{quote}
+\small
+\textbf{Instruction IA :} \\
+À partir des données disponibles sur Megasoft, génère un script mettant en avant les valeurs de l'entreprise : expertise, sécurité, innovation, accompagnement client. Structure :
+1. Accroche : une affirmation forte sur l'engagement.
+2. Valeurs : 2-3 valeurs clés illustrées par des exemples concrets.
+3. Impact : comment ces valeurs se traduisent pour les clients.
+4. CTA : \{\{cta\}\}.
+\end{quote}
+
+\subsection{Prompt pour vidéo "chiffres clés et impact"}
+\begin{quote}
+\small
+\textbf{Instruction IA :} \\
+Génère un script mettant en avant les réalisations chiffrées de Megasoft. Utilise \{\{valeur\_ajoutee\}\} et \{\{mission\}\} pour extraire les données suivantes :
+- Nombre d'années d'expérience.
+- Nombre de projets réalisés.
+- Impacts concrets (ex: millions de FCFA sécurisés, jours de délai réduits).
+Structure : accroche → réalisations clés → impact → CTA.
+\end{quote}
+
+\newpage
+
+% ==================== SECTION 3 ====================
+\section{Template de prompt – Présentation de l'équipe dirigeante}
+
+\subsection{Prompt pour vidéo de présentation du Directeur Général}
+\begin{quote}
+\small
+\textbf{Instruction IA :} \\
+Génère un script de présentation de \{\{nom\_dirigeant\}\}, \{\{fonction\_dirigeant\}\} de Megasoft. Utilise les informations suivantes :
+- Parcours : \{\{parcours\_dirigeant\}\}
+- Expertises spécifiques
+- Projets marquants (si disponibles)
+
+Structure :
+1. Accroche : « Derrière chaque grande entreprise, il y a une vision. »
+2. Présentation du dirigeant : nom, fonction, parcours.
+3. Expertises et réalisations clés.
+4. Citation ou vision.
+5. CTA : \{\{cta\}\}.
+
+Contraintes : Ton professionnel et inspirant. Durée : \{\{duree\}\} secondes.
+\end{quote}
+
+\subsection{Prompt pour vidéo de présentation des équipes techniques}
+\begin{quote}
+\small
+\textbf{Instruction IA :} \\
+Génère un script mettant en avant l'expertise technique de Megasoft. Utilise \{\{valeur\_ajoutee\}\} et \{\{mission\}\} pour décrire :
+- Compétences clés (frameworks, bases de données, sécurité, etc.).
+- Méthodologie industrielle (SCRUM, tests automatisés, etc.).
+- Engagement envers la qualité.
+Structure : accroche → équipes et compétences → méthodologie → impact → CTA.
+\end{quote}
+
+\newpage
+
+% ==================== SECTION 4 ====================
+\section{Template de prompt – Études de cas et Success Stories}
+
+\subsection{Prompt pour vidéo "cas d'étude réussi" (ex: Nexus++)}
+\begin{quote}
+\small
+\textbf{Instruction IA :} \\
+Génère un script pour une vidéo de type "success story" présentant le projet \{\{projet\_marquant\}\} réalisé pour \{\{client\_projet\}\}. Utilise strictement les informations suivantes :
+
+- Problème initial : \{\{probleme\_client\}\}
+- Solution apportée : \{\{solution\_proposee\}\} (ou \{\{valeur\_ajoutee\}\} adaptée)
+- Résultat obtenu : \{\{resultat\_obtenu\}\}
+
+Structure :
+1. Accroche : un chiffre ou un fait frappant (ex: « 90 jours de délai réduits à moins de 7 jours »).
+2. Contexte : le problème rencontré par le client.
+3. Solution : ce que Megasoft a mis en place.
+4. Résultats concrets : gains chiffrés.
+5. CTA : \{\{cta\}\}.
+
+Contraintes : Ne mentionne aucun détail non fourni. Ton : \{\{ton\}\}. Durée : \{\{duree\}\} secondes.
+\end{quote}
+
+\subsection{Prompt pour vidéo "témoignage client"}
+\begin{quote}
+\small
+\textbf{Instruction IA :} \\
+Génère un script centré sur un témoignage client. Utilise \{\{temoignage\_client\}\} (ou \{\{resultat\_obtenu\}\} reformulé) pour construire un récit authentique. Structure :
+1. Accroche : citation du client.
+2. Contexte : problème avant la solution Megasoft.
+3. Transformation : ce que la solution a apporté.
+4. Conclusion : satisfaction et impact.
+5. CTA : \{\{cta\}\}.
+\end{quote}
+
+\newpage
+
+% ==================== SECTION 5 ====================
+\section{Template de prompt – Contenu éducatif (Teaser d'expertise)}
+
+\subsection{Prompt pour vidéo "mise en garde / problème méconnu"}
+\begin{quote}
+\small
+\textbf{Instruction IA :} \\
+Génère un script pour un contenu éducatif mettant en garde contre \{\{sujet\_educatif\}\}. Utilise \{\{message\_educatif\}\} pour structurer le discours.
+
+Structure :
+1. Accroche : un constat choc (ex: « Saviez-vous que les doublons coûtent en moyenne 20\% du CA ? »).
+2. Description du problème : conséquences méconnues.
+3. Solution : comment Megasoft aide à y remédier (introduction discrète).
+4. CTA : \{\{cta\}\} (ex: « En savoir plus »).
+
+Contraintes : Pas de promotion directe, priorité à l'éducation. Ton : expert mais accessible.
+\end{quote}
+
+\subsection{Prompt pour vidéo "bonne pratique / astuce"}
+\begin{quote}
+\small
+\textbf{Instruction IA :} \\
+Génère un script partageant une bonne pratique sur \{\{sujet\_educatif\}\}. Utilise \{\{message\_educatif\}\}. Structure :
+1. Accroche : une question (« Vous saviez que... »).
+2. Astuce : méthode simple et concrète.
+3. Résultat attendu.
+4. CTA : \{\{cta\}\}.
+\end{quote}
+
+\newpage
+
+% ==================== SECTION 6 ====================
+\section{Variantes selon la plateforme et le type de publication}
+
+\subsection{Adaptation pour TikTok (branding)}
+\textbf{Objectif} : Format court, accroche visuelle, ton authentique, durée \{\{duree\}\} (15s recommandée).
+
+\subsubsection{Instructions supplémentaires pour TikTok}
+\begin{quote}
+\small
+\textbf{Instructions complémentaires :} \\
+Pour TikTok, adapte le script comme suit :
+- Accroche : visuelle ou sonore dès la 1\up{re} demi-seconde (ex: un chiffre qui claque, une question choc).
+- Rythme : transitions rapides, texte animé.
+- Musique : rythmée, en phase avec l'ambiance de la marque.
+- CTA : doit inclure une incitation à interagir (suivre, commenter) en plus du CTA commercial.
+- Ne dépasse pas \{\{duree\}\} secondes.
+\end{quote}
+
+\subsection{Adaptation pour Facebook (branding)}
+\textbf{Objectif} : Format 9:16, durée 30s, priorité au visionnage sans son.
+
+\subsubsection{Instructions supplémentaires pour Facebook}
+\begin{quote}
+\small
+\textbf{Instructions complémentaires :} \\
+Pour Facebook, adapte le script comme suit :
+- Accroche : dans les 3 premières secondes, avec texte à l'écran.
+- Sous-titres : indispensables, parfaits.
+- Ton : plus posé que TikTok, mais dynamique.
+- Légende : développée (5-7 lignes), avec question pour engager.
+\end{quote}
+
+\subsection{Adaptation pour LinkedIn (branding)}
+\textbf{Objectif} : Format 16:9 pour les vidéos (ou texte seul pour les messages), durée 60s, ton professionnel.
+
+\subsubsection{Instructions pour les vidéos sur LinkedIn}
+\begin{quote}
+\small
+\textbf{Instructions complémentaires pour le script vidéo :} \\
+Ton professionnel, crédible. Accent sur l'expertise et les résultats concrets. CTA orienté conversation ou prise de contact.
+\end{quote}
+
+\subsubsection{Instructions pour les légendes et messages LinkedIn}
+\begin{quote}
+\small
+\textbf{Instructions spécifiques pour la légende (vidéo) ou le message (texte seul) :}
+\begin{enumerate}
+    \item Accroche de 140 à 210 caractères, percutante.
+    \item Structure : accroche → contexte → valeur ajoutée → preuve/impact → CTA conversationnel.
+    \item Interdictions : pas de liens externes, pas de formules génériques, pas de « Commentez OUI ».
+    \item Encouragements : paragraphes courts, retours à la ligne, émojis limités, question ouverte.
+    \item Hashtags : maximum 3, en fin de message.
+    \item Longueur : respecter \{\{longueur\_message\}\} (court ou développé) si \texttt{type\_publication = message\_linkedin}.
+\end{enumerate}
+\end{quote}
+
+\newpage
+
+% ==================== SECTION 7 ====================
+\section{Exemples complets d'application}
+
+\subsection{Exemple 1 : Présentation de Megasoft → LinkedIn 60s (vidéo)}
+\subsubsection*{Données d'entrée}
+\begin{verbatim}
+nom_entreprise: Megasoft
+mission: Accompagner les entreprises africaines dans leur transformation digitale.
+valeur_ajoutee: Expertise en logiciels sécurisés, gestion des risques, et formation.
+nom_dirigeant: Pr. Dr. Ibrahim Moukouop Nguena
+fonction_dirigeant: Directeur Général
+projet_marquant: Nexus++ (Douane camerounaise)
+client_projet: Douane camerounaise
+probleme_client: Délais de transit de 90 jours, pertes de recettes.
+resultat_obtenu: Réduction des délais à 7 jours, sécurisation de milliards de FCFA.
+cta: Découvrez nos solutions.
+plateforme: LinkedIn
+duree: 60
+ton: Pro
+type_publication: video
+\end{verbatim}
+
+\subsubsection*{Script généré (exemple attendu)}
+\begin{quote}
+\small
+« Et si la transformation digitale de l'Afrique était déjà en marche ? \newline
+Depuis plus de 20 ans, Megasoft accompagne les entreprises et les institutions du continent dans leur modernisation. \newline
+Notre mission : proposer des logiciels sécurisés, des formations de pointe et une expertise en gestion des risques. \newline
+Nos réalisations parlent d'elles-mêmes : avec le projet Nexus++, nous avons réduit les délais de transit à la Douane camerounaise de 90 jours à moins de 7 jours, sécurisant ainsi des milliards de FCFA de recettes. \newline
+À la tête de cette vision, le Pr. Dr. Ibrahim Moukouop Nguena, notre Directeur Général, fort de 20 ans d'expérience. \newline
+Découvrez comment Megasoft peut transformer votre organisation. »
+\end{quote}
+
+\subsubsection*{Légende LinkedIn générée (exemple attendu)}
+\begin{quote}
+\small
+\textbf{Et si la transformation digitale de l'Afrique était déjà en marche ?}
+
+\vspace{0.2cm}
+Depuis plus de 20 ans, Megasoft accompagne les entreprises et les institutions du continent dans leur modernisation. Notre mission : proposer des logiciels sécurisés, des formations de pointe et une expertise en gestion des risques.
+
+\vspace{0.2cm}
+Nos réalisations parlent d'elles-mêmes. Avec le projet Nexus++ pour la Douane camerounaise, nous avons réduit les délais de transit de 90 jours à moins de 7 jours, sécurisant ainsi des milliards de FCFA de recettes.
+
+\vspace{0.2cm}
+À la tête de cette vision, le Pr. Dr. Ibrahim Moukouop Nguena, notre Directeur Général, fort de 20 ans d'expérience en mathématiques, statistiques et informatique.
+
+\vspace{0.2cm}
+Vous souhaitez moderniser votre organisation ? Découvrez nos solutions.
+
+\vspace{0.2cm}
+\#TransformationDigitale \#Afrique \#Innovation
+\end{quote}
+
+\subsection{Exemple 2 : Success Story Nexus++ → Facebook 30s (vidéo)}
+\subsubsection*{Données d'entrée}
+\begin{verbatim}
+projet_marquant: Nexus++
+client_projet: Douane camerounaise
+probleme_client: 90 jours de délai de transit, pertes de recettes.
+solution_proposee: Progiciel de tracking par géolocalisation.
+resultat_obtenu: Délai réduit à 7 jours, milliards de FCFA sécurisés.
+cta: Découvrez nos solutions sur mesure.
+plateforme: Facebook
+duree: 30
+ton: Dynamique
+type_publication: video
+\end{verbatim}
+
+\subsubsection*{Script généré (exemple attendu)}
+\begin{quote}
+\small
+« 90 jours de délai pour une marchandise à la douane ? C'était la réalité avant Nexus++. \newline
+Le tracking manuel, les pertes de recettes... une situation intenable. \newline
+Megasoft a déployé un progiciel de géolocalisation en temps réel. Résultat : moins de 7 jours de transit, et des milliards de FCFA sécurisés. \newline
+Découvrez comment nous pouvons relever vos défis logistiques. »
+\end{quote}
+
+\subsection{Exemple 3 : Teaser éducatif "Risques des doublons" → TikTok 15s (vidéo)}
+\subsubsection*{Données d'entrée}
+\begin{verbatim}
+sujet_educatif: Les doublons dans les bases de données
+message_educatif: Les doublons coûtent en moyenne 20% du CA et faussent les décisions.
+cta: Demandez un audit gratuit.
+plateforme: TikTok
+duree: 15
+ton: Dynamique
+type_publication: video
+\end{verbatim}
+
+\subsubsection*{Script généré (exemple attendu)}
+\begin{quote}
+\small
+« Saviez-vous que les doublons coûtent 20\% de votre CA ? \newline
+Doublons de clients, de stocks... des décisions faussées. \newline
+MsDD détecte et corrige tout en quelques secondes. \newline
+Audit gratuit, lien en bio ! »
+\end{quote}
+
+\newpage
+
+% ==================== SECTION 8 ====================
+\section{Template de génération de message LinkedIn – Branding}
+
+Cette section est dédiée à la génération de publications \textbf{textuelles} (messages) sur LinkedIn, sans vidéo associée. Elle s'applique lorsque, dans le tableau Excel :
+\begin{itemize}
+    \item \texttt{type\_publication} = \texttt{message\_linkedin}
+    \item \texttt{type\_contenu} = \texttt{branding\_entreprise}, \texttt{branding\_projet}, \texttt{branding\_equipe} ou \texttt{educatif}
+\end{itemize}
+
+Ces messages visent à construire la notoriété et la crédibilité de Megasoft en racontant son histoire, ses projets ou en partageant son expertise.
+
+\subsection{Prompt de génération de message LinkedIn – Branding}
+
+\begin{quote}
+\small
+\textbf{Instruction IA :} \\
+En tant que rédacteur expert en communication institutionnelle sur LinkedIn, génère un message de publication (texte seul) pour renforcer la notoriété de \{\{nom\_entreprise\}\} (Megasoft). Utilise strictement les informations suivantes :
+
+\begin{itemize}
+    \item Mission : \{\{mission\}\}
+    \item Valeur ajoutée : \{\{valeur\_ajoutee\}\}
+    \item (Si \texttt{branding\_projet}) Projet marquant : \{\{projet\_marquant\}\}
+    \item (Si \texttt{branding\_projet}) Client : \{\{client\_projet\}\}
+    \item (Si \texttt{branding\_projet}) Problème initial : \{\{probleme\_client\}\}
+    \item (Si \texttt{branding\_projet}) Résultat obtenu : \{\{resultat\_obtenu\}\}
+    \item (Si \texttt{educatif}) Sujet éducatif : \{\{sujet\_educatif\}\}
+    \item (Si \texttt{educatif}) Message clé : \{\{message\_educatif\}\}
+    \item Appel à l'action : \{\{cta\}\}
+\end{itemize}
+
+\textbf{Règles strictes à respecter (issues du guide de conception Megasoft) :}
+\begin{enumerate}
+    \item \textbf{Accroche (140 à 210 caractères maximum)} : Chiffre frappant, question ou affirmation forte. Pour un projet, utiliser un résultat marquant. Pour un contenu éducatif, poser une question qui révèle une méconnaissance.
+    \item \textbf{Structure imposée selon le type} :
+        \begin{itemize}
+            \item \textbf{Projet / Success story} : Accroche → Contexte du client → Défi rencontré → Solution apportée par Megasoft → Résultat chiffré → CTA.
+            \item \textbf{Éducatif} : Accroche → Problème méconnu → Conséquences → Solution / Bonne pratique (mention discrète de Megasoft) → CTA.
+            \item \textbf{Institutionnel} : Accroche → Présentation de Megasoft → Expertises et valeurs → Projets marquants → CTA.
+        \end{itemize}
+    \item \textbf{Interdictions formelles} :
+        \begin{itemize}
+            \item Aucun lien externe dans le corps.
+            \item Pas de formules génériques (« Je suis ravi »).
+            \item Pas d'incitation artificielle (« Commentez OUI »).
+            \item Pour l'éducatif : pas de promotion excessive, l'expertise doit se démontrer par la valeur du contenu.
+        \end{itemize}
+    \item \textbf{Encouragements} :
+        \begin{itemize}
+            \item Paragraphes courts, retours à la ligne fréquents.
+            \item Émojis très limités (1 ou 2 max).
+            \item Terminer par une question ouverte.
+        \end{itemize}
+    \item \textbf{Hashtags} : Maximum 3, en fin de message.
+    \item \textbf{Longueur} : Respecter \{\{longueur\_message\}\} (court = 100-200 mots, développé = 200-400 mots).
+\end{enumerate}
+\end{quote}
+
+\subsection{Exemple d'application – Message LinkedIn (Success Story Nexus++)}
+
+\subsubsection*{Données d'entrée (extrait du tableau Excel)}
+\begin{verbatim}
+type_publication: message_linkedin
+type_contenu: branding_projet
+nom_entreprise: Megasoft
+mission: Accompagner les entreprises africaines dans leur transformation digitale.
+valeur_ajoutee: Expertise en logiciels sécurisés et gestion des risques.
+projet_marquant: Nexus++
+client_projet: Douane camerounaise
+probleme_client: Délais de transit de 90 jours, pertes de recettes.
+resultat_obtenu: Réduction des délais à 7 jours, sécurisation de milliards de FCFA.
+cta: Découvrez comment nous pouvons relever vos défis.
+longueur_message: développé
+\end{verbatim}
+
+\subsubsection*{Message LinkedIn généré (exemple attendu)}
+\begin{quote}
+\small
+\textbf{90 jours de délai de transit réduits à moins de 7 jours. Et des milliards de FCFA sécurisés.}
+
+\vspace{0.2cm}
+C'est le résultat du projet Nexus++, réalisé par Megasoft pour la Douane camerounaise.
+
+\vspace{0.2cm}
+Avant notre intervention, le tracking des marchandises se faisait manuellement. Les délais s'allongeaient, les recettes fiscales étaient menacées, et la fraude prospérait.
+
+\vspace{0.2cm}
+Nous avons déployé un progiciel de géolocalisation en temps réel, couplé à des mécanismes de sécurisation des données. Résultat : une traçabilité parfaite, des délais divisés par 13, et la sécurisation de recettes essentielles pour le développement du pays.
+
+\vspace{0.2cm}
+Ce projet illustre notre mission : accompagner les institutions et les entreprises africaines dans leur transformation digitale, avec des solutions robustes et adaptées aux réalités du terrain.
+
+\vspace{0.2cm}
+Et vous, quels sont les défis logistiques ou opérationnels qui freinent votre croissance ?
+
+\vspace{0.2cm}
+\#TransformationDigitale \#Logistique \#Afrique
+\end{quote}
+
+\newpage
+
+% ==================== SECTION 9 ====================
+\section{Annexes}
+
+\subsection{Annexe A : Tableau de correspondance des variables}
+\begin{center}
+\begin{tabularx}{0.9\textwidth}{|>{\ttfamily\small}l|X|>{\ttfamily\small}l|}
+\hline
+\rowcolor{primaryblue}
+\textcolor{white}{\textbf{Variable dans le prompt}} & \textcolor{white}{\textbf{Description}} & \textcolor{white}{\textbf{Colonne Excel source}} \\
+\hline
+\{\{nom\_entreprise\}\} & Nom de l'entreprise & nom\_produit (si \texttt{type\_contenu = branding\_entreprise}) \\
+\{\{mission\}\} & Mission & benefice\_principal (ou solution\_proposee) \\
+\{\{valeur\_ajoutee\}\} & Valeur ajoutée & argument\_differenciant \\
+\{\{nom\_dirigeant\}\} & Nom du dirigeant & nom\_produit (si \texttt{type\_contenu = branding\_equipe}) \\
+\{\{fonction\_dirigeant\}\} & Fonction & argument\_differenciant (ou temoignage\_client) \\
+\{\{parcours\_dirigeant\}\} & Parcours & solution\_proposee \\
+\{\{projet\_marquant\}\} & Projet emblématique & nom\_produit (si \texttt{type\_contenu = branding\_projet}) \\
+\{\{client\_projet\}\} & Client & probleme\_resolu (ou temoignage\_client) \\
+\{\{probleme\_client\}\} & Problème initial & probleme\_resolu \\
+\{\{resultat\_obtenu\}\} & Résultat chiffré & preuve\_chiffree \\
+\{\{sujet\_educatif\}\} & Sujet éducatif & nom\_produit (si \texttt{type\_contenu = educatif}) \\
+\{\{message\_educatif\}\} & Message clé & benefice\_principal \\
+\{\{type\_publication\}\} & Format de publication & type\_publication \\
+\{\{plateforme\}\} & Plateforme & plateforme\_cible \\
+\{\{duree\}\} & Durée & duree\_souhaitee \\
+\{\{longueur\_message\}\} & Longueur du message & longueur\_message \\
+\{\{ton\}\} & Ton & ton\_souhaite \\
+\{\{hashtags\}\} & Hashtags & hashtags\_suggeres \\
+\{\{cta\}\} & Appel à l'action & appel\_action \\
+\hline
+\end{tabularx}
+\end{center}
+
+\subsection{Annexe B : Mapping des types de branding vers les templates}
+\begin{center}
+\begin{tabularx}{0.9\textwidth}{|>{\ttfamily\small}l|X|}
+\hline
+\rowcolor{primaryblue}
+\textcolor{white}{\texttt{type\_contenu}} & \textcolor{white}{\textbf{Template à utiliser}} \\
+\hline
+\texttt{branding\_entreprise} & Présentation de l'entreprise (institutionnelle, valeurs, chiffres clés) \\
+\texttt{branding\_equipe} & Présentation du dirigeant / des équipes techniques \\
+\texttt{branding\_projet} & Étude de cas / Success story \\
+\texttt{educatif} & Contenu éducatif (mise en garde, astuce) \\
+\hline
+\end{tabularx}
+\end{center}
+
+\subsection{Annexe C : Sources d'inspiration (documents Megasoft)}
+Ce document s'appuie sur les sources suivantes :
+\begin{itemize}
+    \item \texttt{presentation\_megasoft.pdf} – Présentation complète de l'entreprise.
+    \item \texttt{presentation\_megasoft\_logiciels\_francais\_\_succint\_3.0\_V3.pdf} – Nexus++, équipe dirigeante.
+    \item \texttt{decouvrir\_offre.pdf} – Offre de partenariat.
+    \item \texttt{Dépliant\_risques.pdf} – Gestion des risques (contenu éducatif).
+    \item \texttt{Flyer\_commercial\_detection\_doublon.pdf} – Teaser éducatif.
+\end{itemize}
+
+\subsection{Annexe D : Checklist de validation des prompts}
+Avant de soumettre un prompt final, vérifier :
+\begin{enumerate}
+    \item Toutes les variables \{\{...\}\} sont-elles remplacées ?
+    \item Le type de branding (entreprise, équipe, projet, éducatif) est-il bien identifié ?
+    \item La plateforme est-elle prise en compte (TikTok, Facebook, LinkedIn) ?
+    \item Pour LinkedIn, la légende ou le message respecte-t-il les règles spécifiques (accroche 140-210 caractères, pas de lien, paragraphes courts, question ouverte) ?
+    \item Pour un message LinkedIn (\texttt{type\_publication = message\_linkedin}), la longueur est-elle adaptée selon \{\{longueur\_message\}\} ?
+    \item Le contenu éducatif est-il équilibré (pas de promotion excessive) ?
+\end{enumerate}
+
+\newpage
+
+% ==================== CONCLUSION ====================
+\section*{Conclusion du Document 3}
+\addcontentsline{toc}{section}{Conclusion du Document 3}
+
+Le Document 3 clôt la série des templates de prompts pour CamerFlow en abordant la dimension stratégique du \textbf{branding} et de la \textbf{notoriété} de Megasoft.
+
+Avec ce document, le système est désormais capable de générer :
+\begin{itemize}
+    \item Des vidéos institutionnelles présentant l'entreprise, ses valeurs et son impact.
+    \item Des portraits de dirigeants et d'équipes techniques.
+    \item Des success stories de projets phares comme Nexus++.
+    \item Des contenus éducatifs qui démontrent l'expertise sans être purement promotionnels.
+    \item Des messages LinkedIn textuels autonomes pour chaque type de branding.
+\end{itemize}
+
+L'ensemble des Documents 0 à 3 forme un socle complet et cohérent pour l'application CamerFlow, permettant une production automatisée, paramétrique et adaptée à chaque plateforme et à chaque type de contenu, qu'il s'agisse de vidéos ou de messages textuels.
+
+\vspace{0.5cm}
+\noindent \textbf{Prochaines étapes :}
+\begin{enumerate}
+    \item Implémenter le routage décrit dans le Document 0.
+    \item Intégrer les templates des Documents 1, 2 et 3 dans le pipeline de génération.
+    \item Tester avec des données réelles issues des documents source.
+    \item Ajuster les prompts en fonction des premiers retours qualité.
+\end{enumerate}
+
+\end{document}

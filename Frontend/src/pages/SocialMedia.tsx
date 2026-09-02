@@ -69,7 +69,7 @@ const SocialMediaPage: React.FC = () => {
               </h1>
             </div>
             <p className="text-gray-600 dark:text-gray-400">
-              Connectez vos comptes et publiez directement vos vidéos sur TikTok, LinkedIn et YouTube
+              Connectez vos comptes et publiez directement vos vidéos sur TikTok, LinkedIn, YouTube et Facebook
             </p>
           </div>
 

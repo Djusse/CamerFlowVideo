@@ -20,7 +20,7 @@
  */
 
 import Sidebar from '../components/dashboard/Sidebar';
-import { useState, useEffect, useRef, useCallback } from 'react';
+import { useState, useEffect, useRef, useCallback, lazy, Suspense } from 'react';
 import { Shield, Bell, Moon, Sun, ChevronDown, User, Zap, Loader2, X, Building2, Upload, Palette, Trash2, Edit2, Check, XCircle } from 'lucide-react';
 import Button from '../components/Button';
 import { useTranslation, type Language } from '../context/LanguageContext';
@@ -28,6 +28,9 @@ import { useTheme } from '../context/ThemeContext';
 import ChangePasswordModal from '../components/ChangePasswordModal';
 import { getExternalServices, configureService, type ServiceConfig, type ServiceConfigUpdate } from '../api/services';
 import { getBranding, updateBranding, uploadBrandingLogo, deleteBrandingLogo, type BrandingData } from '../api/branding';
+
+// Lazy-loaded components
+const PromptTemplateEditor = lazy(() => import('../components/settings/PromptTemplateEditor'));
 
 /**
  * Composant Settings principal
@@ -685,7 +688,7 @@ const Settings = () => {
                                                             <div className="mt-4 pt-4 border-t border-gray-200 dark:border-gray-700">
                                                                 <div className="space-y-3">
                                                                     {/* API Key pour les services qui en ont besoin */}
-                                                                    {(service.id === 'openai_script' || service.id === 'sora' || service.id === 'json2video') && (
+                                                                    {(service.id === 'openai_script' || service.id === 'sora' || service.id === 'json2video' || service.id === 'gemini' || service.id === 'groq') && (
                                                                         <div>
                                                                             <label className="block text-xs font-medium text-gray-700 dark:text-gray-300 mb-1">
                                                                                 Clé API
@@ -701,7 +704,7 @@ const Settings = () => {
                                                                     )}
 
                                                                     {/* Client ID et Secret pour OAuth */}
-                                                                    {(service.id === 'youtube' || service.id === 'linkedin' || service.id === 'tiktok') && (
+                                                                    {(service.id === 'youtube' || service.id === 'linkedin' || service.id === 'tiktok' || service.id === 'facebook') && (
                                                                         <>
                                                                             <div>
                                                                                 <label className="block text-xs font-medium text-gray-700 dark:text-gray-300 mb-1">
@@ -787,6 +790,16 @@ const Settings = () => {
                                 </div>
 
                             </div>
+
+                            {/* Section Templates de prompts */}
+                            <Suspense fallback={
+                                <div className="bg-white dark:bg-gray-900 rounded-xl border border-gray-200 dark:border-gray-800 shadow-sm p-6 flex items-center justify-center">
+                                    <Loader2 className="w-5 h-5 animate-spin text-indigo-500 mr-2" />
+                                    <span className="text-sm text-gray-500">Chargement des templates...</span>
+                                </div>
+                            }>
+                                <PromptTemplateEditor />
+                            </Suspense>
                         </div>
 
                         {/* Colonne de droite - 1/3 */}

@@ -38,7 +38,9 @@ class VideoGenerationRequest(BaseModel):
     """Payload pour passer du script validé au rendu vidéo final."""
     project_id: str
     script_version_id: str
-    provider: Optional[str] = "sora"
+    # [MIGRATION V2] Removed — replaced by PipelineV2 (MoviePy local composer)
+    # provider default was "sora" — now None, routed via WorkflowOrchestrator
+    provider: Optional[str] = None
     voice: Optional[str] = None     
 
 class PublicationRequest(BaseModel):
@@ -120,7 +122,9 @@ def generate_video(
         if "quota" in error_msg_lower or "credit" in error_msg_lower or "429" in error_msg_lower or "402" in error_msg_lower or "insufficient" in error_msg_lower or "payment" in error_msg_lower:
             raise HTTPException(
                 status_code=status.HTTP_402_PAYMENT_REQUIRED,
-                detail="Vos crédits de génération sont épuisés ou votre quota est dépassé. Veuillez vérifier vos comptes d'API (OpenAI Sora / JSON2Video)."
+                # [MIGRATION V2] Removed — replaced by PipelineV2 (MoviePy local composer)
+                # Message previously mentioned "OpenAI Sora / JSON2Video"
+                detail="Vos crédits de génération sont épuisés ou votre quota est dépassé. Veuillez vérifier vos comptes d'API."
             )
         # Transmettre le détail de l'erreur API (ex: clé invalide 401, mauvais paramètres) au lieu d'un 500 générique
         raise HTTPException(
@@ -196,11 +200,11 @@ def get_project_status(
         video_display_url = latest_video.video_url
         
         # Pour les fichiers MinIO/S3 locaux, on génère une URL temporaire valide 24h
-        # (Ne pas écraser les URLs des providers externes comme JSON2Video)
+        # [MIGRATION V2] Removed — replaced by PipelineV2 (MoviePy local composer)
+        # Removed: check for provider != "json2video" (JSON2Video no longer used)
         if (
             latest_video.status == VideoStatus.READY 
             and latest_video.bucket_name not in ("internal", "database_fallback", "MYSQL_INTERNAL")
-            and latest_video.provider != "json2video"
             and not (latest_video.video_url and (latest_video.video_url.startswith("http://") or latest_video.video_url.startswith("https://")) and "localhost" not in latest_video.video_url and "127.0.0.1" not in latest_video.video_url)
         ):
             try:

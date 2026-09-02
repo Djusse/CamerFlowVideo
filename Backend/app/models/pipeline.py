@@ -1,0 +1,86 @@
+"""
+Modèles SQLAlchemy pour le Pipeline V2.
+
+PipelineBatch  : représente un lot (batch) de publications issu d'un fichier Excel.
+PipelineRow    : représente le traitement d'une ligne individuelle du batch.
+PipelineStatus : énumération des états possibles d'une ligne de pipeline.
+"""
+
+import uuid
+import enum
+from datetime import datetime
+
+from sqlalchemy import Column, String, Integer, DateTime, Text, JSON, ForeignKey, Enum as SqEnum
+from sqlalchemy.orm import relationship
+
+from app.models.base import Base
+
+
+class PipelineStatus(str, enum.Enum):
+    """États du cycle de vie d'une ligne de pipeline."""
+    PENDING    = "PENDING"     # En attente de traitement
+    ROUTING    = "ROUTING"     # Sélection et injection du template prompt
+    GENERATING = "GENERATING"  # Génération du texte via LLM
+    TTS        = "TTS"         # Synthèse vocale edge-tts
+    SRT        = "SRT"         # Génération des sous-titres
+    COMPOSING  = "COMPOSING"   # Composition vidéo MoviePy
+    PUBLISHING = "PUBLISHING"  # Publication sur la plateforme cible
+    PUBLISHED  = "PUBLISHED"   # Publiée avec succès
+    FAILED     = "FAILED"      # Échec à une étape du pipeline
+
+
+class PipelineBatch(Base):
+    """
+    Lot de publications déclenché depuis un fichier Excel.
+    Un batch regroupe toutes les PipelineRow issues du même upload.
+    """
+    __tablename__ = "pipeline_batches"
+
+    id         = Column(String(36),  primary_key=True, default=lambda: str(uuid.uuid4()))
+    user_id    = Column(String(36),  ForeignKey("users.id"), nullable=False)
+    filename   = Column(String(255), nullable=True)
+    total_rows = Column(Integer,     default=0)
+    # RUNNING | COMPLETED | FAILED
+    status     = Column(String(20),  default="RUNNING", nullable=False)
+    created_at = Column(DateTime,    default=datetime.utcnow)
+    updated_at = Column(DateTime,    default=datetime.utcnow, onupdate=datetime.utcnow)
+
+    # Relations
+    user = relationship("User")
+    rows = relationship("PipelineRow", back_populates="batch", cascade="all, delete-orphan")
+
+    def __repr__(self):
+        return f"<PipelineBatch(id={self.id}, filename={self.filename}, status={self.status})>"
+
+
+class PipelineRow(Base):
+    """
+    Ligne individuelle d'un PipelineBatch.
+    Stocke l'état courant, les logs structurés et le résultat de la publication.
+    """
+    __tablename__ = "pipeline_rows"
+
+    id               = Column(String(36),   primary_key=True, default=lambda: str(uuid.uuid4()))
+    batch_id         = Column(String(36),   ForeignKey("pipeline_batches.id"), nullable=False, index=True)
+    user_id          = Column(String(36),   ForeignKey("users.id"), nullable=False)
+    row_number       = Column(Integer,      nullable=False)
+    id_video         = Column(String(255),  nullable=True)
+    type_publication = Column(String(30),   nullable=False)
+    plateforme_cible = Column(String(30),   nullable=False)
+    status           = Column(SqEnum(PipelineStatus), default=PipelineStatus.PENDING, nullable=False)
+    current_step     = Column(String(50),   nullable=True)
+    error_message    = Column(Text,         nullable=True)
+    published_url    = Column(String(1024), nullable=True)
+    log_data         = Column(JSON,         nullable=True)   # logs structurés par étape
+    created_at       = Column(DateTime,     default=datetime.utcnow)
+    updated_at       = Column(DateTime,     default=datetime.utcnow, onupdate=datetime.utcnow)
+
+    # Relations
+    user  = relationship("User")
+    batch = relationship("PipelineBatch", back_populates="rows")
+
+    def __repr__(self):
+        return (
+            f"<PipelineRow(id={self.id}, batch_id={self.batch_id}, "
+            f"row_number={self.row_number}, status={self.status})>"
+        )

@@ -20,15 +20,21 @@ class Settings(BaseSettings):
     # --- Persistance des Données (SQL) ---
     DATABASE_URL: Optional[str] = None           # URL complète de connexion MySQL
 
-    # --- Intelligence Artificielle (Texte) ---
+    # --- Intelligence Artificielle (Texte) — Stack V1 (compatibilité) ---
     SCRIPT_PROVIDER: str = "OPENAI"              # Fournisseur par défaut (OPENAI ou ANTHROPIC)
-    OPENAI_API_KEY: Optional[str] = None
+    OPENAI_API_KEY: Optional[str] = None         # Conservé pour la compatibilité v1 (WorkflowOrchestrator)
     ANTHROPIC_API_KEY: Optional[str] = None
-    
+
+    # --- Intelligence Artificielle (Texte) — Stack V2 (100 % gratuite) ---
+    GEMINI_API_KEY: Optional[str] = None         # Google Gemini Flash — fournisseur principal V2
+    GROQ_API_KEY: Optional[str] = None           # Groq API (Llama 3.3 70B) — fallback 1 V2
+    OLLAMA_BASE_URL: str = "http://localhost:11434"  # Ollama local — fallback 2 V2
+    OLLAMA_MODEL: str = "mistral"                # Modèle Ollama par défaut (mistral ou llama3)
+
     # --- Production Vidéo (API Tierces) ---
     DID_API_KEY: Optional[str] = None            # API D-ID pour les avatars parlants
-    SORA_API_KEY: Optional[str] = None           # API Sora / OpenAI Video
-    JSON2VIDEO_API_KEY: Optional[str] = None     # Moteur de rendu JSON2Video
+    SORA_API_KEY: Optional[str] = None           # Conservé pour la compatibilité v1 (non utilisé en V2)
+    JSON2VIDEO_API_KEY: Optional[str] = None     # Conservé pour la compatibilité v1 (non utilisé en V2)
 
     # --- Intégrations Réseaux Sociaux (Publication) ---
     YOUTUBE_CLIENT_ID: Optional[str] = None
@@ -37,10 +43,15 @@ class Settings(BaseSettings):
     LINKEDIN_CLIENT_SECRET: Optional[str] = None
     TIKTOK_CLIENT_ID: Optional[str] = None
     TIKTOK_CLIENT_SECRET: Optional[str] = None
+    FACEBOOK_APP_ID: Optional[str] = None        # Facebook Graph API — OAuth app ID
+    FACEBOOK_APP_SECRET: Optional[str] = None    # Facebook Graph API — OAuth app secret
     
     # --- Flux OAuth & Chiffrement ---
     OAUTH_REDIRECT_URI: Optional[str] = None     # URL de retour après authentification externe
     OAUTH_ENCRYPTION_KEY: Optional[str] = None   # Clé Fernet pour protéger les tokens d'accès en BDD
+
+    # --- Pipeline V2 — Paramètres d'exécution ---
+    PIPELINE_MAX_CONCURRENCY: int = 3            # Nombre maximum de lignes Excel traitées en parallèle
 
     # --- Paramètres Régionaux ---
     # Timezone par défaut pour la planification des publications et l'import Excel.

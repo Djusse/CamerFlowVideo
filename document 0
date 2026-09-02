@@ -1,0 +1,906 @@
+\documentclass[11pt,a4paper]{article}
+
+% ==================== PACKAGES ====================
+\usepackage[T1]{fontenc}
+\usepackage[utf8]{inputenc}
+\usepackage[french]{babel}
+\usepackage[a4paper,margin=2.3cm]{geometry}
+\usepackage{xcolor}
+\usepackage{titlesec}
+\usepackage{fancyhdr}
+\usepackage{longtable}
+\usepackage{tabularx}
+\usepackage{array}
+\usepackage{graphicx}
+\usepackage{float}
+\usepackage{enumitem}
+\usepackage{amssymb}
+\usepackage{hyperref}
+\usepackage{colortbl}
+\usepackage{parskip}
+\usepackage{booktabs}
+
+% ==================== COULEURS ====================
+\definecolor{primaryblue}{HTML}{1E3A8A}
+\definecolor{accentamber}{HTML}{F59E0B}
+\definecolor{slate}{HTML}{0F172A}
+\definecolor{lightgray}{HTML}{F3F4F6}
+\definecolor{greencheck}{HTML}{22C55E}
+
+% ==================== MISE EN PAGE ====================
+\titleformat{\section}{\Large\bfseries\color{primaryblue}}{\thesection}{0.5em}{}[{\color{primaryblue}\titlerule[1pt]}]
+\titleformat{\subsection}{\large\bfseries\color{slate}}{\thesubsection}{0.5em}{}
+\titleformat{\subsubsection}{\normalsize\bfseries\color{primaryblue}}{\thesubsubsection}{0.5em}{}
+
+\pagestyle{fancy}
+\fancyhf{}
+\renewcommand{\headrulewidth}{0.4pt}
+\fancyhead[L]{\small\color{slate}Document 0 -- Cahier des Charges des Prompts}
+\fancyhead[R]{\small\color{slate}\thepage}
+\fancyfoot[C]{\small\color{gray}Megasoft -- CamerFlow}
+
+\hypersetup{
+    colorlinks=true,
+    linkcolor=primaryblue,
+    urlcolor=primaryblue,
+    pdftitle={Document 0 - Cahier des Charges des Prompts CamerFlow},
+    pdfauthor={Megasoft}
+}
+
+\setlist[itemize]{leftmargin=1.4em}
+\setlist[enumerate]{leftmargin=1.6em}
+
+\begin{document}
+
+% -------------------- PAGE DE GARDE --------------------
+\begin{titlepage}
+    \centering
+    \includegraphics[width=0.35\textwidth]{logo.png}\\[1cm]
+    \vspace*{0.5cm}
+    {\Large \color{slate} \textsc{Megasoft -- CamerFlow}}\\[0.3cm]
+    \rule{\linewidth}{2pt}\\[0.6cm]
+    {\Huge \bfseries \color{primaryblue} Document 0 \\[0.2cm]
+    Cahier des Charges des Prompts}\\[0.3cm]
+    {\Large \color{accentamber} \bfseries Schéma, Routage et Templates Génériques}\\[0.6cm]
+    \rule{\linewidth}{2pt}\\[2cm]
+    \vfill
+    {\small \color{gray} Document fondateur définissant le format d'entrée unique (tableau Excel) \\ et les règles de routage vers les templates de prompts (Documents 1, 2 et 3).}
+\end{titlepage}
+
+\tableofcontents
+\newpage
+
+% ==================== SECTION 1 ====================
+\section{Introduction et objectifs}
+
+\subsection*{Rappel du périmètre de CamerFlow}
+L'application CamerFlow a pour objectif de générer et publier automatiquement des vidéos et des messages sur les réseaux sociaux (TikTok, Facebook, LinkedIn) à partir d'un tableau Excel unique. Chaque ligne de ce tableau correspond à une publication à produire.
+
+\subsection*{Principe de fonctionnement}
+Le présent document constitue le \textbf{Document 0}, socle commun de l'ensemble du système. Il définit :
+\begin{enumerate}
+    \item Le \textbf{schéma du tableau Excel} : la liste exhaustive et normée de toutes les colonnes (variables) que l'application peut lire.
+    \item La \textbf{liste des variables globales} qui seront injectées dans les prompts de génération.
+    \item La \textbf{matrice de routage dynamique} : les règles permettant à l'application de sélectionner, pour chaque ligne, le template de prompt approprié parmi les Documents 1, 2 et 3, en fonction des valeurs renseignées.
+\end{enumerate}
+
+\subsection*{Articulation avec les autres documents}
+Le système s'organise comme suit :
+\begin{itemize}
+    \item \textbf{Document 0} (le présent document) : définit les données d'entrée et les règles de routage.
+    \item \textbf{Document 1} : contient les templates de prompts génériques pour la promotion des \textbf{logiciels}.
+    \item \textbf{Document 2} : contient les templates de prompts génériques pour la promotion des \textbf{formations}.
+    \item \textbf{Document 3} : contient les templates de prompts génériques pour la \textbf{notoriété de l'entreprise} (branding).
+\end{itemize}
+L'application lit une ligne du tableau, applique la matrice de routage (Document 0), sélectionne le template adapté dans l'un des Documents 1 à 3, injecte les variables de la ligne, puis soumet le prompt final à l'IA.
+
+\subsection*{Deux types de publications}
+Le système distingue deux formats de publication :
+\begin{itemize}
+    \item \textbf{Vidéo + légende} : production d'une vidéo (script, voix off, sous-titres, storyboard) accompagnée d'une légende (caption).
+    \item \textbf{Message LinkedIn} : production d'un texte autonome (sans vidéo) publié directement sur LinkedIn, avec une structure spécifique.
+\end{itemize}
+
+\newpage
+
+% ==================== SECTION 2 ====================
+\section{Définition du schéma du tableau Excel (entrée)}
+
+Le tableau Excel constitue l'unique source de données en entrée de CamerFlow. Chaque ligne représente une publication. Les colonnes sont regroupées en plusieurs familles.
+
+\subsection{Colonnes obligatoires}
+Ces colonnes \textbf{doivent} être renseignées pour chaque ligne. À défaut, la ligne est ignorée par l'application.
+
+\vspace{0.3cm}
+\begin{longtable}{|p{3.2cm}|p{3.8cm}|p{7.5cm}|}
+\hline
+\rowcolor{primaryblue}
+\textcolor{white}{\textbf{Nom de la colonne}} & \textcolor{white}{\textbf{Type / Format}} & \textcolor{white}{\textbf{Description et valeurs autorisées}} \\
+\hline
+\endfirsthead
+\hline
+\rowcolor{primaryblue}
+\textcolor{white}{\textbf{Nom de la colonne}} & \textcolor{white}{\textbf{Type / Format}} & \textcolor{white}{\textbf{Description et valeurs autorisées}} \\
+\hline
+\endhead
+\texttt{id\_video} & Texte / Identifiant & Identifiant unique de la publication (ex: \texttt{VID\_001}). Permet le suivi et la traçabilité. \\
+\hline
+\texttt{type\_contenu} & Liste & Nature du contenu. Valeurs autorisées : \texttt{logiciel}, \texttt{formation}, \texttt{branding\_entreprise}, \texttt{branding\_projet}, \texttt{branding\_equipe}, \texttt{educatif}. \\
+\hline
+\texttt{type\_publication} & Liste & Format de publication. Valeurs autorisées : \texttt{video} (vidéo + légende) ou \texttt{message\_linkedin} (texte seul). \\
+\hline
+\texttt{plateforme\_cible} & Liste & Plateforme de diffusion. Valeurs autorisées : \texttt{TikTok}, \texttt{Facebook}, \texttt{LinkedIn}. Une seule plateforme par ligne. \\
+\hline
+\texttt{duree\_souhaitee} & Nombre (secondes) & Durée cible de la vidéo. Valeurs recommandées : \texttt{15}, \texttt{30}, \texttt{60}. Ce paramètre influe sur la structure narrative. \\
+\hline
+\texttt{nom\_produit} & Texte & Nom du logiciel, formation ou de l'entité présentée (ex: \texttt{MS Gestion Commerciale}, \texttt{MDAL}, \texttt{Formation management}). \\
+\hline
+\texttt{probleme\_resolu} & Texte (200 car. max) & Description du problème que rencontre la cible. (ex: \textit{« Vous perdez des heures à ressaisir vos factures ? »}) \\
+\hline
+\texttt{solution\_proposee} & Texte (200 car. max) & Ce que le produit/formation/entreprise apporte pour résoudre le problème. \\
+\hline
+\texttt{benefice\_principal} & Texte (100 car. max) & Le bénéfice majeur en une phrase courte et percutante. \\
+\hline
+\texttt{appel\_action} & Texte & Verbe d'action pour le CTA (ex: \texttt{Découvrez la démo}, \texttt{Inscrivez-vous}, \texttt{Téléchargez}). \\
+\hline
+\end{longtable}
+
+\subsection{Colonnes de message (approfondissement)}
+Ces colonnes sont facultatives mais enrichissent la publication. Si elles sont renseignées, les templates de prompts les utilisent pour personnaliser le discours.
+
+\vspace{0.3cm}
+\begin{longtable}{|p{3.2cm}|p{3.8cm}|p{7.5cm}|}
+\hline
+\rowcolor{primaryblue}
+\textcolor{white}{\textbf{Nom de la colonne}} & \textcolor{white}{\textbf{Type / Format}} & \textcolor{white}{\textbf{Description et valeurs autorisées}} \\
+\hline
+\endfirsthead
+\hline
+\rowcolor{primaryblue}
+\textcolor{white}{\textbf{Nom de la colonne}} & \textcolor{white}{\textbf{Type / Format}} & \textcolor{white}{\textbf{Description et valeurs autorisées}} \\
+\hline
+\endhead
+\texttt{preuve\_chiffree} & Texte & Élément chiffré concret (ex: \textit{« réduction de 40\% du temps de saisie »}). \\
+\hline
+\texttt{temoignage\_client} & Texte (100 car. max) & Citation courte d'un client ou participant satisfait. \\
+\hline
+\texttt{argument\_differenciant} & Texte & Ce qui rend l'offre unique face à la concurrence (ex: \textit{« framework no-code »}). \\
+\hline
+\texttt{categorie\_produit} & Liste & (Si \texttt{type\_contenu = logiciel}). Valeurs autorisées : \texttt{ERP}, \texttt{Securite/Risques}, \texttt{CRM}, \texttt{Tracking}, \texttt{Framework}, \texttt{Gestion\_metier}, \texttt{Autre}. \\
+\hline
+\texttt{categorie\_formation} & Liste & (Si \texttt{type\_contenu = formation}). Valeurs autorisées : \texttt{Technique}, \texttt{Gestion/Management}, \texttt{Bureautique}, \texttt{Productivite}, \texttt{Dactylographie}, \texttt{Autre}. \\
+\hline
+\texttt{longueur\_message} & Liste & (Si \texttt{type\_publication = message\_linkedin}). Valeurs autorisées : \texttt{court} (100-200 mots) ou \texttt{développé} (200-400 mots). \\
+\hline
+\rowcolor{lightgray}
+\multicolumn{3}{|c|}{\textbf{Colonne spécifique aux formations (\texttt{type\_contenu = formation})}} \\
+\hline
+\texttt{formateur} & Texte (200 car. max) & Nom et expertise du formateur (ex: \textit{« Pr. Dr. Ibrahim Moukouop Nguena, 20+ ans d'expérience »}). \\
+\hline
+\rowcolor{lightgray}
+\multicolumn{3}{|c|}{\textbf{Colonnes spécifiques au branding (\texttt{type\_contenu = branding\_*})}} \\
+\hline
+\texttt{nom\_entreprise} & Texte & Nom de l'entreprise (ex: \texttt{Megasoft}). \\
+\hline
+\texttt{mission} & Texte (200 car. max) & Mission de l'entreprise (ex: \textit{« Accompagner les entreprises africaines dans leur transformation digitale »}). \\
+\hline
+\texttt{valeur\_ajoutee} & Texte (200 car. max) & Ce qui distingue l'entreprise (ex: \textit{« Expertise en logiciels sécurisés et gestion des risques »}). \\
+\hline
+\texttt{nom\_dirigeant} & Texte & Nom du dirigeant (ex: \texttt{Pr. Dr. Ibrahim Moukouop Nguena}). \\
+\hline
+\texttt{fonction\_dirigeant} & Texte & Fonction du dirigeant (ex: \texttt{Directeur Général}). \\
+\hline
+\texttt{parcours\_dirigeant} & Texte (200 car. max) & Parcours et expertises du dirigeant (ex: \textit{« 20 ans d'expérience en mathématiques, statistiques et informatique »}). \\
+\hline
+\texttt{projet\_marquant} & Texte & Nom d'un projet emblématique (ex: \texttt{Nexus++}). \\
+\hline
+\texttt{client\_projet} & Texte & Client du projet (ex: \texttt{Douane camerounaise}). \\
+\hline
+\texttt{probleme\_client} & Texte (200 car. max) & Problème initial du client (ex: \textit{« Délais de transit de 90 jours, pertes de recettes »}). \\
+\hline
+\texttt{resultat\_obtenu} & Texte (200 car. max) & Résultat chiffré du projet (ex: \textit{« Réduction des délais à 7 jours, sécurisation de milliards de FCFA »}). \\
+\hline
+\texttt{sujet\_educatif} & Texte & Sujet d'un teaser éducatif (ex: \textit{« Les doublons dans les bases de données »}). \\
+\hline
+\texttt{message\_educatif} & Texte (200 car. max) & Message clé du contenu éducatif (ex: \textit{« Les doublons coûtent en moyenne 20\% du CA »}). \\
+\hline
+\end{longtable}
+
+\subsection{Colonnes de forme et de style}
+Ces colonnes affinent le ton et le rendu visuel.
+
+\vspace{0.3cm}
+\begin{longtable}{|p{3.2cm}|p{3.8cm}|p{7.5cm}|}
+\hline
+\rowcolor{primaryblue}
+\textcolor{white}{\textbf{Nom de la colonne}} & \textcolor{white}{\textbf{Type / Format}} & \textcolor{white}{\textbf{Description et valeurs autorisées}} \\
+\hline
+\endfirsthead
+\hline
+\rowcolor{primaryblue}
+\textcolor{white}{\textbf{Nom de la colonne}} & \textcolor{white}{\textbf{Type / Format}} & \textcolor{white}{\textbf{Description et valeurs autorisées}} \\
+\hline
+\endhead
+\texttt{ton\_souhaite} & Liste & Ton général de la vidéo ou du message. Valeurs autorisées : \texttt{Pro}, \texttt{Dynamique}, \texttt{Rassurant}, \texttt{Inspirant}. Par défaut, adapté automatiquement selon le type de contenu. \\
+\hline
+\texttt{hashtags\_suggeres} & Texte & Liste de hashtags séparés par des espaces (ex: \texttt{\#Logiciel \#Gestion \#Productivite}). \\
+\hline
+\texttt{url\_image\_illustration} & URL & Lien vers une image ou capture d'écran à intégrer dans la vidéo (optionnel). \\
+\hline
+\end{longtable}
+
+\subsection{Colonnes de planification}
+Ces colonnes permettent d'organiser le calendrier de publication.
+
+\vspace{0.3cm}
+\begin{longtable}{|p{3.2cm}|p{3.8cm}|p{7.5cm}|}
+\hline
+\rowcolor{primaryblue}
+\textcolor{white}{\textbf{Nom de la colonne}} & \textcolor{white}{\textbf{Type / Format}} & \textcolor{white}{\textbf{Description et valeurs autorisées}} \\
+\hline
+\endfirsthead
+\hline
+\rowcolor{primaryblue}
+\textcolor{white}{\textbf{Nom de la colonne}} & \textcolor{white}{\textbf{Type / Format}} & \textcolor{white}{\textbf{Description et valeurs autorisées}} \\
+\hline
+\endhead
+\texttt{date\_publication} & Date (AAAA-MM-JJ) & Date souhaitée pour la publication. Ex: \texttt{2026-08-15}. \\
+\hline
+\texttt{ordre\_priorite} & Nombre & Permet de définir un ordre de traitement si plusieurs publications sont planifiées le même jour (1 = priorité haute). \\
+\hline
+\end{longtable}
+
+\textbf{Note sur la fréquence :} La fréquence de publication (1 ou 2 publications par jour) n'est pas définie dans le tableau. Elle est configurée au moment de l'importation, dans les paramètres généraux de l'application.
+
+\newpage
+
+% ==================== SECTION 3 ====================
+\section{Liste des variables globales pour l'injection dans les prompts}
+
+Afin d'assurer une parfaite cohérence entre le Document 0 et les Documents 1, 2 et 3, les variables suivantes sont utilisées dans tous les templates de prompts. L'application les injecte automatiquement à partir des colonnes du tableau.
+
+\vspace{0.3cm}
+\begin{longtable}{|p{3.2cm}|p{4.5cm}|p{7cm}|}
+\hline
+\rowcolor{primaryblue}
+\textcolor{white}{\textbf{Nom de la variable}} & \textcolor{white}{\textbf{Colonne source}} & \textcolor{white}{\textbf{Description}} \\
+\hline
+\endfirsthead
+\hline
+\rowcolor{primaryblue}
+\textcolor{white}{\textbf{Nom de la variable}} & \textcolor{white}{\textbf{Colonne source}} & \textcolor{white}{\textbf{Description}} \\
+\hline
+\endhead
+\texttt{\{\{id\_video\}\}} & \texttt{id\_video} & Identifiant unique pour le suivi. \\
+\hline
+\texttt{\{\{type\_contenu\}\}} & \texttt{type\_contenu} & Détermine le Document source (1, 2 ou 3). \\
+\hline
+\texttt{\{\{type\_publication\}\}} & \texttt{type\_publication} & Détermine le format (vidéo ou message LinkedIn). \\
+\hline
+\texttt{\{\{plateforme\}\}} & \texttt{plateforme\_cible} & Adapte le format, le ton et la durée. \\
+\hline
+\texttt{\{\{duree\}\}} & \texttt{duree\_souhaitee} & Ajuste la longueur du script. \\
+\hline
+\texttt{\{\{nom\_produit\}\}} & \texttt{nom\_produit} & Nom de l'offre présentée (logiciel, formation ou entité). \\
+\hline
+\texttt{\{\{probleme\}\}} & \texttt{probleme\_resolu} & Problème rencontré par la cible. \\
+\hline
+\texttt{\{\{solution\}\}} & \texttt{solution\_proposee} & Solution apportée par l'offre. \\
+\hline
+\texttt{\{\{benefice\}\}} & \texttt{benefice\_principal} & Bénéfice majeur à retenir. \\
+\hline
+\texttt{\{\{preuve\}\}} & \texttt{preuve\_chiffree} & Preuve chiffrée (si renseignée). \\
+\hline
+\texttt{\{\{temoignage\}\}} & \texttt{temoignage\_client} & Citation client (si renseignée). \\
+\hline
+\texttt{\{\{differentiant\}\}} & \texttt{argument\_differenciant} & Élément différenciant (si renseigné). \\
+\hline
+\texttt{\{\{categorie\_produit\}\}} & \texttt{categorie\_produit} & Catégorie du logiciel. \\
+\hline
+\texttt{\{\{categorie\_formation\}\}} & \texttt{categorie\_formation} & Catégorie de la formation. \\
+\hline
+\texttt{\{\{longueur\_message\}\}} & \texttt{longueur\_message} & Longueur souhaitée pour un message LinkedIn. \\
+\hline
+\texttt{\{\{ton\}\}} & \texttt{ton\_souhaite} & Ton à adopter. \\
+\hline
+\texttt{\{\{hashtags\}\}} & \texttt{hashtags\_suggeres} & Hashtags pour la légende. \\
+\hline
+\texttt{\{\{image\_url\}\}} & \texttt{url\_image\_illustration} & URL d'illustration (si renseignée). \\
+\hline
+\texttt{\{\{date\_pub\}\}} & \texttt{date\_publication} & Date de publication. \\
+\hline
+\texttt{\{\{cta\}\}} & \texttt{appel\_action} & Appel à l'action principal. \\
+\hline
+\rowcolor{lightgray}
+\multicolumn{3}{|c|}{\textbf{Variable spécifique aux formations (\texttt{type\_contenu = formation})}} \\
+\hline
+\texttt{\{\{formateur\}\}} & \texttt{formateur} & Nom et expertise du formateur (si renseigné). \\
+\hline
+\rowcolor{lightgray}
+\multicolumn{3}{|c|}{\textbf{Variables spécifiques au branding (\texttt{type\_contenu = branding\_*})}} \\
+\hline
+\texttt{\{\{nom\_entreprise\}\}} & \texttt{nom\_entreprise} & Nom de l'entreprise (ex: Megasoft). \\
+\hline
+\texttt{\{\{mission\}\}} & \texttt{mission} & Mission de l'entreprise. \\
+\hline
+\texttt{\{\{valeur\_ajoutee\}\}} & \texttt{valeur\_ajoutee} & Ce qui distingue l'entreprise. \\
+\hline
+\texttt{\{\{nom\_dirigeant\}\}} & \texttt{nom\_dirigeant} & Nom du dirigeant. \\
+\hline
+\texttt{\{\{fonction\_dirigeant\}\}} & \texttt{fonction\_dirigeant} & Fonction du dirigeant. \\
+\hline
+\texttt{\{\{parcours\_dirigeant\}\}} & \texttt{parcours\_dirigeant} & Parcours et expertises du dirigeant. \\
+\hline
+\texttt{\{\{projet\_marquant\}\}} & \texttt{projet\_marquant} & Nom d'un projet emblématique. \\
+\hline
+\texttt{\{\{client\_projet\}\}} & \texttt{client\_projet} & Client du projet. \\
+\hline
+\texttt{\{\{probleme\_client\}\}} & \texttt{probleme\_client} & Problème initial du client. \\
+\hline
+\texttt{\{\{resultat\_obtenu\}\}} & \texttt{resultat\_obtenu} & Résultat chiffré du projet. \\
+\hline
+\texttt{\{\{sujet\_educatif\}\}} & \texttt{sujet\_educatif} & Sujet d'un teaser éducatif. \\
+\hline
+\texttt{\{\{message\_educatif\}\}} & \texttt{message\_educatif} & Message clé du contenu éducatif. \\
+\hline
+\end{longtable}
+
+\textbf{Remarque :} Les variables non renseignées dans le tableau (ex: \texttt{\{\{preuve\}\}} absent) sont ignorées par le template, qui dispose d'une version par défaut.
+
+\newpage
+
+% ==================== SECTION 4 ====================
+\section{Matrice de routage dynamique}
+
+La matrice de routage est le cœur logique du système. Pour chaque ligne du tableau, elle détermine :
+\begin{enumerate}
+    \item Quel document (1, 2 ou 3) doit être utilisé.
+    \item Quelle variante du template doit être sélectionnée au sein de ce document.
+    \item Si la publication est une vidéo ou un message LinkedIn.
+\end{enumerate}
+
+\subsection{Étape 1 : Sélection du document source}
+
+Le choix du document s'effectue uniquement en fonction de la colonne \texttt{type\_contenu}.
+
+\vspace{0.3cm}
+\begin{longtable}{|p{4cm}|p{4.5cm}|p{6cm}|}
+\hline
+\rowcolor{primaryblue}
+\textcolor{white}{\textbf{Valeur de } \texttt{type\_contenu}} & \textcolor{white}{\textbf{Document sélectionné}} & \textcolor{white}{\textbf{Objectif du document}} \\
+\hline
+\endfirsthead
+\hline
+\rowcolor{primaryblue}
+\textcolor{white}{\textbf{Valeur de } \texttt{type\_contenu}} & \textcolor{white}{\textbf{Document sélectionné}} & \textcolor{white}{\textbf{Objectif du document}} \\
+\hline
+\endhead
+\texttt{logiciel} & \textbf{Document 1} & Templates pour la promotion des logiciels. \\
+\hline
+\texttt{formation} & \textbf{Document 2} & Templates pour la promotion des formations. \\
+\hline
+\texttt{branding\_entreprise} & \multirow{3}{*}{\textbf{Document 3}} & \multirow{3}{*}{\parbox{6cm}{Templates pour la notoriété de l'entreprise (présentation générale, projets, équipes, contenus éducatifs).}} \\
+\texttt{branding\_projet} & & \\
+\texttt{branding\_equipe} & & \\
+\cline{1-1}
+\texttt{educatif} & \textbf{Document 3} & (cas particulier traité dans le Document 3). \\
+\hline
+\end{longtable}
+
+\subsection{Étape 2 : Détermination du format de publication}
+
+En fonction de la colonne \texttt{type\_publication} :
+
+\begin{itemize}
+    \item Si \texttt{type\_publication = video} : le système génère une vidéo complète (script, voix off, sous-titres, storyboard) et une légende associée.
+    \item Si \texttt{type\_publication = message\_linkedin} : le système génère uniquement un message textuel (sans vidéo) destiné à être publié sur LinkedIn.
+\end{itemize}
+
+\subsection{Étape 3 : Sélection de la variante selon la plateforme}
+
+Une fois le document sélectionné, l'application choisit la variante de prompt adaptée à la plateforme, en fonction de la colonne \texttt{plateforme\_cible}.
+
+\vspace{0.3cm}
+\begin{longtable}{|p{2.5cm}|p{2.5cm}|p{3.5cm}|p{6cm}|}
+\hline
+\rowcolor{primaryblue}
+\textcolor{white}{\textbf{Plateforme}} & \textcolor{white}{\textbf{Format vidéo}} & \textcolor{white}{\textbf{Durée par défaut}} & \textcolor{white}{\textbf{Caractéristiques du prompt}} \\
+\hline
+\endfirsthead
+\hline
+\rowcolor{primaryblue}
+\textcolor{white}{\textbf{Plateforme}} & \textcolor{white}{\textbf{Format vidéo}} & \textcolor{white}{\textbf{Durée par défaut}} & \textcolor{white}{\textbf{Caractéristiques du prompt}} \\
+\hline
+\endhead
+\texttt{TikTok} & 9:16 & \texttt{15s} & Accroche dès la 1\up{re} seconde ; rythme très soutenu ; CTA intégré à l'interaction (suivre, commenter) ; son/ambiance important. \\
+\hline
+\texttt{Facebook} & 9:16 (Reels) & \texttt{30s} & Accroche dans les 3 premières secondes ; priorité au visionnage sans son ; sous-titres indispensables ; CTA explicite. \\
+\hline
+\texttt{LinkedIn} & 16:9 & \texttt{60s} & Ton professionnel ; accent sur la preuve, le témoignage et la crédibilité ; légende structurée avec accroche 140-210 caractères ; CTA conversationnel (commenter, échanger). \\
+\hline
+\end{longtable}
+
+\textbf{Remarque :} La colonne \texttt{duree\_souhaitee} peut surcharger la durée par défaut indiquée ci-dessus. L'adaptation du prompt en fonction de la durée est détaillée dans chaque document (1, 2, 3).
+
+\subsection{Étape 4 : Affinage selon la catégorie (optionnel)}
+
+Si la colonne \texttt{categorie\_produit} (pour un logiciel) ou \texttt{categorie\_formation} (pour une formation) est renseignée, le prompt reçoit des instructions supplémentaires spécifiques à cette catégorie. Ces instructions sont détaillées dans les Documents 1 et 2 respectifs.
+
+\subsection{Étape 5 : Injection des variables et génération du prompt final}
+
+Le système assemble le template sélectionné (Document 1, 2 ou 3, variante plateforme + catégorie) et remplace toutes les variables \texttt{\{\{...\}\}} par les valeurs de la ligne Excel. Le prompt final est alors soumis à l'IA pour générer le script, le storyboard, les sous-titres, la légende ou le message LinkedIn.
+
+\newpage
+
+\subsection{Règles spécifiques à la génération des légendes et messages LinkedIn}
+
+Lorsque la publication est destinée à LinkedIn (\texttt{plateforme\_cible = LinkedIn}), des règles spécifiques s'appliquent à la génération :
+
+\begin{itemize}
+    \item \textbf{Pour les vidéos} : la légende (caption) associée à la vidéo doit respecter les règles suivantes :
+    \begin{enumerate}
+        \item Les \textbf{140 à 210 premiers caractères} doivent constituer une accroche percutante.
+        \item Structure : accroche → contexte → valeur → appel à l'action.
+        \item \textbf{Interdictions} : aucun lien externe dans le corps, pas de formules génériques (« Je suis ravi »), pas d'incitation artificielle (« Commentez OUI »).
+        \item \textbf{Encouragements} : paragraphes courts, retours à la ligne fréquents, émojis limités (1-2 max), terminer par une question ouverte.
+        \item \textbf{Hashtags} : maximum 3, en fin de message.
+    \end{enumerate}
+    
+    \item \textbf{Pour les messages LinkedIn} (\texttt{type\_publication = message\_linkedin}) : la génération produit un texte autonome qui doit respecter les mêmes règles, avec en plus :
+    \begin{enumerate}
+        \item La \textbf{longueur} adaptée selon la colonne \texttt{longueur\_message} (court : 100-200 mots ; développé : 200-400 mots).
+        \item Une structure en 4 blocs : accroche → contexte → problème → solution/bénéfice avec preuve → CTA conversationnel.
+    \end{enumerate}
+\end{itemize}
+
+Ces règles sont systématiquement intégrées dans les templates des Documents 1, 2 et 3 lorsque la plateforme cible est LinkedIn.
+
+\newpage
+% ==================== SECTION 8 ====================
+\section{Processus d'extraction et de structuration des données}
+
+\subsection{Objectif de la section}
+
+Avant que CamerFlow puisse générer des vidéos et des messages, il est nécessaire de transformer les documents sources de l'entreprise (PDF, présentations, flyers, livres blancs, etc.) en un tableau Excel structuré, conforme au schéma défini dans la Section 2.
+
+Cette section fournit un **prompt générique** qui permet à une IA (ChatGPT, Claude, Gemini, etc.) d'extraire automatiquement les informations pertinentes des documents sources et de les structurer selon les colonnes du tableau Excel.
+
+\subsection{Principe général}
+
+Le processus d'extraction suit les étapes suivantes :
+
+\begin{enumerate}
+    \item \textbf{Collecte} : Rassembler l'ensemble des documents sources (PDF, Word, présentations) de l'entreprise.
+    \item \textbf{Indexation} : Charger ces documents dans un outil de type NotebookLM ou un système RAG pour permettre une recherche et une extraction sémantiques.
+    \item \textbf{Extraction} : Utiliser le prompt fourni ci-dessous pour interroger l'IA et extraire les informations structurées.
+    \item \textbf{Structuration} : Transformer les résultats en un tableau Excel conforme au schéma du Document 0.
+    \item \textbf{Validation} : Vérifier la cohérence des données et compléter les champs manquants.
+\end{enumerate}
+
+\subsection{Prompt d'extraction des données}
+
+Voici le prompt générique à utiliser pour extraire les informations des documents sources et les structurer selon les colonnes du Document 0.
+
+\begin{quote}
+\small
+\textbf{Instruction IA :} \\
+Tu es un expert en analyse de contenu et en structuration de données. Je te fournis un ensemble de documents sources (PDF, présentations, flyers, livres blancs) relatifs à l'entreprise Megasoft. Ta mission est d'extraire les informations pertinentes pour chaque offre (logiciel, formation, projet, contenu branding) et de les structurer selon le schéma défini ci-dessous.
+
+\textbf{Contexte :} Ces données seront utilisées par CamerFlow, une application de génération automatique de vidéos et de messages sur les réseaux sociaux. Chaque ligne du tableau correspond à une publication (vidéo ou message LinkedIn) à produire.
+
+\textbf{Schéma du tableau Excel (33 colonnes) :}
+
+\textbf{Colonnes obligatoires (10) :}
+\begin{verbatim}
+id_video, type_contenu, type_publication, plateforme_cible, duree_souhaitee,
+nom_produit, probleme_resolu, solution_proposee, benefice_principal, appel_action
+\end{verbatim}
+
+\textbf{Colonnes de message (5) :}
+\begin{verbatim}
+preuve_chiffree, temoignage_client, argument_differenciant,
+categorie_produit, categorie_formation
+\end{verbatim}
+
+\textbf{Colonne spécifique aux formations (1) :}
+\begin{verbatim}
+formateur
+\end{verbatim}
+
+\textbf{Colonnes spécifiques au branding (12) :}
+\begin{verbatim}
+nom_entreprise, mission, valeur_ajoutee, nom_dirigeant, fonction_dirigeant,
+parcours_dirigeant, projet_marquant, client_projet, probleme_client,
+resultat_obtenu, sujet_educatif, message_educatif
+\end{verbatim}
+
+\textbf{Colonnes de forme et style (3) :}
+\begin{verbatim}
+ton_souhaite, hashtags_suggeres, url_image_illustration
+\end{verbatim}
+
+\textbf{Colonnes de planification (2) :}
+\begin{verbatim}
+date_publication, ordre_priorite
+\end{verbatim}
+
+\textbf{Colonne spécifique messages LinkedIn (1) :}
+\begin{verbatim}
+longueur_message
+\end{verbatim}
+
+\textbf{Valeurs autorisées pour chaque colonne :}
+
+\begin{itemize}
+    \item \texttt{type\_contenu} : logiciel, formation, branding\_entreprise, branding\_projet, branding\_equipe, educatif
+    \item \texttt{type\_publication} : video, message\_linkedin
+    \item \texttt{plateforme\_cible} : TikTok, Facebook, LinkedIn
+    \item \texttt{duree\_souhaitee} : 15, 30, 60
+    \item \texttt{categorie\_produit} : ERP, Securite/Risques, CRM, Tracking, Framework, Gestion\_metier, Autre
+    \item \texttt{categorie\_formation} : Technique, Gestion/Management, Bureautique, Productivite, Dactylographie, Autre
+    \item \texttt{longueur\_message} : court, développé
+    \item \texttt{ton\_souhaite} : Pro, Dynamique, Rassurant, Inspirant
+\end{itemize}
+
+\textbf{Tâches à réaliser :}
+
+1. Analyse chaque document source et identifie toutes les offres (logiciels, formations, projets, contenus branding, contenus éducatifs) qui peuvent être promues.
+
+2. Pour chaque offre identifiée, extrais les informations nécessaires pour remplir les colonnes du tableau.
+
+3. Pour chaque offre, détermine le \texttt{type\_contenu} approprié et ne remplit que les colonnes pertinentes (ex: si \texttt{type\_contenu = logiciel}, ne remplis pas les colonnes \texttt{formateur}, \texttt{nom\_entreprise}, etc.).
+
+4. Propose des valeurs par défaut pour les colonnes non renseignées :
+   - \texttt{duree\_souhaitee} : 30
+   - \texttt{plateforme\_cible} : TikTok
+   - \texttt{type\_publication} : video
+   - \texttt{ton\_souhaite} : Dynamique (pour logiciel), Inspirant (pour formation), Pro (pour branding)
+   - \texttt{longueur\_message} : développé
+
+5. Pour les offres de type \texttt{logiciel}, identifie la \texttt{categorie\_produit} appropriée.
+
+6. Pour les offres de type \texttt{formation}, identifie la \texttt{categorie\_formation} appropriée et extrais le nom du \texttt{formateur} si disponible.
+
+7. Pour les offres de type \texttt{branding\_projet}, extrais les informations suivantes : \texttt{projet\_marquant}, \texttt{client\_projet}, \texttt{probleme\_client}, \texttt{resultat\_obtenu}.
+
+8. Pour les offres de type \texttt{educatif}, extrais \texttt{sujet\_educatif} et \texttt{message\_educatif}.
+
+9. Pour chaque offre, génère une ligne du tableau au format CSV (séparateur : virgule) avec les colonnes dans l'ordre indiqué ci-dessus.
+
+10. Si une information n'est pas disponible dans les documents sources, laisse la cellule vide. N'invente pas d'informations.
+
+11. Propose également une stratégie de répartition des publications sur 30 jours (1 à 2 publications par jour), en alternant les types de contenu et les plateformes.
+
+\textbf{Format de sortie attendu :}
+
+\begin{enumerate}
+    \item Un tableau CSV complet avec toutes les lignes identifiées.
+    \item Une colonne \texttt{date\_publication} renseignée avec des dates entre le 1er et le 30 du mois à venir.
+    \item Une colonne \texttt{ordre\_priorite} renseignée si plusieurs publications sont proposées le même jour.
+\end{enumerate}
+
+\textbf{Exemple de ligne (logiciel) :}
+\begin{verbatim}
+VID_001,logiciel,video,TikTok,15,MS Gestion Commerciale,"Vous perdez des heures à ressaisir manuellement vos factures ?","MS Gestion Commerciale automatise votre cycle de vente.",Réduisez vos coûts administratifs de 30%.,Essayez gratuitement.,"Baisse des coûts de stock et de facturation.","",Framework,ERP,,,,,,,Dynamique,#Logiciel #Gestion #Productivite,,2026-09-01,1,
+\end{verbatim}
+
+\textbf{Documents sources fournis :}
+[Insérer ici la liste des documents ou le contenu des documents]
+
+\textbf{Question :} Peux-tu extraire toutes les offres présentes dans ces documents et générer le tableau CSV complet ?
+\end{quote}
+
+\subsection{Exemple d'application du prompt}
+
+Supposons que les documents sources contiennent les informations suivantes sur MDAL Framework :
+
+\begin{verbatim}
+Document source : Dépliant MDAL.pdf
+
+- MDAL est un framework de développement no-code.
+- Réduit les délais de développement de 90%.
+- Réduit la maintenance de 80%.
+- Augmente la productivité de saisie de 50%.
+- Indépendant des bases de données et des systèmes d'exploitation.
+- Génère des applications multi-interfaces (Web, mobiles, SMS) en moins de 2 heures.
+- Sécurité intégrée (OWASP).
+- Formations disponibles : 2 modules de 20 heures chacun (avec ou sans prérequis Java).
+\end{verbatim}
+
+L'IA extraira plusieurs lignes :
+
+1. Une ligne pour la **promotion du logiciel MDAL** :
+   - \texttt{type\_contenu} = logiciel
+   - \texttt{nom\_produit} = MDAL Framework
+   - \texttt{probleme\_resolu} = Le développement d'applications est long et coûteux.
+   - \texttt{solution\_proposee} = MDAL génère des applications en 2h sans code.
+   - \texttt{benefice\_principal} = Réduisez vos délais de 90%.
+   - \texttt{preuve\_chiffree} = -90% de délais, -80% de maintenance, +50% de productivité.
+   - \texttt{categorie\_produit} = Framework
+   - \texttt{argument\_differenciant} = Framework no-code, indépendant des bases de données.
+
+2. Une ligne pour la **promotion de la formation MDAL** :
+   - \texttt{type\_contenu} = formation
+   - \texttt{nom\_produit} = Formation MDAL - Prise en main du framework
+   - \texttt{probleme\_resolu} = Vous développez des applications trop lentement avec trop de code ?
+   - \texttt{solution\_proposee} = Générez des applications en 2h sans écrire de code.
+   - \texttt{benefice\_principal} = Réduisez vos délais de développement de 90%.
+   - \texttt{formateur} = Pr. Dr. Ibrahim Moukouop Nguena (20+ ans d'expérience)
+   - \texttt{categorie\_formation} = Technique
+
+\subsection{Méthode de validation des données extraites}
+
+Après l'extraction, il est recommandé de :
+
+\begin{enumerate}
+    \item \textbf{Vérifier la cohérence} : S'assurer que chaque ligne a un \texttt{type\_contenu} cohérent avec les données extraites.
+    \item \textbf{Compléter les valeurs manquantes} : Ajouter manuellement les informations qui n'ont pas été extraites automatiquement.
+    \item \textbf{Valider les formats} : Vérifier que les dates sont au format AAAA-MM-JJ et que les durées sont parmi les valeurs autorisées.
+    \item \textbf{Tester le tableau} : Importer le tableau dans CamerFlow et générer quelques vidéos de test pour valider le résultat.
+\end{enumerate}
+
+\subsection{Outils recommandés pour l'extraction}
+
+\begin{itemize}
+    \item \textbf{NotebookLM} : Permet de charger plusieurs documents et de les interroger via un assistant IA.
+    \item \textbf{Claude / ChatGPT / Gemini} : Avec la capacité de traiter de longs documents (PDF, texte).
+    \item \textbf{Custom RAG} : Si les documents sont nombreux, un système RAG personnalisé peut être mis en place pour une extraction plus précise.
+\end{itemize}
+
+\subsection{Remarque importante}
+
+Cette étape d'extraction et de structuration est \textbf{une étape manuelle préparatoire} qui doit être réalisée une seule fois, ou ponctuellement lors de l'ajout de nouveaux produits. Une fois le tableau Excel généré, il peut être réutilisé et enrichi au fil du temps.
+
+L'application CamerFlow ne lit \textbf{jamais} les documents sources directement. Elle utilise uniquement le tableau Excel structuré comme source de données.
+
+\newpage
+% ==================== SECTION 5 ====================
+\section{Organisation du pipeline de génération}
+
+Le système suit le flux suivant pour chaque ligne du tableau Excel :
+
+\vspace{0.3cm}
+\begin{longtable}{|p{2.2cm}|p{4cm}|p{4cm}|p{4cm}|}
+\hline
+\rowcolor{primaryblue}
+\textcolor{white}{\textbf{Étape}} & \textcolor{white}{\textbf{Entrée}} & \textcolor{white}{\textbf{Ce qui est fait}} & \textcolor{white}{\textbf{Sortie}} \\
+\hline
+\endfirsthead
+\hline
+\rowcolor{primaryblue}
+\textcolor{white}{\textbf{Étape}} & \textcolor{white}{\textbf{Entrée}} & \textcolor{white}{\textbf{Ce qui est fait}} & \textcolor{white}{\textbf{Sortie}} \\
+\hline
+\endhead
+\textbf{1} & Ligne Excel + Documents 0-3 & Routage, injection des variables, sélection du template & Prompt final (complet) \\
+\hline
+\textbf{2} & Prompt final & Génération du script, storyboard, ET légende/caption (ou message LinkedIn) & Script, Storyboard, Légende (ou Message LinkedIn) \\
+\hline
+\textbf{3} & Script (texte) & Synthèse vocale → fichier audio + timings précis & Fichier audio (MP3) + script timé \\
+\hline
+\textbf{4} & Fichier audio & Génération des sous-titres synchronisés & Sous-titres (.srt) \\
+\hline
+\textbf{5} & Script, Storyboard, Audio, SRT, Visuels, Durée, Format & Génération vidéo finale & Vidéo MP4 \\
+\hline
+\end{longtable}
+
+\textbf{Cas particulier des messages LinkedIn :}
+\begin{itemize}
+    \item Si \texttt{type\_publication = message\_linkedin}, le système s'arrête à l'Étape 2.
+    \item Le message généré est publié directement via l'API LinkedIn, sans passer par les Étapes 3 à 5.
+\end{itemize}
+
+\newpage
+
+% ==================== SECTION 6 ====================
+\section{Exemples de routage et d'injection}
+
+\subsection{Exemple 1 : Vidéo logiciel → TikTok}
+\vspace{0.3cm}
+\begin{center}
+\begin{tabularx}{0.95\textwidth}{|X|X|X|X|X|}
+\hline
+\rowcolor{primaryblue}
+\textcolor{white}{\textbf{id\_video}} & \textcolor{white}{\textbf{type\_contenu}} & \textcolor{white}{\textbf{type\_publication}} & \textcolor{white}{\textbf{plateforme\_cible}} & \textcolor{white}{\textbf{nom\_produit}} \\
+\hline
+VID\_001 & logiciel & video & TikTok & MS Gestion Commerciale \\
+\hline
+\rowcolor{lightgray}
+\textbf{probleme\_resolu} & \textbf{solution\_proposee} & \textbf{benefice\_principal} & \textbf{preuve\_chiffree} & \textbf{appel\_action} \\
+\hline
+Vous perdez des heures à ressaisir manuellement vos factures ? & MS Gestion Commerciale automatise votre cycle de vente. & Réduisez vos coûts administratifs de 30\%. & Baisse des coûts de stock et de facturation. & Essayez gratuitement. \\
+\hline
+\end{tabularx}
+\end{center}
+
+\subsection{Exemple 2 : Message LinkedIn – Branding (Success Story)}
+\begin{verbatim}
+id_video: VID_010
+type_contenu: branding_projet
+type_publication: message_linkedin
+plateforme_cible: LinkedIn
+nom_entreprise: Megasoft
+mission: Accompagner les entreprises africaines dans leur transformation digitale.
+valeur_ajoutee: Expertise en logiciels sécurisés et gestion des risques.
+projet_marquant: Nexus++
+client_projet: Douane camerounaise
+probleme_client: Délais de transit de 90 jours, pertes de recettes.
+resultat_obtenu: Réduction des délais à 7 jours, sécurisation de milliards de FCFA.
+longueur_message: développé
+cta: Découvrez comment nous pouvons relever vos défis.
+\end{verbatim}
+
+Dans ce cas, le système :
+\begin{enumerate}
+    \item \texttt{type\_contenu = branding\_projet} $\rightarrow$ sélection du \textbf{Document 3}.
+    \item \texttt{type\_publication = message\_linkedin} $\rightarrow$ génération d'un message texte uniquement.
+    \item \texttt{plateforme\_cible = LinkedIn} $\rightarrow$ adaptation du ton et des règles LinkedIn.
+    \item Injection des variables \texttt{\{\{nom\_entreprise\}\}}, \texttt{\{\{mission\}\}}, \texttt{\{\{projet\_marquant\}\}}, \texttt{\{\{resultat\_obtenu\}\}}, etc.
+    \item Le message généré est publié directement sur LinkedIn.
+\end{enumerate}
+
+\subsection{Exemple 3 : Vidéo formation → Facebook}
+\begin{verbatim}
+id_video: VID_005
+type_contenu: formation
+type_publication: video
+plateforme_cible: Facebook
+nom_produit: Formation Gestion du Temps
+probleme_resolu: Vous stagnez dans votre poste ?
+solution_proposee: Reprenez le contrôle de votre agenda.
+benefice_principal: Doublez votre efficacité.
+formateur: Pr. Dr. Ibrahim Moukouop Nguena (20+ ans d'expérience)
+cta: Réservez votre place
+\end{verbatim}
+
+\newpage
+
+% ==================== SECTION 7 ====================
+\section{Annexes}
+
+\subsection{Annexe A : Récapitulatif des colonnes et variables}
+
+Le tableau ci-dessous récapitule l'ensemble des colonnes, leur correspondance avec les variables, et leur caractère obligatoire ou facultatif.
+
+\vspace{0.3cm}
+\begin{longtable}{|p{3.2cm}|p{3.8cm}|p{2.5cm}|p{4cm}|}
+\hline
+\rowcolor{primaryblue}
+\textcolor{white}{\textbf{Colonne Excel}} & \textcolor{white}{\textbf{Variable associée}} & \textcolor{white}{\textbf{Obligatoire}} & \textcolor{white}{\textbf{Description}} \\
+\hline
+\endfirsthead
+\hline
+\rowcolor{primaryblue}
+\textcolor{white}{\textbf{Colonne Excel}} & \textcolor{white}{\textbf{Variable associée}} & \textcolor{white}{\textbf{Obligatoire}} & \textcolor{white}{\textbf{Description}} \\
+\hline
+\endhead
+\texttt{id\_video} & \texttt{\{\{id\_video\}\}} & Oui & Identifiant unique \\
+\hline
+\texttt{type\_contenu} & \texttt{\{\{type\_contenu\}\}} & Oui & Nature du contenu \\
+\hline
+\texttt{type\_publication} & \texttt{\{\{type\_publication\}\}} & Oui & Format (vidéo ou message) \\
+\hline
+\texttt{plateforme\_cible} & \texttt{\{\{plateforme\}\}} & Oui & Plateforme de diffusion \\
+\hline
+\texttt{duree\_souhaitee} & \texttt{\{\{duree\}\}} & Oui & Durée cible \\
+\hline
+\texttt{nom\_produit} & \texttt{\{\{nom\_produit\}\}} & Oui & Nom de l'offre \\
+\hline
+\texttt{probleme\_resolu} & \texttt{\{\{probleme\}\}} & Oui & Problème rencontré \\
+\hline
+\texttt{solution\_proposee} & \texttt{\{\{solution\}\}} & Oui & Solution apportée \\
+\hline
+\texttt{benefice\_principal} & \texttt{\{\{benefice\}\}} & Oui & Bénéfice principal \\
+\hline
+\texttt{appel\_action} & \texttt{\{\{cta\}\}} & Oui & Appel à l'action \\
+\hline
+\texttt{preuve\_chiffree} & \texttt{\{\{preuve\}\}} & Non & Preuve chiffrée \\
+\hline
+\texttt{temoignage\_client} & \texttt{\{\{temoignage\}\}} & Non & Citation client \\
+\hline
+\texttt{argument\_differenciant} & \texttt{\{\{differentiant\}\}} & Non & Élément différenciant \\
+\hline
+\texttt{categorie\_produit} & \texttt{\{\{categorie\_produit\}\}} & Non & Catégorie logiciel \\
+\hline
+\texttt{categorie\_formation} & \texttt{\{\{categorie\_formation\}\}} & Non & Catégorie formation \\
+\hline
+\texttt{longueur\_message} & \texttt{\{\{longueur\_message\}\}} & Non & Longueur message LinkedIn \\
+\hline
+\texttt{formateur} & \texttt{\{\{formateur\}\}} & Non & Formateur (formation) \\
+\hline
+\texttt{nom\_entreprise} & \texttt{\{\{nom\_entreprise\}\}} & Non & Nom entreprise (branding) \\
+\hline
+\texttt{mission} & \texttt{\{\{mission\}\}} & Non & Mission (branding) \\
+\hline
+\texttt{valeur\_ajoutee} & \texttt{\{\{valeur\_ajoutee\}\}} & Non & Valeur ajoutée (branding) \\
+\hline
+\texttt{nom\_dirigeant} & \texttt{\{\{nom\_dirigeant\}\}} & Non & Nom dirigeant (branding) \\
+\hline
+\texttt{fonction\_dirigeant} & \texttt{\{\{fonction\_dirigeant\}\}} & Non & Fonction dirigeant (branding) \\
+\hline
+\texttt{parcours\_dirigeant} & \texttt{\{\{parcours\_dirigeant\}\}} & Non & Parcours dirigeant (branding) \\
+\hline
+\texttt{projet\_marquant} & \texttt{\{\{projet\_marquant\}\}} & Non & Projet marquant (branding) \\
+\hline
+\texttt{client\_projet} & \texttt{\{\{client\_projet\}\}} & Non & Client projet (branding) \\
+\hline
+\texttt{probleme\_client} & \texttt{\{\{probleme\_client\}\}} & Non & Problème client (branding) \\
+\hline
+\texttt{resultat\_obtenu} & \texttt{\{\{resultat\_obtenu\}\}} & Non & Résultat obtenu (branding) \\
+\hline
+\texttt{sujet\_educatif} & \texttt{\{\{sujet\_educatif\}\}} & Non & Sujet éducatif (branding) \\
+\hline
+\texttt{message\_educatif} & \texttt{\{\{message\_educatif\}\}} & Non & Message éducatif (branding) \\
+\hline
+\texttt{ton\_souhaite} & \texttt{\{\{ton\}\}} & Non & Ton souhaité \\
+\hline
+\texttt{hashtags\_suggeres} & \texttt{\{\{hashtags\}\}} & Non & Hashtags suggérés \\
+\hline
+\texttt{url\_image\_illustration} & \texttt{\{\{image\_url\}\}} & Non & URL d'illustration \\
+\hline
+\texttt{date\_publication} & \texttt{\{\{date\_pub\}\}} & Non & Date de publication \\
+\hline
+\texttt{ordre\_priorite} & (pas de variable) & Non & Ordre de priorité \\
+\hline
+\end{longtable}
+
+\subsection{Annexe B : Règles de validation du tableau Excel}
+
+Avant l'importation, l'application doit vérifier :
+\begin{itemize}
+    \item La présence des colonnes obligatoires (Section 2.1).
+    \item La validité des valeurs dans les colonnes de type "Liste" (\texttt{type\_contenu}, \texttt{type\_publication}, \texttt{plateforme\_cible}, etc.).
+    \item La cohérence des dépendances : si \texttt{type\_contenu = logiciel}, alors \texttt{categorie\_produit} peut être renseignée (facultatif mais recommandé). Si \texttt{type\_contenu = formation}, alors \texttt{categorie\_formation} peut être renseignée. Si \texttt{type\_contenu = branding\_projet}, alors les colonnes \texttt{projet\_marquant}, \texttt{client\_projet}, \texttt{probleme\_client}, \texttt{resultat\_obtenu} doivent être renseignées.
+    \item Si \texttt{type\_publication = message\_linkedin}, alors \texttt{plateforme\_cible} doit être \texttt{LinkedIn}.
+    \item La colonne \texttt{duree\_souhaitee} doit être un nombre parmi \texttt{15}, \texttt{30}, \texttt{60} (si \texttt{type\_publication = video}).
+    \item La colonne \texttt{date\_publication} doit être valide et postérieure à la date courante.
+\end{itemize}
+
+\subsection{Annexe C : Structure des Documents 1, 2 et 3}
+
+Pour mémoire, les documents dérivés contiennent :
+\begin{itemize}
+    \item \textbf{Document 1} : Templates de prompts pour les logiciels (ERP, Sécurité, Framework, Métiers spécifiques).
+    \item \textbf{Document 2} : Templates de prompts pour les formations (Technique, Management, Bureautique, etc.).
+    \item \textbf{Document 3} : Templates de prompts pour le branding (Entreprise, Équipe, Projets, Contenus éducatifs).
+\end{itemize}
+
+\subsection{Annexe D : Checklist de qualité des prompts}
+
+Avant de valider une publication générée, vérifier que le prompt final produit par le système respecte les points suivants :
+\begin{itemize}
+    \item Toutes les variables \texttt{\{\{...\}\}} ont été correctement remplacées.
+    \item Le script (si vidéo) comporte une accroche, un problème, une solution/preuve et un CTA.
+    \item Le message LinkedIn (si texte seul) respecte la structure et les règles spécifiques.
+    \item Le ton est cohérent avec la plateforme (TikTok = dynamique ; LinkedIn = professionnel).
+    \item La durée annoncée est cohérente avec le nombre de phrases du script.
+    \item Les sous-titres sont mentionnés comme obligatoires (pour les vidéos).
+    \item Pour LinkedIn, l'accroche respecte la limite de 140-210 caractères et le CTA est conversationnel.
+\end{itemize}
+
+\newpage
+
+% ==================== CONCLUSION ====================
+\section*{Conclusion du Document 0}
+\addcontentsline{toc}{section}{Conclusion du Document 0}
+
+Le Document 0 pose les fondations techniques et logiques de l'ensemble du système CamerFlow. En définissant rigoureusement le schéma des données d'entrée, la liste des variables et les règles de routage, il assure que les Documents 1, 2 et 3 peuvent être rédigés de manière générique et paramétrique, sans aucune information figée.
+
+Les points clés de ce document sont :
+\begin{itemize}
+    \item Un \textbf{tableau Excel unique} comme source de données, avec un schéma complet et évolutif (33 colonnes).
+    \item Une \textbf{matrice de routage} qui sélectionne automatiquement le bon template en fonction du type de contenu, de la plateforme et du format de publication.
+    \item Une \textbf{architecture en pipeline} qui distingue clairement la génération des vidéos (5 étapes) de celle des messages LinkedIn (1 étape).
+    \item Des \textbf{règles spécifiques pour LinkedIn}, qui garantissent que les légendes et messages respectent les bonnes pratiques de la plateforme.
+\end{itemize}
+
+Les étapes suivantes consistent à :
+\begin{enumerate}
+    \item Rédiger le Document 1 (Templates pour logiciels).
+    \item Rédiger le Document 2 (Templates pour formations).
+    \item Rédiger le Document 3 (Templates pour branding).
+    \item Développer l'application CamerFlow en implémentant le routage décrit dans ce document.
+\end{enumerate}
+
+Ce document est évolutif : si de nouvelles colonnes ou de nouvelles catégories apparaissent, il peut être mis à jour sans remettre en cause l'architecture globale.
+
+\end{document}

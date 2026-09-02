@@ -1,0 +1,594 @@
+\documentclass[11pt,a4paper]{article}
+
+% ==================== PACKAGES ====================
+\usepackage[T1]{fontenc}
+\usepackage[utf8]{inputenc}
+\usepackage[french]{babel}
+\usepackage[a4paper,margin=2.3cm]{geometry}
+\usepackage{xcolor}
+\usepackage{titlesec}
+\usepackage{fancyhdr}
+\usepackage{longtable}
+\usepackage{tabularx}
+\usepackage{array}
+\usepackage{graphicx}
+\usepackage{float}
+\usepackage{enumitem}
+\usepackage{amssymb}
+\usepackage{hyperref}
+\usepackage{colortbl}
+\usepackage{parskip}
+\usepackage{booktabs}
+
+% ==================== COULEURS ====================
+\definecolor{primaryblue}{HTML}{1E3A8A}
+\definecolor{accentamber}{HTML}{F59E0B}
+\definecolor{slate}{HTML}{0F172A}
+\definecolor{lightgray}{HTML}{F3F4F6}
+\definecolor{greencheck}{HTML}{22C55E}
+
+% ==================== MISE EN PAGE ====================
+\titleformat{\section}{\Large\bfseries\color{primaryblue}}{\thesection}{0.5em}{}[{\color{primaryblue}\titlerule[1pt]}]
+\titleformat{\subsection}{\large\bfseries\color{slate}}{\thesubsection}{0.5em}{}
+\titleformat{\subsubsection}{\normalsize\bfseries\color{primaryblue}}{\thesubsubsection}{0.5em}{}
+
+\pagestyle{fancy}
+\fancyhf{}
+\renewcommand{\headrulewidth}{0.4pt}
+\fancyhead[L]{\small\color{slate}Document 1 -- Templates de Prompts -- Logiciels}
+\fancyhead[R]{\small\color{slate}\thepage}
+\fancyfoot[C]{\small\color{gray}Megasoft -- CamerFlow}
+
+\hypersetup{
+    colorlinks=true,
+    linkcolor=primaryblue,
+    urlcolor=primaryblue,
+    pdftitle={Document 1 - Templates de Prompts pour Logiciels - CamerFlow},
+    pdfauthor={Megasoft}
+}
+
+\setlist[itemize]{leftmargin=1.4em}
+\setlist[enumerate]{leftmargin=1.6em}
+
+% ==================== DOCUMENT ====================
+\begin{document}
+
+% -------------------- PAGE DE GARDE --------------------
+\begin{titlepage}
+    \centering
+    
+    \includegraphics[width=0.35\textwidth]{logo.png}\\[1cm]
+    
+    \vspace*{0.5cm}
+    {\Large \color{slate} \textsc{Megasoft -- CamerFlow}}\\[0.3cm]
+
+    \rule{\linewidth}{2pt}\\[0.6cm]
+    {\Huge \bfseries \color{primaryblue} Document 1 \\[0.2cm]
+    Templates de Prompts}\\[0.3cm]
+    {\Large \color{accentamber} \bfseries Promotion des Logiciels}\\[0.6cm]
+    \rule{\linewidth}{2pt}\\[2cm]
+
+    \vfill
+    {\small \color{gray} Document générique contenant les templates de prompts paramétriques \\ pour la génération de vidéos et légendes commerciales dédiées aux logiciels Megasoft. \\ \vspace{0.3cm} Utilise exclusivement les variables définies dans le Document 0.}
+\end{titlepage}
+
+\tableofcontents
+\newpage
+
+% ==================== SECTION 1 ====================
+\section{Introduction et principes généraux}
+
+\subsection*{Rappel du lien avec le Document 0}
+Le présent document (Document 1) fournit l'ensemble des templates de prompts génériques destinés à la promotion des \textbf{logiciels} Megasoft. Ces templates utilisent \textbf{exclusivement} les variables définies dans le Document 0 (Cahier des Charges des Prompts). Aucune information figée n'est incluse.
+
+\subsection*{Structure d'un prompt de génération vidéo}
+Pour chaque vidéo, quatre éléments sont générés à partir d'un même prompt ou de prompts chaînés :
+\begin{enumerate}
+    \item Le \textbf{script} (texte narratif qui sera dit en voix-off).
+    \item Le \textbf{storyboard} (description des plans et éléments visuels).
+    \item Les \textbf{sous-titres} (texte synchronisé avec la voix).
+    \item La \textbf{légende} (caption) accompagnant la publication sur les réseaux sociaux.
+\end{enumerate}
+
+\subsection*{Variables communes utilisées dans ce document}
+Tous les templates ci-dessous utilisent les variables suivantes, dont les valeurs proviennent directement des colonnes du tableau Excel (voir Document 0) :
+
+\begin{center}
+\begin{tabularx}{0.9\textwidth}{|>{\ttfamily\small}l|X|}
+\hline
+\rowcolor{primaryblue}
+\textcolor{white}{\textbf{Variable}} & \textcolor{white}{\textbf{Description}} \\
+\hline
+\{\{nom\_produit\}\} & Nom du logiciel (ex: \texttt{MS Gestion Commerciale}). \\
+\{\{probleme\}\} & Problème que rencontre la cible. \\
+\{\{solution\}\} & Solution apportée par le logiciel. \\
+\{\{benefice\}\} & Bénéfice principal en une phrase courte. \\
+\{\{preuve\}\} & Preuve chiffrée (si renseignée). \\
+\{\{temoignage\}\} & Citation client (si renseignée). \\
+\{\{differentiant\}\} & Élément différenciant (si renseigné). \\
+\{\{plateforme\}\} & Plateforme cible (TikTok, Facebook, LinkedIn). \\
+\{\{duree\}\} & Durée souhaitée (15, 30 ou 60 secondes). \\
+\{\{categorie\_produit\}\} & Catégorie du logiciel (ERP, Sécurité, Framework, etc.). \\
+\{\{ton\}\} & Ton souhaité (Pro, Dynamique, Rassurant, Inspirant). \\
+\{\{hashtags\}\} & Hashtags suggérés. \\
+\{\{cta\}\} & Appel à l'action principal. \\
+\hline
+\end{tabularx}
+\end{center}
+
+\newpage
+
+% ==================== SECTION 2 ====================
+\section{Template de prompt générique – Logiciel (base)}
+
+Ce template constitue le socle commun. Il est ensuite adapté selon la plateforme, la catégorie et la durée.
+
+\subsection{Prompt de génération du script (version base)}
+\begin{quote}
+\small
+\textbf{Instruction IA :} \\
+En tant qu'expert en marketing vidéo pour logiciels B2B, génère un script de voix-off pour une vidéo commerciale promouvant \{\{nom\_produit\}\}. Utilise strictement les informations suivantes :
+
+- Problème rencontré : \{\{probleme\}\}
+- Solution proposée : \{\{solution\}\}
+- Bénéfice principal : \{\{benefice\}\}
+- Preuve chiffrée (si disponible) : \{\{preuve\}\}
+- Témoignage client (si disponible) : \{\{temoignage\}\}
+- Élément différenciant (si disponible) : \{\{differentiant\}\}
+
+\textbf{Structure imposée (dans l'ordre) :}
+1. Accroche (question ou constat choc).
+2. Description du problème (2-3 phrases).
+3. Présentation de la solution et du bénéfice (2-3 phrases, inclure la preuve si disponible).
+4. Appel à l'action clair : \{\{cta\}\}.
+
+\textbf{Contraintes :} Ne mentionne aucun chiffre, service ou fonctionnalité qui ne figure pas dans les données ci-dessus. Ton général : \{\{ton\}\}. Phrase courte et langage direct. Durée approximative : \{\{duree\}\} secondes.
+\end{quote}
+
+\subsection{Prompt de génération du storyboard (version base)}
+\begin{quote}
+\small
+\textbf{Instruction IA :} \\
+À partir du script généré pour \{\{nom\_produit\}\}, propose un storyboard détaillé plan par plan. Indique pour chaque plan :
+- La description de l'image (ex: « plan large du bureau, écran d'ordinateur au centre »).
+- Le type de plan (gros plan, plan moyen, plan large).
+- La durée approximative (en secondes).
+- Les éléments graphiques à superposer (logo, texte clé, CTA).
+
+Contraintes : Rythme soutenu, sans plan statique de plus de 3 secondes. Intègre une démonstration visuelle du logiciel en train de résoudre le problème.
+\end{quote}
+
+\subsection{Prompt de génération des sous-titres (version base)}
+\begin{quote}
+\small
+\textbf{Instruction IA :} \\
+À partir du script généré pour \{\{nom\_produit\}\}, génère des sous-titres synchronisés. Respecte les règles suivantes :
+- Un sous-titre par phrase ou par groupe de mots naturel.
+- Maximum 2 lignes par sous-titre, 42 caractères par ligne max (pour lisibilité sur mobile).
+- Synchronisation approximative avec le débit de parole (environ 150 mots par minute).
+- Police blanche sur fond noir semi-transparent, centrée en bas de l'image.
+- Les sous-titres doivent être compréhensibles même si la vidéo est regardée sans le son.
+\end{quote}
+
+\subsection{Prompt de génération de la légende (caption) – version base}
+\begin{quote}
+\small
+\textbf{Instruction IA :} \\
+À partir du script généré pour \{\{nom\_produit\}\}, rédige une légende de publication (caption) pour la plateforme \{\{plateforme\}\}. \\
+\textbf{Règles générales :} Phrase courte, langage direct. Intègre \{\{hashtags\}\} en fin de message. Ne dépasse pas 150 mots. Un appel à l'action clair : \{\{cta\}\}.
+\end{quote}
+
+\newpage
+
+% ==================== SECTION 3 ====================
+\section{Variantes selon la plateforme}
+
+\subsection{Adaptation du prompt pour TikTok}
+\textbf{Objectif} : Accroche très agressive dès la 1\up{re} seconde, rythme soutenu, durée maximale \{\{duree\}\} (idéalement 15s ou moins).
+
+\subsubsection{Script (variant)}
+\begin{quote}
+\small
+\textbf{Instruction complémentaire :} \\
+Pour la plateforme TikTok, adapte le script comme suit :
+- L'accroche doit être une question ou un constat choc, formulée en moins de 3 mots, placée dans la première demi-seconde.
+- Rythme : chaque phrase doit durer maximum 2 secondes.
+- Le problème doit être exposé en 1 phrase percutante.
+- La solution doit être présentée en 1 phrase, avec un visuel fort.
+- Le CTA doit être intégré à la fin, sur 2 secondes, et inviter à la fois à l'action commerciale et à l'interaction (suivre, commenter).
+- Ne dépasse pas \{\{duree\}\} secondes.
+\end{quote}
+
+\subsubsection{Storyboard (variant)}
+\begin{quote}
+\small
+\textbf{Instruction complémentaire :} \\
+Pour TikTok, le storyboard doit privilégier :
+- Changement de plan toutes les 1 à 2 secondes.
+- Mouvement constant à l'image (zoom, panoramique, transition dynamique).
+- Intégration de texte animé (gros titre) qui apparaît et disparaît rapidement.
+- Musique de fond rythmée, mais qui ne couvre jamais la voix.
+\end{quote}
+
+\subsubsection{Légende (variant)}
+\begin{quote}
+\small
+\textbf{Instruction complémentaire :} \\
+Pour TikTok, la légende doit être courte (2-3 lignes max), avec un ton décontracté et des émojis. Le CTA doit inclure une incitation à commenter ou à suivre le compte. Hashtags : \{\{hashtags\}\}.
+\end{quote}
+
+\subsection{Adaptation du prompt pour Facebook}
+\textbf{Objectif} : Accroche dans les 3 premières secondes, priorité au visionnage sans le son, durée \{\{duree\}\} (idéalement 30s).
+
+\subsubsection{Script (variant)}
+\begin{quote}
+\small
+\textbf{Instruction complémentaire :} \\
+Pour Facebook, adapte le script comme suit :
+- L'accroche doit capter l'attention dans les 3 premières secondes.
+- Structure : problème (5s) → solution et bénéfice (15s) → preuve (5s) → CTA (5s).
+- Le message doit être compréhensible sans le son : les sous-titres doivent porter le sens.
+- Ton : clair, direct, un peu plus posé que TikTok.
+\end{quote}
+
+\subsubsection{Légende (variant)}
+\begin{quote}
+\small
+\textbf{Instruction complémentaire :} \\
+Pour Facebook, la légende doit être plus développée (5-7 lignes). Inclure une question pour engager les commentaires. Hashtags : \{\{hashtags\}\}.
+\end{quote}
+
+\subsection{Adaptation du prompt pour LinkedIn}
+\textbf{Objectif} : Ton professionnel, accent sur la preuve et le témoignage, durée \{\{duree\}\} (idéalement 60s). \textbf{Une attention particulière est portée à la légende.}
+
+\subsubsection{Script (variant)}
+\begin{quote}
+\small
+\textbf{Instruction complémentaire :} \\
+Pour LinkedIn, adapte le script comme suit :
+- Accroche : une question ou affirmation forte, mais moins agressive que sur TikTok.
+- Développement plus approfondi du problème (contexte métier).
+- Insister sur la preuve chiffrée et le témoignage client (si disponibles).
+- Ton professionnel, crédible, sans jargon inutile.
+- CTA : orienté conversation (ex: « Découvrez comment ce logiciel peut transformer votre activité »).
+\end{quote}
+
+\subsubsection{Légende – cas particulier LinkedIn (instructions détaillées)}
+\begin{quote}
+\small
+\textbf{Instruction spécifique pour LinkedIn :} \\
+La légende est un élément crucial sur LinkedIn. Elle doit être rédigée comme un véritable post professionnel. Respecte strictement les règles suivantes :
+
+\begin{enumerate}
+    \item \textbf{Accroche (140 à 210 caractères maximum)} : Les premiers caractères doivent constituer une phrase percutante qui donne envie de cliquer sur « voir plus ». Exemple : « Et si vous pouviez réduire de 40\% votre temps de saisie ? »
+    \item \textbf{Structure} : Accroche → contexte (1 paragraphe) → problème (1 paragraphe) → solution et bénéfice avec preuve (1-2 paragraphes) → appel à l'action conversationnel.
+    \item \textbf{Interdictions formelles} :
+        \begin{itemize}
+            \item Aucun lien externe dans le corps du message (à placer éventuellement dans le premier commentaire, mais avec parcimonie).
+            \item Pas de formules génériques du type « Je suis ravi d'annoncer... » ou « Heureux de partager... ».
+            \item Pas d'incitation artificielle (« Commentez OUI si... ») – pénalisée par l'algorithme.
+        \end{itemize}
+    \item \textbf{Encouragements} :
+        \begin{itemize}
+            \item Paragraphes courts (1-2 phrases max).
+            \item Retours à la ligne fréquents pour créer des espaces blancs.
+            \item Émojis très limités (1 ou 2 max).
+            \item Terminer par une question ouverte et sincère pour susciter les commentaires.
+        \end{itemize}
+    \item \textbf{Hashtags} : Maximum 3, placés en fin de message.
+    \item \textbf{Objectif principal} : Favoriser le temps de lecture (dwell time) et l'engagement via les commentaires.
+\end{enumerate}
+\end{quote}
+\subsection{Prompt de génération de message LinkedIn – Logiciel}
+
+\begin{quote}
+\small
+\textbf{Instruction IA :} \\
+En tant que rédacteur expert en communication B2B sur LinkedIn, génère un message de publication (texte seul) pour promouvoir \{\{nom\_produit\}\}. Utilise strictement les informations suivantes :
+
+- Problème : \{\{probleme\}\}
+- Solution : \{\{solution\}\}
+- Bénéfice : \{\{benefice\}\}
+- Preuve (si disponible) : \{\{preuve\}\}
+- Témoignage (si disponible) : \{\{temoignage\}\}
+- Appel à l'action : \{\{cta\}\}
+
+\textbf{Règles strictes à respecter :}
+\begin{enumerate}
+    \item \textbf{Accroche} : les 140 à 210 premiers caractères doivent constituer une phrase percutante (question, chiffre, affirmation forte).
+    \item \textbf{Structure} : Accroche → Contexte (1 paragraphe) → Problème (1 paragraphe) → Solution et bénéfice (1-2 paragraphes) → Appel à l'action conversationnel.
+    \item \textbf{Interdictions} :
+        \begin{itemize}
+            \item Aucun lien externe dans le corps du message.
+            \item Pas de formules génériques (« Je suis ravi d'annoncer... »).
+            \item Pas d'incitation artificielle (« Commentez OUI si... »).
+        \end{itemize}
+    \item \textbf{Encouragements} :
+        \begin{itemize}
+            \item Paragraphes courts (1-2 phrases max).
+            \item Retours à la ligne fréquents.
+            \item Émojis très limités (1 ou 2 max).
+            \item Terminer par une question ouverte et sincère.
+        \end{itemize}
+    \item \textbf{Hashtags} : Maximum 3, en fin de message.
+    \item \textbf{Longueur} : \{\{longueur\_message\}\} (court = 100-200 mots, développé = 200-400 mots).
+\end{enumerate}
+\end{quote}
+
+\newpage
+
+% ==================== SECTION 4 ====================
+\section{Variantes selon la catégorie du logiciel}
+
+Le tableau suivant indique les instructions complémentaires à ajouter au prompt de base, en fonction de la colonne \texttt{\{\{categorie\_produit\}\}}.
+
+\begin{longtable}{|p{3cm}|p{11cm}|}
+\hline
+\rowcolor{primaryblue}
+\textcolor{white}{\textbf{Catégorie}} & \textcolor{white}{\textbf{Instructions supplémentaires pour le prompt}} \\
+\hline
+\endfirsthead
+\hline
+\rowcolor{primaryblue}
+\textcolor{white}{\textbf{Catégorie}} & \textcolor{white}{\textbf{Instructions supplémentaires pour le prompt}} \\
+\hline
+\endhead
+\textbf{ERP / Gestion} & Insister sur la réduction des coûts administratifs, la conformité (normes OHADA, fiscalité), la sécurisation des données (clôture informatique, invariants), et la traçabilité des opérations. Mettre en avant la baisse des stocks et des délais de facturation. \\
+\hline
+\textbf{Sécurité / Risques} & Insister sur les menaces réelles (fraude, vols, accidents, départs de ressources). Mettre en avant le « pack minimal relatif au risque RH » et les mécanismes de détection de fraudes. Souligner l'importance de la cartographie des risques et des audits. \\
+\hline
+\textbf{Dédoublonnage (MsDD)} & Accentuer les conséquences des doublons (falsification des statistiques, paiements indus, désorganisation des stocks, image de marque). Mettre en avant la détection sémantique, la flexibilité de comparaison et l'affichage structuré des résultats. \\
+\hline
+\textbf{Framework / No-code (MDAL)} & Insister sur la rapidité de développement (réduction de 90\% des délais), la réduction de la maintenance (80\%), l'indépendance technologique (multi-bases de données, multi-OS), la Business Intelligence intégrée, et la sécurité (OWASP). Mentionner le « no-code/low-code » et la génération d'applications en 2 heures. \\
+\hline
+\textbf{Tracking / Logistique (Nexus++)} & Mettre en avant le cas d'usage concret (Douane camerounaise : réduction des délais de transit de 90 jours à moins de 7 jours). Souligner l'impact sur la sécurisation des recettes (milliards de FCFA) et la géolocalisation en temps réel. \\
+\hline
+\textbf{Gestion métier spécifique} & Adapter au domaine (ex: Gestion hospitalière → prise en charge complexe, tiers payeurs, quotes-parts ; Gestion scolaire → assiduité, notes sécurisées, communication parents). Mettre en avant la promesse de rentabilité ou de réduction des files d'attente. \\
+\hline
+\end{longtable}
+
+\newpage
+
+% ==================== SECTION 5 ====================
+\section{Variantes selon la durée souhaitée}
+
+\subsection{Prompt pour durée courte (15s)}
+\begin{quote}
+\small
+\textbf{Instruction complémentaire :} \\
+Le script doit être ultra-synthétique (environ 25 mots). Structure :
+- Accroche (3 mots max).
+- Problème (1 phrase).
+- Solution + bénéfice (1 phrase).
+- CTA (1 phrase courte).
+
+Supprime tout élément non essentiel. La preuve chiffrée et le témoignage ne sont mentionnés que s'ils tiennent en 5 mots.
+\end{quote}
+
+\subsection{Prompt pour durée moyenne (30s)}
+\begin{quote}
+\small
+\textbf{Instruction complémentaire :} \\
+Le script doit suivre la structure standard (accroche → problème → solution/preuve → CTA). Environ 50 mots. Peut inclure une preuve chiffrée et un élément différenciant.
+\end{quote}
+
+\subsection{Prompt pour durée longue (60s)}
+\begin{quote}
+\small
+\textbf{Instruction complémentaire :} \\
+Le script peut être plus développé (environ 100 mots). Structure :
+- Accroche (2 phrases).
+- Contexte et problème (3-4 phrases).
+- Solution détaillée avec bénéfices (3-4 phrases).
+- Preuve et/ou témoignage (2-3 phrases).
+- CTA (1-2 phrases).
+
+Convient pour LinkedIn et les formats longs Facebook. Le témoignage client est fortement recommandé si disponible.
+\end{quote}
+
+\newpage
+
+% ==================== SECTION 6 ====================
+\section{Exemples complets d'application}
+
+\subsection{Exemple 1 : MS Gestion Commerciale → TikTok 15s}
+\subsubsection*{Données d'entrée (extrait du tableau Excel)}
+\begin{verbatim}
+nom_produit: MS Gestion Commerciale
+probleme: Vous perdez des heures à ressaisir manuellement vos factures ?
+solution: MS Gestion Commerciale automatise votre cycle de vente.
+benefice: Réduisez vos coûts administratifs de 30%.
+preuve: Baisse des coûts de stock et de facturation.
+cta: Essayez gratuitement.
+plateforme: TikTok
+duree: 15
+categorie_produit: ERP
+ton: Dynamique
+\end{verbatim}
+
+\subsubsection*{Prompt final généré par le système}
+\begin{quote}
+\small
+\textbf{Instruction IA :} \\
+En tant qu'expert en marketing vidéo pour logiciels B2B, génère un script de voix-off pour une vidéo TikTok promouvant MS Gestion Commerciale. Utilise strictement les informations suivantes : ...
+
+\textbf{Instructions complémentaires :} Pour la plateforme TikTok, adapte le script comme suit : l'accroche doit être une question ou un constat choc, formulée en moins de 3 mots, placée dans la première demi-seconde. Rythme : chaque phrase doit durer maximum 2 secondes. Le problème doit être exposé en 1 phrase percutante. La solution doit être présentée en 1 phrase, avec un visuel fort. Le CTA doit être intégré à la fin, sur 2 secondes, et inviter à la fois à l'action commerciale et à l'interaction (suivre, commenter). Ne dépasse pas 15 secondes.
+
+\textbf{Structure imposée :} 1. Accroche (constat choc). 2. Description du problème. 3. Présentation de la solution et du bénéfice. 4. Appel à l'action.
+
+\textbf{Instructions complémentaires (durée courte) :} Le script doit être ultra-synthétique (environ 25 mots). Supprime tout élément non essentiel. La preuve chiffrée et le témoignage ne sont mentionnés que s'ils tiennent en 5 mots.
+\end{quote}
+
+\subsubsection*{Script généré (exemple attendu)}
+\begin{quote}
+\small
+« Factures manuelles ? Fini. \newline
+Elles vous prennent des heures et génèrent des erreurs. \newline
+MS Gestion Commerciale automatise tout, de la facturation au stock. \newline
+Réduisez vos coûts de 30\%. \newline
+Essayez gratuitement, lien en bio ! »
+\end{quote}
+
+\newpage
+
+\subsection{Exemple 2 : MDAL Framework → LinkedIn 60s}
+\subsubsection*{Données d'entrée}
+\begin{verbatim}
+nom_produit: MDAL Framework
+probleme: Le développement d'applications métier est long et coûteux.
+solution: MDAL génère des applications multi-interfaces en moins de 2h sans écrire de code.
+benefice: Réduisez de 90% vos délais de développement.
+preuve: - 90% de réduction des délais, -80% de maintenance, +50% de productivité de saisie.
+temoignage: "MDAL a transformé notre façon de développer" - Client.
+differentiant: Framework no-code, indépendant des bases de données et OS.
+cta: Découvrez la démo.
+plateforme: LinkedIn
+duree: 60
+categorie_produit: Framework
+ton: Pro
+\end{verbatim}
+
+\subsubsection*{Prompt final (extrait) – spécialement pour la légende LinkedIn}
+\begin{quote}
+\small
+\textbf{Instruction spécifique pour LinkedIn (légende) :} \\
+La légende est un élément crucial sur LinkedIn. Elle doit être rédigée comme un véritable post professionnel. Respecte strictement les règles suivantes :
+
+\begin{enumerate}
+    \item Accroche (140 à 210 caractères maximum) : Les premiers caractères doivent constituer une phrase percutante qui donne envie de cliquer sur « voir plus ». Exemple : « Et si vous pouviez réduire de 90\% vos délais de développement ? »
+    \item Structure : Accroche → contexte (1 paragraphe) → problème (1 paragraphe) → solution et bénéfice avec preuve (1-2 paragraphes) → appel à l'action conversationnel.
+    \item Interdictions formelles : aucun lien externe dans le corps, pas de formules génériques, pas d'incitation artificielle (« Commentez OUI »).
+    \item Encouragements : paragraphes courts, retours à la ligne fréquents, émojis très limités, terminer par une question ouverte.
+    \item Hashtags : maximum 3, en fin de message.
+\end{enumerate}
+\end{quote}
+
+\subsubsection*{Légende LinkedIn générée (exemple attendu)}
+\begin{quote}
+\small
+\textbf{Et si vous pouviez réduire de 90\% vos délais de développement ?}
+
+\vspace{0.2cm}
+Le développement d'applications métier est souvent un gouffre financier et temporel. Les équipes passent des mois à coder des fonctionnalités qui pourraient être standardisées.
+
+\vspace{0.2cm}
+Chez Megasoft, nous avons conçu MDAL, un framework no-code qui génère des applications multi-interfaces en moins de 2 heures, sans écrire une ligne de code.
+
+\vspace{0.2cm}
+Les résultats parlent d'eux-mêmes : -90\% de délais de développement, -80\% de maintenance, +50\% de productivité de saisie. Et tout cela en restant indépendant de votre base de données et de votre système d'exploitation.
+
+\vspace{0.2cm}
+\emph{« MDAL a transformé notre façon de développer »} – retour d'un client.
+
+\vspace{0.2cm}
+Et vous, combien de temps perdez-vous dans vos projets de développement ?
+
+\vspace{0.2cm}
+\#NoCode \#Développement \#Productivité
+\end{quote}
+
+\newpage
+
+\subsection{Exemple 3 : MsDD Double Detector → Facebook 30s}
+\subsubsection*{Données d'entrée}
+\begin{verbatim}
+nom_produit: MsDD - Megasoft Double Detector
+probleme: Les doublons dans vos bases de données faussent vos décisions et coûtent cher.
+solution: MsDD détecte et corrige automatiquement les doublons sémantiques en quelques secondes.
+benefice: Éliminez les erreurs de paiement et les désorganisations de stock.
+preuve: Traitement de millions de lignes en quelques secondes.
+cta: Demandez un audit gratuit.
+plateforme: Facebook
+duree: 30
+categorie_produit: Dédoublonnage
+ton: Rassurant
+\end{verbatim}
+
+\subsubsection*{Légende Facebook générée (exemple attendu)}
+\begin{quote}
+\small
+Et si vos données vous mentaient ?
+
+\vspace{0.2cm}
+Les doublons dans vos bases de données, ce n'est pas juste un problème technique. C'est un problème financier et décisionnel. Doublons de clients, doublons de stocks, doublons de fournisseurs... les conséquences sont réelles : paiements indus, prévisions faussées, image de marque détériorée.
+
+\vspace{0.2cm}
+Avec MsDD, notre outil de dédoublonnage sémantique, vous traitez des millions de lignes en quelques secondes. Fini les données incohérentes.
+
+\vspace{0.2cm}
+Vous aussi, vous avez des doublons qui vous coûtent cher ? Demandez un audit gratuit dès maintenant !
+
+\vspace{0.2cm}
+\#Dédoublonnage \#Données \#Productivité
+\end{quote}
+
+\newpage
+
+
+% ==================== SECTION 7 ====================
+\section{Annexes}
+
+\subsection{Annexe A : Tableau de correspondance des variables}
+\begin{center}
+\begin{tabularx}{0.9\textwidth}{|>{\ttfamily\small}l|X|>{\ttfamily\small}l|}
+\hline
+\rowcolor{primaryblue}
+\textcolor{white}{\textbf{Variable dans le prompt}} & \textcolor{white}{\textbf{Description}} & \textcolor{white}{\textbf{Colonne Excel source}} \\
+\hline
+\{\{nom\_produit\}\} & Nom du logiciel & nom\_produit \\
+\{\{probleme\}\} & Problème rencontré & probleme\_resolu \\
+\{\{solution\}\} & Solution apportée & solution\_proposee \\
+\{\{benefice\}\} & Bénéfice principal & benefice\_principal \\
+\{\{preuve\}\} & Preuve chiffrée & preuve\_chiffree \\
+\{\{temoignage\}\} & Témoignage client & temoignage\_client \\
+\{\{differentiant\}\} & Élément différenciant & argument\_differenciant \\
+\{\{plateforme\}\} & Plateforme cible & plateforme\_cible \\
+\{\{duree\}\} & Durée souhaitée & duree\_souhaitee \\
+\{\{categorie\_produit\}\} & Catégorie logiciel & categorie\_produit \\
+\{\{ton\}\} & Ton souhaité & ton\_souhaite \\
+\{\{hashtags\}\} & Hashtags suggérés & hashtags\_suggeres \\
+\{\{cta\}\} & Appel à l'action & appel\_action \\
+\hline
+\end{tabularx}
+\end{center}
+
+\subsection{Annexe B : Checklist de validation d'un prompt avant envoi}
+Avant de soumettre un prompt final à l'IA, vérifier les points suivants :
+
+\begin{enumerate}
+    \item Toutes les variables \{\{...\}\} ont-elles été remplacées par des valeurs concrètes ?
+    \item La plateforme est-elle correctement prise en compte (duration, format, ton) ?
+    \item La catégorie du logiciel a-t-elle déclenché les instructions supplémentaires appropriées ?
+    \item La durée sélectionnée est-elle cohérente avec le nombre de phrases du script ?
+    \item Pour LinkedIn, la légende respecte-t-elle les règles spécifiques (accroche 140-210 caractères, pas de lien, paragraphes courts, question ouverte) ?
+    \item Aucune information externe non présente dans les données d'entrée n'a été ajoutée ?
+\end{enumerate}
+
+\subsection{Annexe C : Sources d'inspiration (documents Megasoft)}
+Ce document s'appuie sur les sources suivantes pour les exemples et les cas d'usage :
+\begin{itemize}
+    \item \texttt{Depliant\_MS\_GestCom10.pdf} – MS Gestion Commerciale
+    \item \texttt{Dépliant MDAL.pdf} – MDAL Framework
+    \item \texttt{Flyer\_commercial\_detection\_doublon.pdf} – MsDD
+    \item \texttt{Depliant\_risques.pdf} – Gestion des risques
+    \item \texttt{presentation\_megasoft\_logiciels\_francais\_\_succint\_3.0\_V3.pdf} – Nexus++ et autres
+\end{itemize}
+
+\newpage
+
+% ==================== CONCLUSION ====================
+\section*{Conclusion du Document 1}
+\addcontentsline{toc}{section}{Conclusion du Document 1}
+
+Le Document 1 fournit l'ensemble des templates de prompts paramétriques nécessaires à la génération de vidéos et légendes pour les logiciels Megasoft. Tous les templates sont conçus pour s'adapter dynamiquement en fonction des variables issues du tableau Excel, selon les règles de routage définies dans le Document 0.
+
+Les principales forces de cette approche sont :
+\begin{itemize}
+    \item \textbf{Généricité} : aucun contenu figé, tout est piloté par les données.
+    \item \textbf{Adaptabilité} : les instructions varient selon la plateforme, la catégorie et la durée.
+    \item \textbf{Cohérence} : la légende LinkedIn est traitée avec le niveau de détail requis par votre guide de conception.
+\end{itemize}
+
+Le document suivant (\textbf{Document 2}) traitera de la promotion des \textbf{formations}, avec une logique similaire mais un accent mis sur la transformation personnelle et professionnelle.
+
+\end{document}

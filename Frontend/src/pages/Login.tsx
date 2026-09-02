@@ -160,7 +160,7 @@ const Login = () => {
 
             {/* Footer avec mentions légales */}
             <footer className="text-center text-xs text-slate-400 max-w-md">
-                <p className="mb-2">&copy; 2024 Megasoft Inc. All rights reserved.</p>
+                <p className="mb-2">&copy; 2024 CamerFlow. Tous droits réservés.</p>
                 <div className="flex justify-center gap-2 mt-2">
                     <a href="#" className="text-slate-400 hover:text-slate-600 transition-colors duration-200">Confidentialité</a>
                     <span className="text-gray-300">•</span>

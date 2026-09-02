@@ -1,0 +1,738 @@
+"""
+Tests unitaires — VideoComposer
+================================
+
+Teste la composition multi-couches : fond (image ou dégradé), branding
+(voile + logo), et l'export MP4 final via la méthode `compose`.
+
+Lancer :
+    cd Backend && python -m pytest tests/test_video_composer.py -v
+
+Stratégie de mocking
+--------------------
+MoviePy, numpy et PIL ne sont pas nécessairement installés dans le venv
+de test. On injecte des stubs dans sys.modules AVANT d'importer VideoComposer
+pour éviter tout ImportError — même technique que celle utilisée pour
+google.generativeai et groq dans test_pipeline_v2_properties.py.
+"""
+
+import sys
+import os
+import io
+import types
+from unittest.mock import MagicMock, patch, call
+
+import pytest
+
+# ─── sys.path ────────────────────────────────────────────────────────────────
+
+sys.path.insert(0, os.path.join(os.path.dirname(__file__), ".."))
+
+
+# ─── Stubs pour les dépendances optionnelles ─────────────────────────────────
+
+def _stub_module(full_name: str) -> types.ModuleType:
+    """
+    Insère un stub vide dans sys.modules pour `full_name` s'il est absent.
+    Rattache aussi le sous-module en attribut sur le parent si celui-ci existe.
+    Retourne le module (stub ou existant).
+    """
+    if full_name in sys.modules:
+        return sys.modules[full_name]
+    mod = types.ModuleType(full_name)
+    sys.modules[full_name] = mod
+    if "." in full_name:
+        parent_name, attr = full_name.rsplit(".", 1)
+        parent = sys.modules.get(parent_name)
+        if parent is not None:
+            setattr(parent, attr, mod)
+    return mod
+
+
+def _make_clip_mock(name: str = "Clip", *, size=(1080, 1920)):
+    """
+    Crée un mock de clip MoviePy.
+    Expose les attributs/méthodes les plus utilisés avec un chaînage fluide.
+    """
+    mock = MagicMock(name=name)
+    mock.size = size
+    mock.duration = 5.0
+    mock.h = 50
+    mock.w = 200
+    for method in (
+        "set_opacity", "set_position", "set_start", "set_duration",
+        "fadein", "set_audio", "fx",
+    ):
+        getattr(mock, method).return_value = mock
+    mock.write_videofile.return_value = None
+    return mock
+
+
+def _setup_all_stubs():
+    """
+    Prépare tous les stubs nécessaires :
+    - moviepy / moviepy.editor / moviepy.video.fx.all
+    - numpy
+    - PIL / PIL.Image
+    """
+    # ── numpy stub ──
+    # Utiliser un MagicMock comme module numpy pour répondre à tout attribut
+    np_mod = MagicMock(name="numpy")
+    np_mod.__name__ = "numpy"
+    np_mod.__spec__ = None
+    # Attributs scalaires courants
+    np_mod.uint8 = "uint8"
+    np_mod.float32 = "float32"
+    np_mod.float64 = "float64"
+    np_mod.int32 = "int32"
+    np_mod.short = "short"
+    # Les appels de fonctions numpy retournent un MagicMock avec shape
+    fake_array = MagicMock(name="ndarray")
+    fake_array.shape = (1920, 1080, 3)
+    fake_array.dtype = "uint8"
+    fake_array.astype.return_value = fake_array
+    fake_array.copy.return_value = fake_array
+    fake_array.__getitem__ = MagicMock(return_value=fake_array)
+    fake_array.__setitem__ = MagicMock()
+    np_mod.array.return_value = fake_array
+    np_mod.zeros.return_value = fake_array
+    np_mod.linspace.return_value = fake_array
+    np_mod.broadcast_to.return_value = fake_array
+    sys.modules["numpy"] = np_mod
+
+    # ── PIL stub ──
+    pil_mod = _stub_module("PIL")
+    pil_image_mod = _stub_module("PIL.Image")
+
+    class _FakePILImage:
+        LANCZOS = 1
+
+        def __init__(self, size=(100, 100)):
+            self.width, self.height = size
+            self.size_attr = size
+
+        def convert(self, mode):
+            return self
+
+        def resize(self, size, resample=None):
+            return _FakePILImage(size)
+
+        def crop(self, box):
+            x0, y0, x1, y1 = box
+            return _FakePILImage((x1 - x0, y1 - y0))
+
+    pil_image_mod.open = MagicMock(return_value=_FakePILImage())
+    pil_image_mod.LANCZOS = _FakePILImage.LANCZOS
+    pil_mod.Image = pil_image_mod
+
+    # ── MoviePy stubs ──
+    def _make_image_clip(arr, *args, **kwargs):
+        shape = getattr(arr, "shape", (1920, 1080, 3))
+        h, w = shape[0], shape[1]
+        return _make_clip_mock("ImageClip", size=(w, h))
+
+    def _make_color_clip(size=(1080, 1920), color=(0, 0, 0), **kwargs):
+        return _make_clip_mock("ColorClip", size=size)
+
+    def _make_composite(clips, size=(1080, 1920), **kwargs):
+        return _make_clip_mock("CompositeVideoClip", size=size)
+
+    MockImageClip = MagicMock(name="ImageClip", side_effect=_make_image_clip)
+    MockColorClip = MagicMock(name="ColorClip", side_effect=_make_color_clip)
+    MockCompositeVideoClip = MagicMock(name="CompositeVideoClip", side_effect=_make_composite)
+    MockAudioFileClip = MagicMock(name="AudioFileClip", return_value=_make_clip_mock("AudioFileClip"))
+    MockTextClip = MagicMock(name="TextClip", side_effect=lambda *a, **kw: _make_clip_mock("TextClip"))
+
+    editor_mod = _stub_module("moviepy.editor")
+    editor_mod.ImageClip = MockImageClip
+    editor_mod.ColorClip = MockColorClip
+    editor_mod.CompositeVideoClip = MockCompositeVideoClip
+    editor_mod.AudioFileClip = MockAudioFileClip
+    editor_mod.TextClip = MockTextClip
+
+    moviepy_mod = _stub_module("moviepy")
+    moviepy_mod.editor = editor_mod
+
+    # moviepy.video and fx stubs (used in _build_text_layer)
+    moviepy_video = _stub_module("moviepy.video")
+    moviepy_video_fx = _stub_module("moviepy.video.fx")
+    moviepy_video_fx_all = _stub_module("moviepy.video.fx.all")
+    moviepy_video_fx_all.fadein = MagicMock(return_value=None)
+    moviepy_mod.video = moviepy_video
+    moviepy_video.fx = moviepy_video_fx
+    moviepy_video_fx.all = moviepy_video_fx_all
+
+    return {
+        "ImageClip": MockImageClip,
+        "ColorClip": MockColorClip,
+        "CompositeVideoClip": MockCompositeVideoClip,
+        "AudioFileClip": MockAudioFileClip,
+        "TextClip": MockTextClip,
+        "np": np_mod,
+        "pil_image": pil_image_mod,
+    }
+
+
+# Injecter les stubs AVANT d'importer video_composer
+_stubs = _setup_all_stubs()
+
+from app.services.video_composer import VideoComposer, VideoCompositionParams  # noqa: E402
+
+
+# ─── Helpers ─────────────────────────────────────────────────────────────────
+
+def make_storage_mock(url: str = "http://minio/pipeline/batches/b1/r1/video.mp4") -> MagicMock:
+    """Crée un StorageService mocké qui simule un upload réussi."""
+    mock = MagicMock()
+    mock.put_object.return_value = True
+    mock.get_object_url.return_value = url
+    return mock
+
+
+def make_valid_params(**overrides) -> VideoCompositionParams:
+    """Retourne des VideoCompositionParams valides avec valeurs par défaut."""
+    defaults = dict(
+        script="Voici un script de test pour la vidéo.",
+        legende="Légende de test",
+        timings=[{"word": "Voici", "offset_ms": 0, "duration_ms": 400}],
+        audio_url="http://minio/audio.mp3",
+        publication_type="video",
+        plateforme_cible="TikTok",
+        primary_color="#1a1a2e",
+        secondary_color="#16213e",
+        background_image_url=None,
+        logo_url=None,
+        branding_data=None,
+    )
+    defaults.update(overrides)
+    return VideoCompositionParams(**defaults)
+
+
+def _make_fake_png_bytes() -> bytes:
+    """Retourne des bytes PNG minimaux valides (1×1 pixel)."""
+    return (
+        b"\x89PNG\r\n\x1a\n"
+        b"\x00\x00\x00\rIHDR\x00\x00\x00\x01\x00\x00\x00\x01\x08\x02\x00\x00\x00"
+        b"\x90wS\xde\x00\x00\x00\x0cIDATx\x9cc\xf8\x0f\x00\x00\x01\x01\x00\x05"
+        b"\x18\xd8N\x00\x00\x00\x00IEND\xaeB`\x82"
+    )
+
+
+# ─────────────────────────────────────────────────────────────────────────────
+# Tests : _build_background
+# ─────────────────────────────────────────────────────────────────────────────
+
+class TestBuildBackground:
+    """Tests pour VideoComposer._build_background."""
+
+    def test_with_image_tiktok_returns_non_null_clip(self):
+        """
+        _build_background avec une image de fond pour TikTok doit retourner
+        un clip non-nul.
+        _Requirements: 7.2, 7.3
+        """
+        width, height = VideoComposer.RESOLUTIONS["TikTok"]  # (1080, 1920)
+
+        composer = VideoComposer()
+
+        with patch("httpx.Client") as MockClient:
+            mock_response = MagicMock()
+            mock_response.content = _make_fake_png_bytes()
+            mock_response.raise_for_status.return_value = None
+            mock_ctx = MagicMock()
+            mock_ctx.__enter__ = MagicMock(return_value=mock_ctx)
+            mock_ctx.__exit__ = MagicMock(return_value=False)
+            mock_ctx.get.return_value = mock_response
+            MockClient.return_value = mock_ctx
+
+            clip = composer._build_background(
+                width, height,
+                background_image_url="http://example.com/bg.png",
+                primary_color="#1a1a2e",
+                secondary_color="#16213e",
+            )
+
+        assert clip is not None, "_build_background doit retourner un clip non-nul"
+
+    def test_with_image_linkedin_returns_non_null_clip(self):
+        """
+        _build_background avec une image de fond pour LinkedIn doit retourner
+        un clip non-nul.
+        _Requirements: 7.2, 7.3
+        """
+        width, height = VideoComposer.RESOLUTIONS["LinkedIn"]  # (1920, 1080)
+
+        composer = VideoComposer()
+
+        with patch("httpx.Client") as MockClient:
+            mock_response = MagicMock()
+            mock_response.content = _make_fake_png_bytes()
+            mock_response.raise_for_status.return_value = None
+            mock_ctx = MagicMock()
+            mock_ctx.__enter__ = MagicMock(return_value=mock_ctx)
+            mock_ctx.__exit__ = MagicMock(return_value=False)
+            mock_ctx.get.return_value = mock_response
+            MockClient.return_value = mock_ctx
+
+            clip = composer._build_background(
+                width, height,
+                background_image_url="http://example.com/bg.png",
+                primary_color="#1a1a2e",
+                secondary_color="#16213e",
+            )
+
+        assert clip is not None, "_build_background (LinkedIn) doit retourner un clip non-nul"
+
+    def test_with_image_correct_resolution_used_per_platform(self):
+        """
+        Les constantes de résolution de VideoComposer correspondent aux
+        dimensions attendues pour chaque plateforme.
+        _Requirements: 7.3
+        """
+        assert VideoComposer.RESOLUTIONS["TikTok"] == (1080, 1920)
+        assert VideoComposer.RESOLUTIONS["Facebook"] == (1080, 1920)
+        assert VideoComposer.RESOLUTIONS["LinkedIn"] == (1920, 1080)
+
+    def test_without_image_returns_non_null_clip(self):
+        """
+        _build_background sans image (dégradé) doit retourner un clip non-nul.
+        _Requirements: 7.2
+        """
+        composer = VideoComposer()
+        clip = composer._build_background(
+            1080, 1920,
+            background_image_url=None,
+            primary_color="#1a1a2e",
+            secondary_color="#16213e",
+        )
+        assert clip is not None, (
+            "_build_background sans image doit retourner un clip non-nul (dégradé)"
+        )
+
+    def test_without_image_does_not_call_httpx(self):
+        """
+        _build_background sans image ne doit PAS faire d'appel réseau.
+        _Requirements: 7.2
+        """
+        composer = VideoComposer()
+
+        with patch("httpx.Client") as MockClient:
+            composer._build_background(
+                1080, 1920,
+                background_image_url=None,
+                primary_color="#1a1a2e",
+                secondary_color="#16213e",
+            )
+            MockClient.assert_not_called()
+
+    def test_tiktok_is_portrait_format(self):
+        """TikTok doit utiliser le format portrait (largeur < hauteur)."""
+        w, h = VideoComposer.RESOLUTIONS["TikTok"]
+        assert h > w, f"TikTok doit être en portrait, got ({w}, {h})"
+
+    def test_linkedin_is_landscape_format(self):
+        """LinkedIn doit utiliser le format paysage (largeur > hauteur)."""
+        w, h = VideoComposer.RESOLUTIONS["LinkedIn"]
+        assert w > h, f"LinkedIn doit être en paysage, got ({w}, {h})"
+
+    def test_resolutions_constant_covers_all_platforms(self):
+        """
+        La constante RESOLUTIONS doit couvrir TikTok, Facebook et LinkedIn.
+        _Requirements: 7.3
+        """
+        assert "TikTok" in VideoComposer.RESOLUTIONS
+        assert "Facebook" in VideoComposer.RESOLUTIONS
+        assert "LinkedIn" in VideoComposer.RESOLUTIONS
+
+    def test_with_inaccessible_image_falls_back_to_gradient(self):
+        """
+        Si l'URL d'image est inaccessible, _build_background doit basculer
+        silencieusement vers le dégradé programmatique (pas d'exception).
+        _Requirements: 7.2
+        """
+        composer = VideoComposer()
+
+        with patch("httpx.Client") as MockClient:
+            import httpx as _httpx
+            mock_ctx = MagicMock()
+            mock_ctx.__enter__ = MagicMock(return_value=mock_ctx)
+            mock_ctx.__exit__ = MagicMock(return_value=False)
+            mock_ctx.get.side_effect = _httpx.RequestError("Connection refused")
+            MockClient.return_value = mock_ctx
+
+            # Ne doit pas lever d'exception
+            try:
+                clip = composer._build_background(
+                    1080, 1920,
+                    background_image_url="http://unreachable.example.com/bg.png",
+                    primary_color="#1a1a2e",
+                    secondary_color="#16213e",
+                )
+            except Exception as exc:
+                pytest.fail(
+                    f"_build_background avec image inaccessible a levé : {exc}"
+                )
+
+        assert clip is not None
+
+
+# ─────────────────────────────────────────────────────────────────────────────
+# Tests : _build_branding_overlay
+# ─────────────────────────────────────────────────────────────────────────────
+
+class TestBuildBrandingOverlay:
+    """Tests pour VideoComposer._build_branding_overlay."""
+
+    def test_without_logo_returns_clip_without_exception(self):
+        """
+        _build_branding_overlay avec logo_url=None doit retourner un clip
+        sans lever d'exception.
+        _Requirements: 7.4
+        """
+        composer = VideoComposer()
+        try:
+            clip = composer._build_branding_overlay(1080, 1920, logo_url=None)
+        except Exception as exc:
+            pytest.fail(
+                f"_build_branding_overlay(logo_url=None) a levé une exception "
+                f"inattendue : {exc}"
+            )
+        assert clip is not None, (
+            "_build_branding_overlay sans logo doit retourner un clip non-nul"
+        )
+
+    def test_without_logo_does_not_call_httpx(self):
+        """
+        Sans logo_url, aucun appel réseau ne doit être effectué.
+        _Requirements: 7.4
+        """
+        composer = VideoComposer()
+        with patch("httpx.Client") as MockClient:
+            composer._build_branding_overlay(1080, 1920, logo_url=None)
+            MockClient.assert_not_called()
+
+    def test_with_inaccessible_logo_does_not_raise(self):
+        """
+        Si le logo_url pointe vers une ressource inaccessible (erreur réseau),
+        la méthode ne doit pas lever d'exception.
+        _Requirements: 7.4
+        """
+        composer = VideoComposer()
+
+        with patch("httpx.Client") as MockClient:
+            import httpx as _httpx
+            mock_ctx = MagicMock()
+            mock_ctx.__enter__ = MagicMock(return_value=mock_ctx)
+            mock_ctx.__exit__ = MagicMock(return_value=False)
+            mock_ctx.get.side_effect = _httpx.RequestError("Connection refused")
+            MockClient.return_value = mock_ctx
+
+            try:
+                clip = composer._build_branding_overlay(
+                    1080, 1920, logo_url="http://unreachable.example.com/logo.png"
+                )
+            except Exception as exc:
+                pytest.fail(
+                    f"_build_branding_overlay avec logo inaccessible a levé : {exc}"
+                )
+
+        assert clip is not None
+
+    def test_with_logo_calls_httpx_client(self):
+        """
+        Avec un logo_url valide, la méthode doit tenter un téléchargement.
+        _Requirements: 7.4
+        """
+        composer = VideoComposer()
+
+        with patch("httpx.Client") as MockClient:
+            mock_response = MagicMock()
+            mock_response.content = _make_fake_png_bytes()
+            mock_response.raise_for_status.return_value = None
+            mock_ctx = MagicMock()
+            mock_ctx.__enter__ = MagicMock(return_value=mock_ctx)
+            mock_ctx.__exit__ = MagicMock(return_value=False)
+            mock_ctx.get.return_value = mock_response
+            MockClient.return_value = mock_ctx
+
+            clip = composer._build_branding_overlay(
+                1080, 1920, logo_url="http://example.com/logo.png"
+            )
+
+        MockClient.assert_called_once()
+        assert clip is not None
+
+    def test_overlay_does_not_raise_on_all_platforms(self):
+        """
+        _build_branding_overlay ne doit pas lever d'exception pour aucune
+        des plateformes supportées.
+        _Requirements: 7.4
+        """
+        composer = VideoComposer()
+        for platform, (w, h) in VideoComposer.RESOLUTIONS.items():
+            try:
+                clip = composer._build_branding_overlay(w, h, logo_url=None)
+                assert clip is not None, f"Clip None pour {platform}"
+            except Exception as exc:
+                pytest.fail(
+                    f"_build_branding_overlay a levé pour {platform}: {exc}"
+                )
+
+
+# ─────────────────────────────────────────────────────────────────────────────
+# Tests : format de sortie vidéo (compose) — mock complet
+# ─────────────────────────────────────────────────────────────────────────────
+
+class TestCompose:
+    """
+    Tests pour VideoComposer.compose.
+
+    Tous les appels système (httpx, storage, fichiers temporaires) sont mockés
+    pour tester uniquement la logique d'assemblage et le bon format du chemin
+    MinIO.
+
+    Note: compose() est une méthode synchrone (non-async).
+    """
+
+    def _run_compose(self, composer, params, batch_id, row_id, storage):
+        """Appel direct de compose() (synchrone)."""
+        return composer.compose(params, batch_id, row_id, storage)
+
+    def _make_compose_patches(self):
+        """
+        Retourne un dict de patches communs pour tous les tests de compose().
+        Isole les I/O (httpx, fichiers temporaires, os.remove).
+        """
+        import tempfile
+
+        # Préparer les mocks fichiers temporaires
+        fake_audio_path = "/tmp/fake_audio_test.mp3"
+        fake_video_path = "/tmp/fake_video_test.mp4"
+
+        return {
+            "fake_audio_path": fake_audio_path,
+            "fake_video_path": fake_video_path,
+        }
+
+    def test_compose_calls_storage_put_object_with_correct_minio_key(self):
+        """
+        compose() doit appeler storage_service.put_object avec la clé MinIO
+        pipeline/batches/{batch_id}/{row_id}/video.mp4.
+        _Requirements: 7.8
+        """
+        composer = VideoComposer()
+        storage = make_storage_mock()
+        params = make_valid_params()
+        batch_id = "batch-abc"
+        row_id = "row-xyz"
+        expected_key = f"pipeline/batches/{batch_id}/{row_id}/video.mp4"
+
+        with patch("httpx.Client") as MockClient, \
+             patch("tempfile.mkstemp") as mock_mkstemp, \
+             patch("os.fdopen") as mock_fdopen, \
+             patch("builtins.open") as mock_open, \
+             patch("os.path.exists", return_value=False), \
+             patch("os.remove"):
+
+            # Mock httpx.Client (utilisé pour l'audio)
+            mock_response = MagicMock()
+            mock_response.content = b"fake_mp3_data"
+            mock_response.raise_for_status.return_value = None
+            mock_http_ctx = MagicMock()
+            mock_http_ctx.__enter__ = MagicMock(return_value=mock_http_ctx)
+            mock_http_ctx.__exit__ = MagicMock(return_value=False)
+            mock_http_ctx.get.return_value = mock_response
+            MockClient.return_value = mock_http_ctx
+
+            # Mock tempfile.mkstemp → retourne (fd, path)
+            mock_mkstemp.side_effect = [
+                (10, "/tmp/fake_audio.mp3"),
+                (11, "/tmp/fake_video.mp4"),
+            ]
+
+            # Mock os.fdopen (écriture audio)
+            mock_fdopen_ctx = MagicMock()
+            mock_fdopen_ctx.__enter__ = MagicMock(return_value=mock_fdopen_ctx)
+            mock_fdopen_ctx.__exit__ = MagicMock(return_value=False)
+            mock_fdopen.return_value = mock_fdopen_ctx
+
+            # Mock open (lecture vidéo pour upload)
+            mock_file_ctx = MagicMock()
+            mock_file_ctx.__enter__ = MagicMock(return_value=mock_file_ctx)
+            mock_file_ctx.__exit__ = MagicMock(return_value=False)
+            mock_file_ctx.read.return_value = b"fake_video_bytes"
+            mock_open.return_value = mock_file_ctx
+
+            self._run_compose(composer, params, batch_id, row_id, storage)
+
+        storage.put_object.assert_called_once()
+        call_kwargs = storage.put_object.call_args
+        # Récupérer object_name quel que soit le mode d'appel
+        if call_kwargs.kwargs.get("object_name"):
+            object_name = call_kwargs.kwargs["object_name"]
+        elif call_kwargs[0]:
+            object_name = call_kwargs[0][0]
+        else:
+            object_name = None
+
+        assert object_name == expected_key, (
+            f"Clé MinIO incorrecte : attendu '{expected_key}', obtenu '{object_name}'"
+        )
+
+    def test_compose_returns_url_from_storage(self):
+        """
+        compose() doit retourner l'URL fournie par storage_service.get_object_url.
+        _Requirements: 7.8
+        """
+        expected_url = "http://minio/pipeline/batches/b1/r1/video.mp4"
+        composer = VideoComposer()
+        storage = make_storage_mock(url=expected_url)
+        params = make_valid_params()
+
+        with patch("httpx.Client") as MockClient, \
+             patch("tempfile.mkstemp") as mock_mkstemp, \
+             patch("os.fdopen") as mock_fdopen, \
+             patch("builtins.open") as mock_open, \
+             patch("os.path.exists", return_value=False), \
+             patch("os.remove"):
+
+            mock_response = MagicMock()
+            mock_response.content = b"fake_mp3"
+            mock_response.raise_for_status.return_value = None
+            mock_http_ctx = MagicMock()
+            mock_http_ctx.__enter__ = MagicMock(return_value=mock_http_ctx)
+            mock_http_ctx.__exit__ = MagicMock(return_value=False)
+            mock_http_ctx.get.return_value = mock_response
+            MockClient.return_value = mock_http_ctx
+
+            mock_mkstemp.side_effect = [
+                (10, "/tmp/audio.mp3"),
+                (11, "/tmp/video.mp4"),
+            ]
+
+            mock_fdopen_ctx = MagicMock()
+            mock_fdopen_ctx.__enter__ = MagicMock(return_value=mock_fdopen_ctx)
+            mock_fdopen_ctx.__exit__ = MagicMock(return_value=False)
+            mock_fdopen.return_value = mock_fdopen_ctx
+
+            mock_file_ctx = MagicMock()
+            mock_file_ctx.__enter__ = MagicMock(return_value=mock_file_ctx)
+            mock_file_ctx.__exit__ = MagicMock(return_value=False)
+            mock_file_ctx.read.return_value = b"fake_video"
+            mock_open.return_value = mock_file_ctx
+
+            url = self._run_compose(composer, params, "b1", "r1", storage)
+
+        assert url == expected_url, (
+            f"URL retournée incorrecte : attendu '{expected_url}', obtenu '{url}'"
+        )
+
+    def test_compose_minio_key_pattern_matches_spec(self):
+        """
+        La clé MinIO générée doit correspondre au pattern
+        pipeline/batches/{batch_id}/{row_id}/video.mp4 pour plusieurs
+        combinaisons de batch_id et row_id.
+        _Requirements: 7.8
+        """
+        test_cases = [
+            ("batch-001", "row-001"),
+            ("my-batch-123", "row-abc-456"),
+            ("b", "r"),
+        ]
+        for batch_id, row_id in test_cases:
+            composer = VideoComposer()
+            storage = make_storage_mock()
+            params = make_valid_params()
+
+            with patch("httpx.Client") as MockClient, \
+                 patch("tempfile.mkstemp") as mock_mkstemp, \
+                 patch("os.fdopen") as mock_fdopen, \
+                 patch("builtins.open") as mock_open, \
+                 patch("os.path.exists", return_value=False), \
+                 patch("os.remove"):
+
+                mock_response = MagicMock()
+                mock_response.content = b"mp3"
+                mock_response.raise_for_status.return_value = None
+                mock_http_ctx = MagicMock()
+                mock_http_ctx.__enter__ = MagicMock(return_value=mock_http_ctx)
+                mock_http_ctx.__exit__ = MagicMock(return_value=False)
+                mock_http_ctx.get.return_value = mock_response
+                MockClient.return_value = mock_http_ctx
+
+                mock_mkstemp.side_effect = [(10, "/tmp/a.mp3"), (11, "/tmp/v.mp4")]
+
+                mock_fdopen_ctx = MagicMock()
+                mock_fdopen_ctx.__enter__ = MagicMock(return_value=mock_fdopen_ctx)
+                mock_fdopen_ctx.__exit__ = MagicMock(return_value=False)
+                mock_fdopen.return_value = mock_fdopen_ctx
+
+                mock_file_ctx = MagicMock()
+                mock_file_ctx.__enter__ = MagicMock(return_value=mock_file_ctx)
+                mock_file_ctx.__exit__ = MagicMock(return_value=False)
+                mock_file_ctx.read.return_value = b"vid"
+                mock_open.return_value = mock_file_ctx
+
+                self._run_compose(composer, params, batch_id, row_id, storage)
+
+            expected_key = f"pipeline/batches/{batch_id}/{row_id}/video.mp4"
+            call_kwargs = storage.put_object.call_args
+            object_name = (
+                call_kwargs.kwargs.get("object_name")
+                or (call_kwargs[0][0] if call_kwargs[0] else None)
+            )
+            assert object_name == expected_key, (
+                f"Clé MinIO incorrecte pour batch={batch_id} row={row_id} : "
+                f"attendu '{expected_key}', obtenu '{object_name}'"
+            )
+
+
+# ─────────────────────────────────────────────────────────────────────────────
+# Tests : VideoCompositionParams
+# ─────────────────────────────────────────────────────────────────────────────
+
+class TestVideoCompositionParams:
+    """Tests sur le dataclass VideoCompositionParams."""
+
+    def test_required_fields(self):
+        """VideoCompositionParams doit accepter les 6 champs obligatoires."""
+        params = VideoCompositionParams(
+            script="Script",
+            legende="Légende",
+            timings=[],
+            audio_url="http://audio.mp3",
+            publication_type="video",
+            plateforme_cible="TikTok",
+        )
+        assert params.script == "Script"
+        assert params.plateforme_cible == "TikTok"
+
+    def test_optional_fields_default_to_none(self):
+        """Les champs optionnels doivent avoir des valeurs par défaut sensées."""
+        params = VideoCompositionParams(
+            script="S", legende="L", timings=[],
+            audio_url="http://x", publication_type="video", plateforme_cible="TikTok",
+        )
+        assert params.background_image_url is None
+        assert params.logo_url is None
+        assert params.branding_data is None
+
+    def test_default_colors(self):
+        """Les couleurs par défaut doivent être celles spécifiées dans le design."""
+        params = VideoCompositionParams(
+            script="S", legende="L", timings=[],
+            audio_url="http://x", publication_type="video", plateforme_cible="TikTok",
+        )
+        assert params.primary_color == "#1a1a2e"
+        assert params.secondary_color == "#16213e"
+
+    def test_custom_colors_accepted(self):
+        """Les couleurs personnalisées doivent être acceptées."""
+        params = VideoCompositionParams(
+            script="S", legende="L", timings=[],
+            audio_url="http://x", publication_type="video", plateforme_cible="TikTok",
+            primary_color="#ff0000",
+            secondary_color="#00ff00",
+        )
+        assert params.primary_color == "#ff0000"
+        assert params.secondary_color == "#00ff00"

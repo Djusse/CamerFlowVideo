@@ -1,0 +1,179 @@
+/**
+ * ExcelUploadModalV2 — Modal d'upload Excel pour le Pipeline V2
+ *
+ * - Input <file accept=".xlsx,.xls">
+ * - POST /api/v1/pipeline/run (multipart/form-data)
+ * - On batch_id received → shows PipelineMonitor
+ * - Shows 422 validation errors (aucune ligne valide)
+ *
+ * Requirements: 1.9, 9.1, 15.1
+ */
+
+import { useState, useRef } from 'react';
+import { X, Upload, FileSpreadsheet, Loader2, AlertCircle } from 'lucide-react';
+import PipelineMonitor from './PipelineMonitor';
+import VideoPlayer from './VideoPlayer';
+
+interface ExcelUploadModalV2Props {
+  isOpen: boolean;
+  onClose: () => void;
+}
+
+export default function ExcelUploadModalV2({ isOpen, onClose }: ExcelUploadModalV2Props) {
+  const [file, setFile] = useState<File | null>(null);
+  const [batchId, setBatchId] = useState<string | null>(null);
+  const [loading, setLoading] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [viewingRow, setViewingRow] = useState<{ rowId: string; idVideo: string } | null>(null);
+  const inputRef = useRef<HTMLInputElement>(null);
+
+  if (!isOpen) return null;
+
+  const handleFile = (f: File | null) => {
+    setFile(f);
+    setError(null);
+    setBatchId(null);
+  };
+
+  const handleSubmit = async () => {
+    if (!file) return;
+    setLoading(true);
+    setError(null);
+    try {
+      const token = localStorage.getItem('token') ?? '';
+      const form = new FormData();
+      form.append('file', file);
+      const res = await fetch('/api/v1/pipeline/run', {
+        method: 'POST',
+        headers: { Authorization: `Bearer ${token}` },
+        body: form,
+      });
+      if (res.status === 400) {
+        setError('Format de fichier non supporté. Utilisez .xlsx ou .xls.');
+        return;
+      }
+      if (res.status === 422) {
+        const data = await res.json() as { detail?: string };
+        setError(data.detail ?? 'Aucune ligne valide trouvée dans le fichier.');
+        return;
+      }
+      if (!res.ok) throw new Error(`Erreur ${res.status}`);
+      const data = await res.json() as { batch_id: string };
+      setBatchId(data.batch_id);
+    } catch (e: unknown) {
+      setError(e instanceof Error ? e.message : 'Erreur lors du lancement du pipeline.');
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const handleClose = () => {
+    setFile(null);
+    setBatchId(null);
+    setError(null);
+    setViewingRow(null);
+    onClose();
+  };
+
+  return (
+    <div
+      className="fixed inset-0 bg-black/50 z-50 flex items-center justify-center p-4"
+      role="dialog"
+      aria-modal="true"
+      aria-label="Pipeline V2 — Import Excel"
+    >
+      <div className="bg-white dark:bg-gray-900 rounded-2xl shadow-2xl w-full max-w-3xl max-h-[90vh] overflow-y-auto">
+        {/* Header */}
+        <div className="flex items-center justify-between p-6 border-b border-gray-100 dark:border-gray-800">
+          <div className="flex items-center gap-3">
+            <FileSpreadsheet className="w-6 h-6 text-indigo-500" />
+            <div>
+              <h2 className="text-lg font-bold text-gray-900 dark:text-white">Pipeline V2 — Import Excel</h2>
+              <p className="text-sm text-gray-500 dark:text-gray-400">Importez votre fichier Excel pour lancer le pipeline</p>
+            </div>
+          </div>
+          <button
+            onClick={handleClose}
+            className="p-2 rounded-lg hover:bg-gray-100 dark:hover:bg-gray-800 text-gray-400 hover:text-gray-600 dark:hover:text-gray-200 transition-colors"
+            aria-label="Fermer"
+          >
+            <X className="w-5 h-5" />
+          </button>
+        </div>
+
+        <div className="p-6 space-y-5">
+          {!batchId ? (
+            <>
+              {/* File dropzone */}
+              <div
+                onClick={() => inputRef.current?.click()}
+                onDragOver={e => e.preventDefault()}
+                onDrop={e => { e.preventDefault(); handleFile(e.dataTransfer.files[0] ?? null); }}
+                className="border-2 border-dashed border-gray-200 dark:border-gray-700 rounded-xl p-8 flex flex-col items-center cursor-pointer hover:border-indigo-300 dark:hover:border-indigo-600 transition-colors"
+                role="button"
+                aria-label="Sélectionner un fichier Excel"
+                tabIndex={0}
+                onKeyDown={e => e.key === 'Enter' && inputRef.current?.click()}
+              >
+                <input
+                  ref={inputRef}
+                  type="file"
+                  accept=".xlsx,.xls"
+                  className="hidden"
+                  onChange={e => handleFile(e.target.files?.[0] ?? null)}
+                  aria-label="Fichier Excel"
+                />
+                <Upload className="w-8 h-8 text-gray-300 mb-3" />
+                {file ? (
+                  <div className="text-center">
+                    <p className="font-medium text-gray-900 dark:text-white">{file.name}</p>
+                    <p className="text-xs text-gray-400 mt-1">{(file.size / 1024).toFixed(1)} KB</p>
+                  </div>
+                ) : (
+                  <>
+                    <p className="font-medium text-gray-600 dark:text-gray-300">Glissez votre fichier ici</p>
+                    <p className="text-xs text-gray-400 mt-1">ou cliquez pour sélectionner (.xlsx, .xls)</p>
+                  </>
+                )}
+              </div>
+
+              {/* Error */}
+              {error && (
+                <div className="flex items-start gap-2 px-4 py-3 bg-red-50 dark:bg-red-900/20 text-red-700 dark:text-red-400 rounded-lg text-sm" role="alert">
+                  <AlertCircle className="w-4 h-4 flex-shrink-0 mt-0.5" />
+                  {error}
+                </div>
+              )}
+
+              {/* Submit */}
+              <button
+                onClick={() => void handleSubmit()}
+                disabled={!file || loading}
+                className="w-full py-3 px-6 bg-indigo-600 hover:bg-indigo-700 disabled:bg-indigo-300 dark:disabled:bg-indigo-800 text-white font-bold rounded-xl transition-all flex items-center justify-center gap-2"
+                aria-disabled={!file || loading}
+              >
+                {loading ? (
+                  <><Loader2 className="w-4 h-4 animate-spin" /> Lancement en cours...</>
+                ) : (
+                  <><FileSpreadsheet className="w-4 h-4" /> Lancer le pipeline</>
+                )}
+              </button>
+            </>
+          ) : (
+            <PipelineMonitor
+              batchId={batchId}
+              onVideoView={(rowId, idVideo) => setViewingRow({ rowId, idVideo })}
+            />
+          )}
+        </div>
+      </div>
+      {viewingRow && (
+        <VideoPlayer
+          rowId={viewingRow.rowId}
+          idVideo={viewingRow.idVideo}
+          onClose={() => setViewingRow(null)}
+        />
+      )}
+    </div>
+  );
+}

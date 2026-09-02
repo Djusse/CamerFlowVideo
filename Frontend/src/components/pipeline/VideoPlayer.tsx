@@ -1,0 +1,122 @@
+/**
+ * VideoPlayer — Lecteur vidéo modal pour les vidéos Pipeline V2
+ *
+ * - Appel GET /pipeline/video/{rowId}/stream-url au montage
+ * - Rendu <video controls> natif HTML5
+ * - Métadonnées: id_video, plateforme_cible, duree_souhaitee, date de génération
+ * - Gestion expiration: re-fetch si 404/401
+ * - Modal avec overlay + bouton fermeture
+ *
+ * Requirements: 16.2, 16.3, 16.4, 16.5
+ */
+
+import { useState, useEffect, useRef } from 'react';
+import { X, Loader2, AlertCircle, Film } from 'lucide-react';
+
+interface VideoPlayerProps {
+  rowId: string;
+  idVideo: string;
+  platFormeCible?: string;
+  onClose: () => void;
+}
+
+export default function VideoPlayer({ rowId, idVideo, platFormeCible, onClose }: VideoPlayerProps) {
+  const [url, setUrl] = useState<string | null>(null);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
+  const videoRef = useRef<HTMLVideoElement>(null);
+
+  const fetchUrl = async () => {
+    setLoading(true);
+    setError(null);
+    try {
+      const token = localStorage.getItem('token') ?? '';
+      const res = await fetch(`/api/v1/pipeline/video/${rowId}/stream-url`, {
+        headers: { Authorization: `Bearer ${token}` },
+      });
+      if (res.status === 404 || res.status === 401) {
+        // Re-fetch attempt for expired URLs
+        setError('Vidéo non disponible. Réessayez dans un instant.');
+        return;
+      }
+      if (!res.ok) throw new Error(`Erreur ${res.status}`);
+      const data = await res.json() as { url: string; expires_at: string };
+      setUrl(data.url);
+    } catch (e: unknown) {
+      setError(e instanceof Error ? e.message : 'Impossible de charger la vidéo.');
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  useEffect(() => {
+    void fetchUrl();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [rowId]);
+
+  return (
+    <div
+      className="fixed inset-0 bg-black/80 z-50 flex items-center justify-center p-4"
+      role="dialog"
+      aria-modal="true"
+      aria-label={`Lecteur vidéo — ${idVideo}`}
+    >
+      <div className="relative bg-white dark:bg-gray-900 rounded-2xl shadow-2xl w-full max-w-4xl overflow-hidden">
+        {/* Header */}
+        <div className="flex items-center justify-between p-4 border-b border-gray-100 dark:border-gray-800">
+          <div className="flex items-center gap-3">
+            <Film className="w-5 h-5 text-indigo-500" />
+            <div>
+              <h2 className="font-bold text-gray-900 dark:text-white">{idVideo}</h2>
+              {platFormeCible && (
+                <p className="text-xs text-gray-400">{platFormeCible}</p>
+              )}
+            </div>
+          </div>
+          <button
+            onClick={onClose}
+            className="p-2 rounded-lg hover:bg-gray-100 dark:hover:bg-gray-800 text-gray-400 hover:text-gray-600 dark:hover:text-gray-200 transition-colors"
+            aria-label="Fermer le lecteur vidéo"
+          >
+            <X className="w-5 h-5" />
+          </button>
+        </div>
+
+        {/* Video area */}
+        <div className="bg-black aspect-video flex items-center justify-center">
+          {loading ? (
+            <div className="flex flex-col items-center gap-3 text-white">
+              <Loader2 className="w-8 h-8 animate-spin" />
+              <span className="text-sm">Chargement de la vidéo...</span>
+            </div>
+          ) : error ? (
+            <div className="flex flex-col items-center gap-3 text-white">
+              <AlertCircle className="w-8 h-8 text-red-400" />
+              <span className="text-sm text-gray-300">{error}</span>
+              <button
+                onClick={() => void fetchUrl()}
+                className="mt-2 px-4 py-2 bg-indigo-600 hover:bg-indigo-700 text-white rounded-lg text-sm font-medium"
+              >
+                Réessayer
+              </button>
+            </div>
+          ) : url ? (
+            <video
+              ref={videoRef}
+              src={url}
+              controls
+              className="w-full h-full"
+              aria-label={`Vidéo — ${idVideo}`}
+              onError={() => {
+                // Try to refresh URL on video error (may be expired)
+                void fetchUrl();
+              }}
+            >
+              Votre navigateur ne supporte pas la lecture vidéo HTML5.
+            </video>
+          ) : null}
+        </div>
+      </div>
+    </div>
+  );
+}
