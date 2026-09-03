@@ -1,0 +1,4 @@
+# file: /home/delta/Stage/projet/CamerFlow/CamerFlowVideo/Backend/app/api/v1/endpoints/json2video.py
+# hypothesis_version: 6.167.1
+
+[100, 120, 404, 500, '/generate', '/voices', 'FAILED', 'MINIO_BUCKET', 'PROCESSING', 'Projet non trouvé', 'READY', 'completed', 'done', 'error', 'failed', 'finished', 'fr-FR-DeniseNeural', 'full-hd', 'high', 'json2video', 'movie', 'processing', 'project', 'sora', 'status', 'success', 'unknown', 'url', 'videos', 'voices']

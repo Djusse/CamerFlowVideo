@@ -38,6 +38,8 @@ import Logs from './pages/Logs';
 import Settings from './pages/Settings';
 import SocialMedia from './pages/SocialMedia';
 import ProjectWorkspace from './pages/ProjectWorkspace';
+import TemplatesPage from './pages/TemplatesPage';
+import BrandingPage from './pages/BrandingPage';
 
 // Import des pages d'historique
 import ScriptHistory from './pages/ScriptHistory';
@@ -96,6 +98,8 @@ function App() {
                 <Route path="/logs" element={<Logs />} />
                 <Route path="/social" element={<SocialMedia />} />
                 <Route path="/settings" element={<Settings />} />
+                <Route path="/templates" element={<TemplatesPage />} />
+                <Route path="/branding" element={<BrandingPage />} />
                 
                 {/* Gestion des projets */}
                 <Route path="/projects" element={<Navigate to="/dashboard" replace />} />

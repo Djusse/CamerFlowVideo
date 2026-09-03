@@ -1,0 +1,4 @@
+# file: /home/delta/Stage/projet/CamerFlow/CamerFlowVideo/Backend/app/schemas/monitor.py
+# hypothesis_version: 6.167.1
+
+['CRITICAL', 'ERROR', 'INFO', 'WARNING', 'degraded', 'down', 'operational']

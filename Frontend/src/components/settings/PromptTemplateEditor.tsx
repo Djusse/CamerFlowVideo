@@ -31,38 +31,21 @@ interface PromptTemplate {
   updated_at: string | null;
 }
 
-// ─── API helpers ─────────────────────────────────────────────────────────────
-
-const API_BASE = '/api/v1/prompt-templates';
+import api from '../../api/axios';
 
 async function fetchTemplates(): Promise<PromptTemplate[]> {
-  const token = localStorage.getItem('token') || '';
-  const res = await fetch(API_BASE + '/', {
-    headers: { Authorization: `Bearer ${token}` },
-  });
-  if (!res.ok) throw new Error('Erreur chargement templates');
-  return res.json();
+  const res = await api.get('/prompt-templates/');
+  return res.data;
 }
 
 async function saveTemplate(id: string, body: string): Promise<PromptTemplate> {
-  const token = localStorage.getItem('token') || '';
-  const res = await fetch(`${API_BASE}/${id}`, {
-    method: 'PATCH',
-    headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
-    body: JSON.stringify({ body }),
-  });
-  if (!res.ok) throw new Error('Erreur sauvegarde template');
-  return res.json();
+  const res = await api.patch(`/prompt-templates/${id}`, { body });
+  return res.data;
 }
 
 async function resetTemplate(id: string): Promise<PromptTemplate> {
-  const token = localStorage.getItem('token') || '';
-  const res = await fetch(`${API_BASE}/${id}/reset`, {
-    method: 'POST',
-    headers: { Authorization: `Bearer ${token}` },
-  });
-  if (!res.ok) throw new Error('Erreur réinitialisation template');
-  return res.json();
+  const res = await api.post(`/prompt-templates/${id}/reset`);
+  return res.data;
 }
 
 // ─── Variable highlighting ────────────────────────────────────────────────────
@@ -93,28 +76,49 @@ function HighlightedPreview({ text }: { text: string }) {
 
 // ─── Available variables reference ───────────────────────────────────────────
 
+// 32 variables Document 0 (+ alias formation)
 const AVAILABLE_VARS = [
-  { name: 'nom_produit', desc: 'Nom du produit/service' },
-  { name: 'probleme_resolu', desc: 'Problème résolu par le produit' },
-  { name: 'solution_proposee', desc: 'Solution proposée' },
-  { name: 'benefice_principal', desc: 'Bénéfice principal' },
-  { name: 'appel_action', desc: 'Appel à l\'action' },
-  { name: 'plateforme_cible', desc: 'Plateforme de publication' },
-  { name: 'duree_souhaitee', desc: 'Durée souhaitée (sec)' },
-  { name: 'type_contenu', desc: 'Type de contenu' },
-  { name: 'categorie_produit', desc: 'Catégorie du produit' },
-  { name: 'categorie_formation', desc: 'Catégorie de formation' },
-  { name: 'projet_marquant', desc: 'Projet marquant' },
-  { name: 'client_projet', desc: 'Client du projet' },
-  { name: 'probleme_client', desc: 'Problème client' },
-  { name: 'resultat_obtenu', desc: 'Résultat obtenu' },
-  { name: 'url_image_illustration', desc: 'URL image d\'illustration' },
+  { name: 'id_video', desc: 'Identifiant unique de la publication' },
+  { name: 'type_contenu', desc: 'Type de contenu (logiciel, formation, branding_*, educatif)' },
+  { name: 'type_publication', desc: 'Format : video ou message_linkedin' },
+  { name: 'plateforme', desc: 'Plateforme cible (alias → plateforme_cible)' },
+  { name: 'duree', desc: 'Durée souhaitée en secondes (alias → duree_souhaitee)' },
+  { name: 'nom_produit', desc: 'Nom de l\'offre / produit / entité' },
+  { name: 'probleme', desc: 'Problème rencontré (alias → probleme_resolu)' },
+  { name: 'solution', desc: 'Solution proposée (alias → solution_proposee)' },
+  { name: 'benefice', desc: 'Bénéfice principal (alias → benefice_principal)' },
+  { name: 'preuve', desc: 'Preuve chiffrée (alias → preuve_chiffree)' },
+  { name: 'temoignage', desc: 'Citation client (alias → temoignage_client)' },
+  { name: 'differentiant', desc: 'Élément différenciant (alias → argument_differenciant)' },
+  { name: 'categorie_produit', desc: 'Catégorie du logiciel (ERP, Framework…)' },
+  { name: 'categorie_formation', desc: 'Catégorie de formation (Technique, Management…)' },
+  { name: 'longueur_message', desc: 'Longueur message LinkedIn (court / développé)' },
+  { name: 'ton', desc: 'Ton souhaité (alias → ton_souhaite)' },
+  { name: 'hashtags', desc: 'Hashtags suggérés (alias → hashtags_suggeres)' },
+  { name: 'image_url', desc: 'URL illustration (alias → url_image_illustration)' },
+  { name: 'date_pub', desc: 'Date de publication (alias → date_publication)' },
+  { name: 'cta', desc: 'Appel à l\'action (alias → appel_action)' },
+  { name: 'formateur', desc: 'Nom et expertise du formateur (formation)' },
+  { name: 'nom_formation', desc: 'Nom de la formation (alias → nom_produit)' },
+  { name: 'transformation', desc: 'Transformation attendue (alias → solution_proposee)' },
+  { name: 'nom_entreprise', desc: 'Nom de l\'entreprise (branding)' },
+  { name: 'mission', desc: 'Mission de l\'entreprise (branding)' },
+  { name: 'valeur_ajoutee', desc: 'Valeur ajoutée / différenciation (branding)' },
+  { name: 'nom_dirigeant', desc: 'Nom du dirigeant (branding équipe)' },
+  { name: 'fonction_dirigeant', desc: 'Fonction du dirigeant (branding équipe)' },
+  { name: 'parcours_dirigeant', desc: 'Parcours et expertises du dirigeant' },
+  { name: 'projet_marquant', desc: 'Projet emblématique (branding projet)' },
+  { name: 'client_projet', desc: 'Client du projet (branding projet)' },
+  { name: 'probleme_client', desc: 'Problème initial du client (branding projet)' },
+  { name: 'resultat_obtenu', desc: 'Résultat chiffré du projet (branding projet)' },
+  { name: 'sujet_educatif', desc: 'Sujet du teaser éducatif (educatif)' },
+  { name: 'message_educatif', desc: 'Message clé du contenu éducatif (educatif)' },
 ];
 
 const CATEGORY_LABELS: Record<string, string> = {
-  doc1: 'Document 1 — Logiciel',
-  doc2: 'Document 2 — Formation',
-  doc3: 'Document 3 — Branding/Éducatif',
+  doc1: 'Logiciel',
+  doc2: 'Formation',
+  doc3: 'Branding & Éducatif',
 };
 
 // ─── Main component ───────────────────────────────────────────────────────────
@@ -133,6 +137,8 @@ export default function PromptTemplateEditor() {
   // Filters
   const [filterCategory, setFilterCategory] = useState<string>('all');
   const [filterPlatform, setFilterPlatform] = useState<string>('all');
+  const [filterContentType, setFilterContentType] = useState<string>('all');
+  const [filterPublicationType, setFilterPublicationType] = useState<string>('all');
 
   const showMessage = (text: string, ok: boolean) => {
     setMessage({ text, ok });
@@ -192,10 +198,26 @@ export default function PromptTemplateEditor() {
 
   const categories = ['all', ...Array.from(new Set(templates.map(t => t.category)))];
   const platforms = ['all', ...Array.from(new Set(templates.map(t => t.platform)))];
+  const contentTypes = ['all', ...Array.from(new Set(templates.map(t => t.content_type)))];
+  const publicationTypes = ['all', ...Array.from(new Set(templates.map(t => t.publication_type)))];
+
+  const CONTENT_TYPE_LABELS: Record<string, string> = {
+    logiciel: 'Logiciel',
+    formation: 'Formation',
+    all: 'Tous types',
+  };
+
+  const PUBLICATION_TYPE_LABELS: Record<string, string> = {
+    video: 'Vidéo',
+    message_linkedin: 'Message LinkedIn',
+    all: 'Tous formats',
+  };
 
   const filtered = templates.filter(t => {
     if (filterCategory !== 'all' && t.category !== filterCategory) return false;
     if (filterPlatform !== 'all' && t.platform !== filterPlatform) return false;
+    if (filterContentType !== 'all' && t.content_type !== filterContentType) return false;
+    if (filterPublicationType !== 'all' && t.publication_type !== filterPublicationType) return false;
     return true;
   });
 
@@ -258,6 +280,36 @@ export default function PromptTemplateEditor() {
                     <option value="all">Toutes plateformes</option>
                     {platforms.filter(p => p !== 'all').map(p => (
                       <option key={p} value={p}>{p}</option>
+                    ))}
+                  </select>
+                </div>
+                <div>
+                  <label htmlFor="filter-content-type" className="sr-only">Filtrer par type de contenu</label>
+                  <select
+                    id="filter-content-type"
+                    value={filterContentType}
+                    onChange={e => setFilterContentType(e.target.value)}
+                    className="text-xs px-2 py-1.5 border border-gray-200 dark:border-gray-700 rounded-lg bg-white dark:bg-gray-800 text-gray-700 dark:text-gray-300 focus:ring-2 focus:ring-indigo-500/20"
+                    aria-label="Filtrer par type de contenu"
+                  >
+                    <option value="all">Tous types contenu</option>
+                    {contentTypes.filter(c => c !== 'all').map(c => (
+                      <option key={c} value={c}>{CONTENT_TYPE_LABELS[c] ?? c}</option>
+                    ))}
+                  </select>
+                </div>
+                <div>
+                  <label htmlFor="filter-publication-type" className="sr-only">Filtrer par type de publication</label>
+                  <select
+                    id="filter-publication-type"
+                    value={filterPublicationType}
+                    onChange={e => setFilterPublicationType(e.target.value)}
+                    className="text-xs px-2 py-1.5 border border-gray-200 dark:border-gray-700 rounded-lg bg-white dark:bg-gray-800 text-gray-700 dark:text-gray-300 focus:ring-2 focus:ring-indigo-500/20"
+                    aria-label="Filtrer par type de publication"
+                  >
+                    <option value="all">Tous types publication</option>
+                    {publicationTypes.filter(p => p !== 'all').map(p => (
+                      <option key={p} value={p}>{PUBLICATION_TYPE_LABELS[p] ?? p}</option>
                     ))}
                   </select>
                 </div>

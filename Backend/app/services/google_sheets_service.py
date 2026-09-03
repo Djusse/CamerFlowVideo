@@ -1,12 +1,9 @@
 """
-Service Google Sheets pour la lecture des données de contenu vidéo
-Remplace le service Excel batch pour une gestion collaborative via Google Sheets
+Service Google Sheets — lecture Document 0 (32 colonnes) pour Pipeline V2.
 """
 
-import os
-import re
 import logging
-from datetime import datetime, date
+import os
 from typing import List, Optional, Dict, Any
 from dataclasses import dataclass, field
 from sqlalchemy.orm import Session
@@ -21,59 +18,30 @@ try:
 except ImportError:
     GOOGLE_SHEETS_AVAILABLE = False
 
-from sqlalchemy import and_
 from app.core.config import settings
 from app.models.social_oauth import SocialOAuthConnection, SocialPost
 from app.models.video_version import VideoVersion
-from app.models.enums import VideoStatus, WorkflowStatus
+from app.models.enums import VideoStatus
+from app.services.excel_importer import ExcelImporter, ExcelRowV2
 
 logger = logging.getLogger(__name__)
 
-# ─── Configuration des colonnes Google Sheets ────────────────────────
-COLUMN_ALIASES = {
-    "script": ["script", "texte", "message", "contenu", "content"],
-    "date_publication": ["date_publication", "date", "publication_date", "date de publication"],
-    "heure_publication": ["heure_publication", "heure", "time", "publication_time", "heure de publication"],
-    "titre": ["titre", "title", "nom", "name", "sujet"],
-    "plateforme": ["plateforme", "platform", "réseau", "social", "destination"],
-    "format": ["format", "taille", "ratio", "dimension"]
-}
-
-PLATFORM_MAP = {
-    "linkedin": "LINKEDIN",
-    "tiktok": "TIKTOK",
-    "youtube": "YOUTUBE",
-}
-
-FORMAT_MAP = {
-    "landscape_hd":  "LANDSCAPE_HD",
-    "landscape_fhd": "LANDSCAPE_FHD",
-    "portrait_hd":   "PORTRAIT_HD",
-    "portrait_fhd":  "PORTRAIT_FHD",
-    "16:9":          "LANDSCAPE_HD",
-    "9:16":          "PORTRAIT_HD",
-}
-
-@dataclass
-class GoogleSheetsRow:
-    row_number: int
-    script: str
-    date_publication: Optional[str]   # ISO string YYYY-MM-DD ou date+time
-    heure_publication: Optional[str] = None # Heure brute HH:MM
-    titre: str = "Vidéo"
-    plateforme: str = "LINKEDIN"
-    format: str = "LANDSCAPE_HD"
-    warnings: List[str] = field(default_factory=list)
 
 @dataclass
 class GoogleSheetsParseResult:
-    rows: List[GoogleSheetsRow]
-    errors: List[str]
-    warnings: List[str]
-    total_rows: int
-    valid_rows: int
-    sheet_name: str
-    spreadsheet_id: str
+    """Résultat du parsing Google Sheets (schéma Document 0)."""
+    excel_rows: List[ExcelRowV2]
+    skipped_rows: List[dict] = field(default_factory=list)
+    errors: List[str] = field(default_factory=list)
+    warnings: List[str] = field(default_factory=list)
+    total_rows: int = 0
+    valid_rows: int = 0
+    sheet_name: str = ""
+    spreadsheet_id: str = ""
+
+    @property
+    def rows(self) -> List[ExcelRowV2]:
+        return self.excel_rows
 
 class GoogleSheetsService:
     """Service pour la communication avec Google Sheets API"""
@@ -210,9 +178,8 @@ class GoogleSheetsService:
         """
         if not service:
             return GoogleSheetsParseResult(
-                rows=[], errors=["Service Google Sheets non fourni"],
-                warnings=[], total_rows=0, valid_rows=0,
-                sheet_name="", spreadsheet_id=spreadsheet_id
+                excel_rows=[], errors=["Service Google Sheets non fourni"],
+                sheet_name="", spreadsheet_id=spreadsheet_id,
             )
         
         try:
@@ -228,9 +195,8 @@ class GoogleSheetsService:
             rows = result.get('values', [])
             if not rows:
                 return GoogleSheetsParseResult(
-                    rows=[], errors=["Aucune donnée trouvée dans la feuille"],
-                    warnings=[], total_rows=0, valid_rows=0,
-                    sheet_name="", spreadsheet_id=spreadsheet_id
+                    excel_rows=[], errors=["Aucune donnée trouvée dans la feuille"],
+                    sheet_name="", spreadsheet_id=spreadsheet_id,
                 )
             
             # Analyser les données
@@ -254,9 +220,8 @@ class GoogleSheetsService:
                         rows = result.get('values', [])
                         if not rows:
                             return GoogleSheetsParseResult(
-                                rows=[], errors=["Aucune donnée trouvée dans la feuille"],
-                                warnings=[], total_rows=0, valid_rows=0,
-                                sheet_name="", spreadsheet_id=spreadsheet_id
+                                excel_rows=[], errors=["Aucune donnée trouvée dans la feuille"],
+                                sheet_name="", spreadsheet_id=spreadsheet_id,
                             )
                         return self._parse_sheets_data(rows, spreadsheet_id, range_name)
             except Exception as refresh_err:
@@ -265,315 +230,88 @@ class GoogleSheetsService:
             error_msg = f"Erreur Google Sheets API: {e}"
             logger.error(error_msg)
             return GoogleSheetsParseResult(
-                rows=[], errors=[error_msg],
-                warnings=[], total_rows=0, valid_rows=0,
-                sheet_name="", spreadsheet_id=spreadsheet_id
+                excel_rows=[], errors=[error_msg],
+                sheet_name="", spreadsheet_id=spreadsheet_id,
             )
         except Exception as e:
             error_msg = f"Erreur inattendue: {e}"
             logger.error(error_msg)
             return GoogleSheetsParseResult(
-                rows=[], errors=[error_msg],
-                warnings=[], total_rows=0, valid_rows=0,
-                sheet_name="", spreadsheet_id=spreadsheet_id
+                excel_rows=[], errors=[error_msg],
+                sheet_name="", spreadsheet_id=spreadsheet_id,
             )
-    
-    def _parse_sheets_data(self, rows: List[List[str]], spreadsheet_id: str, range_name: str) -> GoogleSheetsParseResult:
-        """Analyse les données de Google Sheets et extrait les lignes valides"""
-        
+
+    def _parse_sheets_data(
+        self,
+        rows: List[List[Any]],
+        spreadsheet_id: str,
+        range_name: str,
+    ) -> GoogleSheetsParseResult:
+        """Analyse les données Google Sheets via ExcelImporter (Document 0)."""
+        sheet_name = range_name.split("!")[0] if "!" in range_name else ""
+
         if not rows:
             return GoogleSheetsParseResult(
-                rows=[], errors=["Feuille vide"],
-                warnings=[], total_rows=0, valid_rows=0,
-                sheet_name="", spreadsheet_id=spreadsheet_id
+                excel_rows=[],
+                errors=["Feuille vide"],
+                sheet_name=sheet_name,
+                spreadsheet_id=spreadsheet_id,
             )
-        
-        # Extraire le nom de la feuille depuis range_name
-        sheet_name = ""
-        if '!' in range_name:
-            sheet_name = range_name.split('!')[0]
-        
-        all_rows: List[GoogleSheetsRow] = []
-        global_warnings: List[str] = []
-        total_found = 0
-        
-        # Structure stricte définie par l'utilisateur
-        expected_columns = ["script", "date_publication", "heure_publication", "titre", "plateforme", "format"]
-        col_map: dict[str, int] = {}
-        header_row_idx = -1
-        
-        # Scanner les premières lignes pour trouver l'en-tête correspondant à la structure
-        for idx, row in enumerate(rows[:10]):
-            if not row:
-                continue
-                
-            row_str = [str(cell).strip().lower() if cell else "" for cell in row]
-            
-            # Vérifier si c'est la ligne d'en-tête en cherchant au moins 'script' et 'date_publication'
-            if "script" in row_str:
-                header_row_idx = idx
-                # Créer le mapping des colonnes basé sur la ligne d'en-tête
-                for expected_col in expected_columns:
-                    if expected_col in row_str:
-                        col_map[expected_col] = row_str.index(expected_col)
-                    else:
-                        # Fallback sur les alias si le nom exact n'est pas trouvé
-                        for alias in COLUMN_ALIASES.get(expected_col, []):
-                            if alias in row_str:
-                                col_map[expected_col] = row_str.index(alias)
-                                break
-                break
-        
-        if header_row_idx != -1:
-            # --- MODE EN-TÊTE ---
-            logger.info(f"Mode en-tête détecté à la ligne {header_row_idx + 1}")
-            
-            for row_idx, row in enumerate(rows[header_row_idx + 1:], start=header_row_idx + 2):
-                if not any(row):
-                    continue
-                    
-                total_found += 1
-                parsed_row = self._smart_parse_row(row, col_map)
-                
-                if not parsed_row.script:
-                    continue
-                    
-                parsed_row.row_number = row_idx
-                all_rows.append(parsed_row)
-        else:
-            # --- MODE DÉTECTION (Fallback si pas d'en-tête) ---
-            logger.info("Mode sans en-tête explicite. Tentative de détection intelligente par ligne.")
-            
-            for row_idx, row in enumerate(rows, start=1):
-                if not any(row):
-                    continue
-                
-                parsed_row = self._smart_parse_row(row, {})
-                if not parsed_row.script:
-                    continue
-                    
-                total_found += 1
-                parsed_row.row_number = row_idx
-                all_rows.append(parsed_row)
-        
-        if not all_rows and total_found > 0:
-            global_warnings.append("Des lignes ont été trouvées mais aucune n'était valide (script manquant).")
-        elif not all_rows:
+
+        importer = ExcelImporter()
+        result = importer.parse_sheet_rows(rows)
+
+        if result.errors:
             return GoogleSheetsParseResult(
-                rows=[], 
-                errors=["Aucune donnée exploitable trouvée (la structure attendue: script, date_publication, titre, plateforme, format)."],
-                warnings=[], total_rows=0, valid_rows=0,
-                sheet_name=sheet_name, spreadsheet_id=spreadsheet_id
+                excel_rows=[],
+                skipped_rows=result.skipped_rows,
+                errors=result.errors,
+                sheet_name=sheet_name,
+                spreadsheet_id=spreadsheet_id,
             )
+
+        warnings: List[str] = []
+        for row in result.valid_rows:
+            warnings.extend(row.warnings)
+        for skip in result.skipped_rows:
+            warnings.append(
+                f"Ligne {skip.get('row', '?')}: {skip.get('reason', 'ignorée')}"
+            )
+
+        total_rows = len(result.valid_rows) + len(result.skipped_rows)
+
+        if not result.valid_rows:
+            return GoogleSheetsParseResult(
+                excel_rows=[],
+                skipped_rows=result.skipped_rows,
+                errors=[
+                    "Aucune ligne valide trouvée. "
+                    "Le Google Sheet doit utiliser le même format que l'Excel Pipeline V2 (Document 0)."
+                ],
+                warnings=warnings,
+                total_rows=total_rows,
+                sheet_name=sheet_name,
+                spreadsheet_id=spreadsheet_id,
+            )
+
+        logger.info(
+            "Google Sheets Document 0 : %d valide(s), %d ignorée(s) — sheet=%r",
+            len(result.valid_rows),
+            len(result.skipped_rows),
+            sheet_name,
+        )
 
         return GoogleSheetsParseResult(
-            rows=all_rows,
+            excel_rows=result.valid_rows,
+            skipped_rows=result.skipped_rows,
             errors=[],
-            warnings=global_warnings,
-            total_rows=total_found,
-            valid_rows=len(all_rows),
+            warnings=warnings,
+            total_rows=total_rows,
+            valid_rows=len(result.valid_rows),
             sheet_name=sheet_name,
-            spreadsheet_id=spreadsheet_id
-        )
-    
-    def _smart_parse_row(self, row: List[Any], col_map: Dict[str, int]) -> GoogleSheetsRow:
-        """
-        Analyse intelligemment une ligne en essayant de deviner le contenu de chaque cellule
-        même si elles sont décalées par rapport aux en-têtes.
-        """
-        import re
-        
-        cells = [str(c).strip() if c is not None else "" for c in row]
-        
-        # 1. Identifier le script (généralement la cellule la plus longue)
-        # Mais on respecte le col_map s'il existe et que la cellule n'est pas vide
-        script = ""
-        script_idx = col_map.get("script")
-        if script_idx is not None and script_idx < len(cells) and len(cells[script_idx]) > 20:
-            script = cells[script_idx]
-        else:
-            # Sinon on prend la cellule la plus longue qui n'est pas une date/heure
-            potential_scripts = [c for c in cells if len(c) > 15 and not any(re.search(p, c) for p in [r"\d{2}/\d{2}/\d{4}", r"\d{2}:\d{2}"])]
-            if potential_scripts:
-                script = max(potential_scripts, key=len)
-            elif cells:
-                # Fallback sur la première cellule non vide
-                for c in cells:
-                    if c:
-                        script = c
-                        break
-
-        # 2. Identifier la Date et l'Heure — priorité au col_map
-        date_str = ""
-        time_str = ""
-
-        # Lire directement depuis les colonnes mappées si disponible
-        date_idx = col_map.get("date_publication")
-        if date_idx is not None and date_idx < len(cells) and cells[date_idx]:
-            date_str = cells[date_idx]
-
-        time_idx = col_map.get("heure_publication")
-        if time_idx is not None and time_idx < len(cells) and cells[time_idx]:
-            time_str = cells[time_idx]
-
-        # Fallback : scanner toutes les cellules si col_map n'a pas fourni de résultat
-        if not date_str or not time_str:
-            for c in cells:
-                if not c or c == script:
-                    continue
-                if not date_str and re.search(r"\d{1,2}[-/]\d{1,2}[-/]\d{4}|\d{4}[-/]\d{1,2}[-/]\d{1,2}", c):
-                    date_str = c
-                elif not time_str and re.search(r"\d{1,2}:\d{1,2}", c):
-                    time_str = c
-
-        # Combiner pour le parsing ISO
-        full_dt = f"{date_str} {time_str}".strip() if date_str else (time_str or "")
-        parsed_iso = self._parse_date(date_str) if date_str else None
-
-        # 3. Identifier la Plateforme et le Format — priorité au col_map
-        platform = "LINKEDIN"
-        video_format = "LANDSCAPE_HD"
-
-        fmt_idx = col_map.get("format")
-        if fmt_idx is not None and fmt_idx < len(cells) and cells[fmt_idx]:
-            raw_fmt = cells[fmt_idx].strip().lower().replace(" ", "_")
-            for f_key, f_val in FORMAT_MAP.items():
-                if f_key == raw_fmt or f_key in raw_fmt:
-                    video_format = f_val
-                    break
-
-        plat_idx = col_map.get("plateforme")
-        if plat_idx is not None and plat_idx < len(cells) and cells[plat_idx]:
-            raw_plat = cells[plat_idx].strip().lower()
-            for p_key, p_val in PLATFORM_MAP.items():
-                if p_key in raw_plat:
-                    platform = p_val
-                    break
-
-        # Fallback : scan libre si col_map n'a pas fourni de résultat
-        if video_format == "LANDSCAPE_HD" and fmt_idx is None:
-            for c in cells:
-                c_lower = c.lower().replace(" ", "_")
-                if not c or c == script or c == date_str or c == time_str:
-                    continue
-                for f_key, f_val in FORMAT_MAP.items():
-                    if f_key in c_lower:
-                        video_format = f_val
-                        break
-
-        if platform == "LINKEDIN" and plat_idx is None:
-            for c in cells:
-                c_lower = c.lower()
-                if not c or c == script or c == date_str or c == time_str:
-                    continue
-                for p_key, p_val in PLATFORM_MAP.items():
-                    if p_key in c_lower:
-                        platform = p_val
-                        break
-
-
-        # 4. Identifier le Titre
-        # Le titre est ce qui reste et qui n'est pas trop long
-        title = ""
-        title_idx = col_map.get("titre")
-        if title_idx is not None and title_idx < len(cells) and cells[title_idx] and cells[title_idx] != script:
-            title = cells[title_idx]
-        else:
-            # Chercher une cellule courte qui n'a pas été utilisée
-            potential_titles = [c for c in cells if c and c not in [script, date_str, time_str] and len(c) < 100]
-            # Exclure les plateformes et formats des titres potentiels
-            potential_titles = [c for c in potential_titles if c.upper() not in [p.upper() for p in PLATFORM_MAP.values()] and c.upper() not in [f.upper() for f in FORMAT_MAP.values()]]
-            if potential_titles:
-                title = potential_titles[0]
-            else:
-                title = f"Vidéo Auto"
-
-        return GoogleSheetsRow(
-            row_number=0, # Sera rempli par l'appelant
-            script=script,
-            date_publication=parsed_iso,
-            heure_publication=time_str,
-            titre=title,
-            plateforme=platform,
-            format=video_format,
-            warnings=[]
+            spreadsheet_id=spreadsheet_id,
         )
 
-    def _parse_date(self, raw: str) -> Optional[str]:
-        """Tente de parser une date+heure en ISO. Retourne None si impossible."""
-        if not raw:
-            return None
-        raw = str(raw).strip()
-        
-        # Importer datetime ici pour éviter les imports circulaires
-        from datetime import datetime
-        import re
-        
-        # 1. Formats avec minutes et secondes supportés
-        # Formats: YYYY-MM-DD HH:MM:SS, DD/MM/YYYY HH:MM, DD/MM/YYYY HH:MM:SS, etc.
-        datetime_patterns = [
-            r"(\d{4}[-/]\d{1,2}[-/]\d{1,2}[\sT]\d{1,2}[:]\d{1,2}[:]\d{1,2})",  # 2024-03-10 15:30:00
-            r"(\d{4}[-/]\d{1,2}[-/]\d{1,2}[\sT]\d{1,2}[:]\d{1,2})",          # 2024-03-10 15:30
-            r"(\d{1,2}[-/]\d{1,2}[-/]\d{4}[\sT]\d{1,2}[:]\d{1,2}[:]\d{1,2})",  # 10/03/2024 15:30:00
-            r"(\d{1,2}[-/]\d{1,2}[-/]\d{4}[\sT]\d{1,2}[:]\d{1,2})",          # 10/03/2024 15:30
-            r"(\d{1,2}[/]\d{1,2}[/]\d{4}[\sT]\d{1,2}[:]\d{1,2}[:]\d{1,2})",    # 10/03/2024 15:30:00
-            r"(\d{1,2}[/]\d{1,2}[/]\d{4}[\sT]\d{1,2}[:]\d{1,2})",              # 10/03/2024 15:30
-        ]
-        
-        for pattern in datetime_patterns:
-            match = re.search(pattern, raw)
-            if match:
-                raw_datetime_str = match.group(1)
-                # Formats à essayer pour ce pattern
-                if "T" in raw_datetime_str:
-                    formats = [
-                        "%Y-%m-%dT%H:%M:%S", "%Y-%m-%dT%H:%M",
-                        "%d-%m-%YT%H:%M:%S", "%d-%m-%YT%H:%M",
-                        "%d/%m/%YT%H:%M:%S", "%d/%m/%YT%H:%M"
-                    ]
-                else:
-                    formats = [
-                        "%Y-%m-%d %H:%M:%S", "%Y-%m-%d %H:%M",
-                        "%d/%m/%Y %H:%M:%S", "%d/%m/%Y %H:%M",
-                        "%m/%d/%Y %H:%M:%S", "%m/%d/%Y %H:%M",
-                        "%d-%m-%Y %H:%M:%S", "%d-%m-%Y %H:%M",
-                        "%Y/%m/%d %H:%M:%S", "%Y/%m/%d %H:%M"
-                    ]
-                
-                for fmt in formats:
-                    try:
-                        dt = datetime.strptime(raw_datetime_str, fmt)
-                        return dt.isoformat()
-                    except ValueError:
-                        continue
-        
-        # 2. Fallback sur date seule (ancienne compatibilité)
-        date_patterns = [
-            r"(\d{4}[-/]\d{1,2}[-/]\d{1,2})",  # 2024-03-10
-            r"(\d{1,2}[-/]\d{1,2}[-/]\d{4})",  # 10/03/2024
-            r"(\d{1,2}[/]\d{1,2}[/]\d{4})",    # 10/03/2024
-        ]
-        
-        for pattern in date_patterns:
-            match = re.search(pattern, raw)
-            if match:
-                raw_date_str = match.group(1)
-                date_formats = ["%Y-%m-%d", "%d/%m/%Y", "%m/%d/%Y", "%d-%m-%Y", "%Y/%m/%d"]
-                for fmt in date_formats:
-                    try:
-                        return datetime.strptime(raw_date_str, fmt).date().isoformat()
-                    except ValueError:
-                        continue
-
-        # 3. Si c'est déjà un objet datetime/iso
-        try:
-            dt = datetime.fromisoformat(raw)
-            return dt.isoformat()
-        except ValueError:
-            pass
-            
-        return None
-    
     async def process_video_lifecycle(self, db: Session, user_id: str) -> Dict[str, Any]:
         """
         Gère le cycle complet de vie des vidéos dans le mode automatique:
@@ -582,7 +320,7 @@ class GoogleSheetsService:
         3. Vidéo validée → Publication selon planification
         4. Publication → Vidéo publiée
         """
-        from app.models.project import Project, WorkflowStatus
+        from app.models.project import WorkflowStatus
         from app.models.video_version import VideoVersion, VideoStatus
         from app.models.social_oauth import SocialPost
         from sqlalchemy import and_

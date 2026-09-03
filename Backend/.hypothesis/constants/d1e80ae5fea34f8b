@@ -1,0 +1,4 @@
+# file: /home/delta/Stage/projet/CamerFlow/CamerFlowVideo/Backend/app/services/scheduler_service.py
+# hypothesis_version: 6.167.1
+
+['401', 'EXPIRED', 'check_sheets', 'check_video_status', 'cleanup_failed_posts', 'done', 'error', 'errors', 'expired', 'expiré', 'failed', 'finished', 'google', 'json2video', 'message', 'movie', 'pending', 'post_id', 'post_url', 'process_lifecycle', 'publish_posts', 'published', 'status', 'success', 'token', 'unauthorized', 'url', 'video_id', 'videos_published', 'videos_validated']

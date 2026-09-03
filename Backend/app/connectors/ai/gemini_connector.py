@@ -33,7 +33,7 @@ class GeminiConnector(LLMProvider):
     pour ne pas bloquer la boucle d'événements asyncio.
     """
 
-    MODEL = "gemini-2.0-flash"
+    MODEL = "gemini-3.6-flash"
 
     def __init__(self) -> None:
         """

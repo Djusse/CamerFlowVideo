@@ -24,7 +24,7 @@ export default function ExcelUploadModalV2({ isOpen, onClose }: ExcelUploadModal
   const [batchId, setBatchId] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [viewingRow, setViewingRow] = useState<{ rowId: string; idVideo: string } | null>(null);
+  const [viewingRow, setViewingRow] = useState<{ rowId: string; idVideo: string; platFormeCible?: string } | null>(null);
   const inputRef = useRef<HTMLInputElement>(null);
 
   if (!isOpen) return null;
@@ -80,7 +80,7 @@ export default function ExcelUploadModalV2({ isOpen, onClose }: ExcelUploadModal
       className="fixed inset-0 bg-black/50 z-50 flex items-center justify-center p-4"
       role="dialog"
       aria-modal="true"
-      aria-label="Pipeline V2 — Import Excel"
+      aria-label="Import Excel"
     >
       <div className="bg-white dark:bg-gray-900 rounded-2xl shadow-2xl w-full max-w-3xl max-h-[90vh] overflow-y-auto">
         {/* Header */}
@@ -88,7 +88,7 @@ export default function ExcelUploadModalV2({ isOpen, onClose }: ExcelUploadModal
           <div className="flex items-center gap-3">
             <FileSpreadsheet className="w-6 h-6 text-indigo-500" />
             <div>
-              <h2 className="text-lg font-bold text-gray-900 dark:text-white">Pipeline V2 — Import Excel</h2>
+              <h2 className="text-lg font-bold text-gray-900 dark:text-white">Import Excel</h2>
               <p className="text-sm text-gray-500 dark:text-gray-400">Importez votre fichier Excel pour lancer le pipeline</p>
             </div>
           </div>
@@ -137,6 +137,39 @@ export default function ExcelUploadModalV2({ isOpen, onClose }: ExcelUploadModal
                 )}
               </div>
 
+              {/* Column help */}
+              <details className="rounded-xl border border-gray-100 dark:border-gray-800 bg-gray-50 dark:bg-gray-800/40 px-4 py-3 text-sm">
+                <summary className="cursor-pointer font-medium text-gray-700 dark:text-gray-300">
+                  Colonnes attendues (32 colonnes)
+                </summary>
+                <div className="mt-3 space-y-3 text-xs text-gray-600 dark:text-gray-400">
+                  <div>
+                    <p className="font-semibold text-gray-700 dark:text-gray-300 mb-1">Obligatoires (11)</p>
+                    <p className="font-mono leading-relaxed">
+                      id_video, type_contenu, type_publication, plateforme_cible, duree_souhaitee,
+                      nom_produit, probleme_resolu, solution_proposee, benefice_principal,
+                      appel_action, date_publication
+                    </p>
+                  </div>
+                  <div>
+                    <p className="font-semibold text-gray-700 dark:text-gray-300 mb-1">Optionnelles (21)</p>
+                    <p className="font-mono leading-relaxed">
+                      preuve_chiffree, temoignage_client, argument_differenciant, categorie_produit,
+                      categorie_formation, formateur, nom_entreprise, mission, valeur_ajoutee,
+                      nom_dirigeant, fonction_dirigeant, parcours_dirigeant, projet_marquant,
+                      client_projet, probleme_client, resultat_obtenu, sujet_educatif,
+                      message_educatif, ton_souhaite, hashtags_suggeres, url_image_illustration,
+                      longueur_message
+                    </p>
+                  </div>
+                  <p>
+                    <code>date_publication</code> est obligatoire (ex. <code>2026-12-01</code>).
+                    Pour <code>message_linkedin</code>, la plateforme doit être LinkedIn et
+                    <code> duree_souhaitee</code> peut rester vide.
+                  </p>
+                </div>
+              </details>
+
               {/* Error */}
               {error && (
                 <div className="flex items-start gap-2 px-4 py-3 bg-red-50 dark:bg-red-900/20 text-red-700 dark:text-red-400 rounded-lg text-sm" role="alert">
@@ -162,7 +195,9 @@ export default function ExcelUploadModalV2({ isOpen, onClose }: ExcelUploadModal
           ) : (
             <PipelineMonitor
               batchId={batchId}
-              onVideoView={(rowId, idVideo) => setViewingRow({ rowId, idVideo })}
+              onVideoView={(rowId, idVideo, platFormeCible) =>
+                setViewingRow({ rowId, idVideo, platFormeCible })
+              }
             />
           )}
         </div>
@@ -171,6 +206,8 @@ export default function ExcelUploadModalV2({ isOpen, onClose }: ExcelUploadModal
         <VideoPlayer
           rowId={viewingRow.rowId}
           idVideo={viewingRow.idVideo}
+          platFormeCible={viewingRow.platFormeCible}
+          downloadFileName={`video-${viewingRow.idVideo || viewingRow.rowId}.mp4`}
           onClose={() => setViewingRow(null)}
         />
       )}

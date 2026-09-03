@@ -1,0 +1,4 @@
+# file: /home/delta/Stage/projet/CamerFlow/CamerFlowVideo/Backend/app/services/json2video_service.py
+# hypothesis_version: 6.167.1
+
+[0.5, 200, 960, 1080, 1600, 1920, '#00000080', '#ffffff', '...', 'Content-Type', 'Denise (French)', 'Guy (US English)', 'Henri (French)', 'JSON2VIDEO_API_KEY', 'Jenny (US English)', 'Roboto', 'Script Scene', 'Vidéo générée', 'align', 'application/json', 'background_color', 'center', 'color', 'comment', 'duration', 'elements', 'en-US', 'en-US-GuyNeural', 'en-US-JennyNeural', 'font_family', 'font_size', 'fr-FR', 'fr-FR-DeniseNeural', 'fr-FR-HenriNeural', 'full-hd', 'height', 'high', 'id', 'image', 'language', 'movie', 'name', 'project', 'quality', 'resolution', 'scale', 'scenes', 'src', 'start', 'success', 'text', 'type', 'url', 'voice', 'voices', 'wb', 'width', 'x', 'x-api-key', 'y']

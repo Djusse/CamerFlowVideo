@@ -1,0 +1,4 @@
+# file: /home/delta/Stage/projet/CamerFlow/CamerFlowVideo/Backend/app/services/video_composer.py
+# hypothesis_version: 6.167.1
+
+[0.05, 0.15, 0.3, 0.9, 1.0, 30.0, 60.0, 1000.0, 128, 1000, 1080, 1920, '#', '#16213e', '#1a1a2e', '.mp3', '.mp4', 'Arial', 'CompositeVideoClip', 'Facebook', 'ImageClip', 'LinkedIn', 'RGB', 'RGBA', 'Roboto-Regular.ttf', 'StorageService', 'TextClip', 'TikTok', 'aac', 'caption', 'center', 'duration_ms', 'libx264', 'offset_ms', 'rb', 'video/mp4', 'wb', 'white']

@@ -1,0 +1,4 @@
+# file: /home/delta/Stage/projet/CamerFlow/CamerFlowVideo/Backend/app/services/video_generation/sora.py
+# hypothesis_version: 6.167.1
+
+[2000, '1280x720', '720x1280', 'Authorization', 'Content-Type', 'LANDSCAPE_16_9', 'LANDSCAPE_FHD', 'LANDSCAPE_HD', 'Narrative Flow:', 'OPENAI_API_KEY', 'PORTRAIT_FHD', 'PORTRAIT_HD', 'SORA_API_KEY', 'VERTICAL_9_16', 'application/json', 'editorial_style', 'index', 'informational', 'narration', 'objective', 'sora', 'visual_description']

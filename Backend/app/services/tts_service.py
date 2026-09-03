@@ -1,4 +1,5 @@
 import json
+import asyncio
 from dataclasses import dataclass, asdict
 from io import BytesIO
 from typing import List, Optional
@@ -73,22 +74,28 @@ class TTSService:
             else self.DEFAULT_VOICE_EN
         )
 
-        # 2 — Streaming synthesis
+        # 2 — Streaming synthesis (20s timeout)
         communicate = edge_tts.Communicate(text, voice)
         audio_chunks: List[bytes] = []
         timings: List[WordTiming] = []
 
-        async for chunk in communicate.stream():
-            if chunk["type"] == "audio":
-                audio_chunks.append(chunk["data"])
-            elif chunk["type"] == "WordBoundary":
-                timings.append(
-                    WordTiming(
-                        word=chunk["text"],
-                        offset_ms=chunk["offset"] // 10_000,   # 100 ns → ms
-                        duration_ms=chunk["duration"] // 10_000,
+        async def _stream_tts():
+            async for chunk in communicate.stream():
+                if chunk["type"] == "audio":
+                    audio_chunks.append(chunk["data"])
+                elif chunk["type"] == "WordBoundary":
+                    timings.append(
+                        WordTiming(
+                            word=chunk["text"],
+                            offset_ms=chunk["offset"] // 10_000,   # 100 ns → ms
+                            duration_ms=chunk["duration"] // 10_000,
+                        )
                     )
-                )
+
+        try:
+            await asyncio.wait_for(_stream_tts(), timeout=60.0)
+        except Exception as e:
+            print(f"⚠️ TTSService : Edge TTS timeout/erreur : {e}")
 
         # 3 — Assemble MP3
         audio_bytes = b"".join(audio_chunks)

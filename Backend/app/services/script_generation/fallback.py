@@ -56,9 +56,10 @@ class FallbackScriptGenerator(BaseScriptGenerator):
 
         if not sentences:
             sentences = [
-                "Bienvenue dans cette présentation.",
-                "Découvrez nos solutions innovantes.",
-                "Contactez-nous pour en savoir plus.",
+                "Découvrez une nouvelle façon d'optimiser votre présence digitale avec du contenu engageant et percutant.",
+                "Nos solutions sur mesure vous permettent de capter l'attention de votre audience dès les premières secondes.",
+                "Grâce à notre approche innovante, développez l'impact de votre marque sur toutes les plateformes.",
+                "Rejoignez des créateurs qui révolutionnent leur communication vidéo dès aujourd'hui."
             ]
 
         # Distribuer les phrases dans les scènes
@@ -70,9 +71,6 @@ class FallbackScriptGenerator(BaseScriptGenerator):
         while len(selected) < limit and sentences:
             selected.append(sentences[len(selected) % len(sentences)])
 
-        style = generation_params.get("editorial_style", "professionnel")
-        objective = generation_params.get("objective", "présenter")
-
         for i, narration in enumerate(selected[:limit]):
             # Limiter la longueur de la narration
             if len(narration) > 200:
@@ -82,10 +80,7 @@ class FallbackScriptGenerator(BaseScriptGenerator):
                 "index": i + 1,
                 "title": f"Séquence {i + 1}",
                 "narration": narration,
-                "visual_description": (
-                    f"Scène {i + 1} – Style {style} – Objectif : {objective}. "
-                    f"Visuel illustrant : {narration[:60]}..."
-                )
+                "visual_description": f"Visuel illustrant la séquence {i + 1} : {narration}"
             })
 
         return json.dumps(scenes, ensure_ascii=False)

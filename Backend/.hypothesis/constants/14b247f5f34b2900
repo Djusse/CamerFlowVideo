@@ -1,0 +1,4 @@
+# file: /home/delta/Stage/projet/CamerFlow/CamerFlowVideo/Backend/app/services/social_publisher.py
+# hypothesis_version: 6.167.1
+
+[150, 'comments', 'external_id', 'last_updated', 'likes', 'platform', 'publication_id', 'published_at', 'scheduled_at', 'shares', 'status', 'views']

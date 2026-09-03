@@ -36,10 +36,14 @@ class RunBatchResponse(BaseModel):
 
 class RowStatusItem(BaseModel):
     """Statut courant d'une ligne de pipeline."""
+    row_id: str
     id_video: Optional[str]
+    plateforme_cible: str
+    type_publication: str
     status: str
     current_step: Optional[str]
     error_message: Optional[str]
+    date_publication: Optional[str] = None
 
     class Config:
         from_attributes = True
@@ -136,10 +140,13 @@ def get_pipeline_status(
     Retourne le statut courant de toutes les lignes appartenant au batch.
 
     Chaque entrée indique :
-    - `id_video`      : Identifiant métier de la ligne Excel.
-    - `status`        : Statut courant (`PENDING`, `ROUTING`, `GENERATING`, …, `FAILED`).
-    - `current_step`  : Étape en cours d'exécution.
-    - `error_message` : Message d'erreur si la ligne est en échec.
+    - `row_id`            : UUID de la PipelineRow (pour le lecteur vidéo).
+    - `id_video`          : Identifiant métier de la ligne Excel.
+    - `plateforme_cible`  : Plateforme de destination.
+    - `type_publication`  : `video` ou `message_linkedin`.
+    - `status`            : Statut courant (`PENDING`, `ROUTING`, `GENERATING`, …, `FAILED`).
+    - `current_step`      : Étape en cours d'exécution.
+    - `error_message`     : Message d'erreur si la ligne est en échec.
 
     Codes retour :
     - **200** : Liste des statuts.
@@ -163,10 +170,16 @@ def get_pipeline_status(
 
     return [
         RowStatusItem(
+            row_id=row.id,
             id_video=row.id_video,
+            plateforme_cible=row.plateforme_cible,
+            type_publication=row.type_publication,
             status=row.status.value if hasattr(row.status, "value") else str(row.status),
             current_step=row.current_step,
             error_message=row.error_message,
+            date_publication=(
+                row.date_publication.isoformat() if row.date_publication else None
+            ),
         )
         for row in rows
     ]

@@ -1,0 +1,4 @@
+# file: /home/delta/Stage/projet/CamerFlow/CamerFlowVideo/Backend/app/services/routing_engine.py
+# hypothesis_version: 6.167.1
+
+['\n\n---', '%Y-%m-%d', '%Y-%m-%d %H:%M:%S', 'Autre', 'Bureautique', 'CRM', 'Dactylographie', 'ERP', 'Facebook', 'Framework', 'Gestion/Management', 'Gestion_metier', 'LinkedIn', 'Productivite', 'Securite/Risques', 'Technique', 'TikTok', 'Tracking', '\\{\\{(\\w+)\\}\\}', 'appel_action', 'benefice', 'benefice_principal', 'cta', 'date_pub', 'date_publication', 'differentiant', 'duree', 'duree_souhaitee', 'formation', 'hashtags', 'hashtags_suggeres', 'image_url', 'plateforme', 'plateforme_cible', 'preuve', 'preuve_chiffree', 'probleme', 'probleme_resolu', 'produit', 'row_number', 'solution', 'solution_proposee', 'temoignage', 'temoignage_client', 'ton', 'ton_souhaite', 'warnings']

@@ -1,0 +1,4 @@
+# file: /home/delta/Stage/projet/CamerFlow/CamerFlowVideo/Backend/app/core/db.py
+# hypothesis_version: 6.167.1
+
+["'", ',', '3306', 'DB_HOST', 'DB_NAME', 'DB_PASS', 'DB_PORT', 'DB_USER', 'MYSQL_DATABASE', 'MYSQL_HOST', 'MYSQL_PASSWORD', 'MYSQL_PORT', 'MYSQL_USER', 'camerflowvideo', 'camerflowvideo_pass', 'camerflowvideo_user', 'localhost']

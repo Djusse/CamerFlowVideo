@@ -1,0 +1,4 @@
+# file: /home/delta/Stage/projet/CamerFlow/CamerFlowVideo/Backend/app/models/refresh_token.py
+# hypothesis_version: 6.167.1
+
+[255, 'User', 'refresh_tokens', 'users.id']

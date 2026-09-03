@@ -51,6 +51,13 @@ async def upload_source_document_endpoint(
     if ext == 'DOCX': source_type = SourceType.DOCX
     elif ext == 'PPTX': source_type = SourceType.PPTX
     
+    # Sauvegarde locale systématique (backup local)
+    local_dir = os.path.join("uploads", "projects", project_id, "sources")
+    os.makedirs(local_dir, exist_ok=True)
+    local_file_path = os.path.join(local_dir, file.filename)
+    with open(local_file_path, "wb") as f:
+        f.write(content)
+
     # 3. Transfert vers le stockage objet (MinIO)
     try:
         if not minio_client.bucket_exists(MINIO_BUCKET):
@@ -68,8 +75,8 @@ async def upload_source_document_endpoint(
         url = get_presigned_url(MINIO_BUCKET, object_name)
     except Exception as e:
         logger.error(f"Erreur lors de l'upload MinIO : {e}")
-        # Fallback local pour éviter le blocage complet, bien que MinIO soit requis
-        url = f"local://{file.filename}"
+        # Fallback local
+        url = f"local://{local_file_path}"
 
     # 4. Création de l'entrée en base de données
     doc_create = SourceDocumentCreate(

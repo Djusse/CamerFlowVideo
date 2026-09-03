@@ -244,14 +244,7 @@ async def _check_auto_publish_sheets():
     from app.models.user import User
     from app.services.oauth_service import oauth_manager
     from app.services.google_sheets_service import google_sheets_service
-    from app.api.v1.endpoints.batch import generate_batch_video_bg
-    from app.models.project import Project
-    from app.models.video_version import VideoVersion
-    from app.models.social_oauth import SocialPost
-    from app.models.enums import VideoStatus, WorkflowStatus
-    from app.core.config import settings
-    from datetime import datetime, timezone, timedelta
-    from zoneinfo import ZoneInfo
+    from datetime import datetime, timezone
     
     start_time = datetime.now(timezone.utc)
     logger.info("🚀 [Scheduler AutoPublish] ===== DÉBUT DU CYCLE DE VÉRIFICATION =====")
@@ -335,144 +328,46 @@ async def _check_auto_publish_sheets():
                 logger.info(f"🔍 [Scheduler AutoPublish] Filtrage des lignes > {config.last_processed_row}...")
                 new_rows = [r for r in parse_result.rows if r.row_number > config.last_processed_row]
                 logger.info(f"🆕 [Scheduler AutoPublish] {len(new_rows)} nouvelle(s) ligne(s) à traiter")
-                
-                # Traiter chaque nouvelle ligne
-                for row_idx, row in enumerate(new_rows, 1):
-                    logger.info(f"📝 [Scheduler AutoPublish] --- Traitement ligne {row.row_number} ({row_idx}/{len(new_rows)}) ---")
-                    logger.info(f"📄 [Scheduler AutoPublish] Script: {row.script[:100]}{'...' if len(row.script) > 100 else ''}")
-                    logger.info(f"📅 [Scheduler AutoPublish] Date publication: {row.date_publication}")
-                    logger.info(f"🕐 [Scheduler AutoPublish] Heure publication: {row.heure_publication}")
-                    logger.info(f"🎯 [Scheduler AutoPublish] Titre: {row.titre}")
-                    logger.info(f"📱 [Scheduler AutoPublish] Plateforme(s): {row.plateforme}")
-                    logger.info(f"🎬 [Scheduler AutoPublish] Format: {row.format}")
-                    
-                    try:
-                        project_id = str(uuid.uuid4())
-                        logger.info(f"🆔 [Scheduler AutoPublish] Nouveau projet ID: {project_id}")
 
-                        # Plateformes
-                        raw_platf = row.plateforme
-                        platforms_raw = [p.strip() for p in raw_platf.replace(",", " ").split()]
-                        PLATFORM_NORMALIZE = {
-                            "tiktok": "tiktok", "TIKTOK": "tiktok",
-                            "youtube": "youtube", "YOUTUBE": "youtube",
-                            "linkedin": "linkedin", "LINKEDIN": "linkedin",
-                        }
-                        platforms = list(set(PLATFORM_NORMALIZE.get(p, p.lower()) for p in platforms_raw))
-                        if not platforms: 
-                            platforms = ["linkedin"]
-                        logger.info(f"🔧 [Scheduler AutoPublish] Plateformes normalisées: {platforms}")
+                if not new_rows:
+                    processed_configs += 1
+                    continue
 
-                        # Date de publication
-                        scheduled_dt = None
-                        if row.date_publication:
-                            try:
-                                scheduled_dt = datetime.fromisoformat(row.date_publication)
-                                logger.info(f"📅 [Scheduler AutoPublish] Date parsée: {scheduled_dt.isoformat()}")
-                            except Exception as e:
-                                logger.warning(f"⚠️ [Scheduler AutoPublish] Erreur conversion date ligne {row.row_number}: {row.date_publication} - {e}")
-                        
-                        if not scheduled_dt:
-                            scheduled_dt = datetime.utcnow()
-                            logger.info(f"⚡ [Scheduler AutoPublish] Date par défaut (immédiate): {scheduled_dt.isoformat()}")
+                try:
+                    from app.services.excel_importer import rows_to_xlsx_bytes
+                    from app.services.pipeline_orchestrator import PipelineOrchestrator
 
-                        # Créer le projet
-                        logger.info(f"🏗️ [Scheduler AutoPublish] Création du projet...")
-                        project = Project(
-                            id=project_id, name=row.titre or f"Auto {row.row_number}", user_id=user.id,
-                            status=WorkflowStatus.SCRIPT_VALIDATED, platforms=platforms,
-                        )
-                        db.add(project)
-                        logger.info(f"✅ [Scheduler AutoPublish] Projet créé: {project.name}")
-
-                        # Paramètres de génération
-                        logger.info(f"⚙️ [Scheduler AutoPublish] Création des paramètres de génération...")
-                        
-                        # Ajouter le branding par défaut pour les vidéos automatiques
-                        branding_data = {
-                            "company_name": "Megasoft",
-                            "tagline": "Solutions Digitales Innovantes",
-                            "website": "www.megasoftcm.com",
-                            "logo_url": "",
-                            "primary_color": "#2563eb",  # Même couleur que les vidéos manuelles
-                            "secondary_color": "#ffffff",
-                            "font_family": "Roboto"
-                        }
-                        
-                        gen_params = GenerationParams(
-                            project_id=project_id, format=row.format or "LANDSCAPE_HD", 
-                            duration_target_sec=30, editorial_style="Automatisé"
-                        )
-                        db.add(gen_params)
-                        logger.info(f"✅ [Scheduler AutoPublish] Paramètres créés: format={gen_params.format}, branding ajouté")
-
-                        # Script
-                        logger.info(f"📜 [Scheduler AutoPublish] Création de la version de script...")
-                        script_version = ScriptVersion(
-                            project_id=project_id, version=1, content=row.script, is_validated=True
-                        )
-                        db.add(script_version)
-                        logger.info(f"✅ [Scheduler AutoPublish] Script version créée (longueur: {len(row.script)} chars)")
-
-                        # Vidéo
-                        logger.info(f"🎥 [Scheduler AutoPublish] Création de la version vidéo...")
-                        video_version = VideoVersion(
-                            project_id=project_id, version=1, provider="json2video",
-                            status=VideoStatus.PROCESSING, bucket_name=os.getenv("MINIO_BUCKET", "videos")
-                        )
-                        db.add(video_version)
-                        db.flush()  # Flush pour obtenir l'ID de video_version
-                        logger.info(f"✅ [Scheduler AutoPublish] Vidéo version créée: {video_version.id}")
-                        
-                        # Créer les posts sociaux pour chaque plateforme
-                        logger.info(f"📱 [Scheduler AutoPublish] Création des posts sociaux...")
-                        for platform in platforms:
-                            # Interpréter les dates du Google Sheet dans la timezone applicative
-                            local_tz = ZoneInfo(getattr(settings, "APP_TIMEZONE", "UTC") or "UTC")
-                            
-                            dt_local = scheduled_dt
-                            if dt_local.tzinfo is None:
-                                dt_local = dt_local.replace(tzinfo=local_tz)
-                            
-                            post_scheduled_at = dt_local.astimezone(__import__("datetime").timezone.utc).replace(tzinfo=None)
-                            post = SocialPost(
-                                project_id=project_id, video_version_id=video_version.id,
-                                user_id=user.id, provider_name=platform, status="pending",
-                                scheduled_at=post_scheduled_at
-                            )
-                            db.add(post)
-                            logger.info(f"📤 [Scheduler AutoPublish] Post créé: {platform} → {post_scheduled_at.isoformat()}")
-                        
-                        # Lancer la génération vidéo en arrière-plan
-                        logger.info(f"🚀 [Scheduler AutoPublish] Lancement de la génération vidéo...")
-                        import threading
-                        thread = threading.Thread(
-                            target=generate_batch_video_bg,
-                            args=(str(video_version.id),),
-                            kwargs={
-                                "project_id": project_id,
-                                "user_id": str(user.id),
-                                "script_content": row.script,
-                                "format_str": row.format or "LANDSCAPE_HD",
-                                "voice": "fr-FR-DeniseNeural",
-                                "branding": branding_data  # Ajouter le branding pour les vidéos automatiques
-                            }
-                        )
-                        
-                        # Mettre à jour la configuration
-                        if row.row_number > config.last_processed_row:
-                            config.last_processed_row = row.row_number
-                            logger.info(f"📊 [Scheduler AutoPublish] Mise à jour last_processed_row: {row.row_number}")
-                        
-                        # COMMIT indispensable avant de lancer le thread
-                        db.commit()
-                        thread.start()
-                        logger.info(f"✅ [Scheduler AutoPublish] Ligne {row.row_number} lancée avec succès (thread démarré)")
-
-                    except Exception as row_err:
-                        logger.error(f"❌ [Scheduler AutoPublish] Erreur traitement ligne {row.row_number}: {row_err}", exc_info=True)
-                        db.rollback()
-                        continue
+                    file_bytes = rows_to_xlsx_bytes(new_rows)
+                    orchestrator = PipelineOrchestrator()
+                    batch_id = await orchestrator.run_batch(
+                        file_bytes=file_bytes,
+                        filename=f"auto_sheets_{config.spreadsheet_id}.xlsx",
+                        user_id=str(user.id),
+                        db=db,
+                    )
+                    max_row = max(r.row_number for r in new_rows)
+                    config.last_processed_row = max_row
+                    db.commit()
+                    logger.info(
+                        "✅ [Scheduler AutoPublish] Pipeline V2 lancé — batch_id=%s "
+                        "lignes=%d last_row=%d",
+                        batch_id,
+                        len(new_rows),
+                        max_row,
+                    )
+                except ValueError as batch_err:
+                    logger.error(
+                        "❌ [Scheduler AutoPublish] Échec pipeline V2: %s",
+                        batch_err,
+                    )
+                    db.rollback()
+                except Exception as batch_err:
+                    logger.error(
+                        "❌ [Scheduler AutoPublish] Erreur pipeline V2: %s",
+                        batch_err,
+                        exc_info=True,
+                    )
+                    db.rollback()
                 
                 processed_configs += 1
                 logger.info(f"✅ [Scheduler AutoPublish] Configuration {idx}/{total_configs} terminée avec succès")
@@ -573,6 +468,24 @@ async def _cleanup_old_failed_posts() -> None:
         db.close()
 
 
+async def _process_scheduled_pipeline_rows() -> None:
+    """Traite les lignes Pipeline V2 dont la date_publication est échue."""
+    from app.services.pipeline_orchestrator import PipelineOrchestrator
+
+    db = SessionLocal()
+    try:
+        orchestrator = PipelineOrchestrator()
+        count = await orchestrator.process_due_scheduled_rows(db)
+        if count:
+            logger.info(
+                "[Scheduler Pipeline V2] %d ligne(s) planifiée(s) traitée(s)", count
+            )
+    except Exception as e:
+        logger.error("[Scheduler Pipeline V2] Erreur : %s", e)
+    finally:
+        db.close()
+
+
 def start_scheduler() -> None:
     """Démarre le planificateur de tâches"""
     import logging
@@ -593,6 +506,13 @@ def start_scheduler() -> None:
         
         # Tâche de nettoyage toutes les 24 heures
         scheduler.add_job(_cleanup_old_failed_posts, IntervalTrigger(hours=24), id="cleanup_failed_posts")
+
+        # Tâche Pipeline V2 : lignes planifiées (date_publication)
+        scheduler.add_job(
+            _process_scheduled_pipeline_rows,
+            IntervalTrigger(seconds=60),
+            id="process_scheduled_pipeline_rows",
+        )
 
         scheduler.start()
         local_logger.info("[Scheduler] Scheduler démarré avec succès")

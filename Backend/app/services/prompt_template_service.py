@@ -6,12 +6,14 @@ Ce module gère le cycle de vie complet des PromptTemplate :
 - Modification du body (éditable par l'admin)
 - Réinitialisation vers le contenu par défaut
 - Routage vers le bon template pour une ligne Excel
-- Seeding des 9 templates par défaut au démarrage (3 docs × 3 plateformes)
+- Seeding / migration des 12 templates par défaut au démarrage
+  (9 vidéo + 3 message LinkedIn)
 """
 
 import logging
-from typing import List, Optional
+from typing import List, Optional, Tuple
 
+from sqlalchemy import case
 from sqlalchemy.orm import Session
 
 from app.models.prompt_template import PromptTemplate
@@ -19,290 +21,474 @@ from app.models.prompt_template import PromptTemplate
 logger = logging.getLogger(__name__)
 
 # ---------------------------------------------------------------------------
-# Constantes — corps des templates par défaut (seeds initiaux)
+# Format de sortie commun aux templates vidéo (script + légende, sans storyboard)
 # ---------------------------------------------------------------------------
 
-# ── Document 1 : Logiciel ─────────────────────────────────────────────────
-
-_DOC1_TIKTOK_BODY = """\
-Tu es un expert en création de contenus viraux TikTok pour des logiciels professionnels.
-Rédige un script vidéo court et percutant pour TikTok basé sur ces informations :
-
-Logiciel : {{nom_produit}}
-Problème résolu : {{probleme_resolu}}
-Solution apportée : {{solution_proposee}}
-Bénéfice principal : {{benefice_principal}}
-Appel à l'action : {{appel_action}}
-
-Contraintes TikTok :
-- L'accroche doit captiver dès la 1re seconde (question choc, statistique surprenante ou affirmation audacieuse)
-- Rythme soutenu et dynamique, phrases courtes (5 à 8 mots maximum par segment)
-- Ton conversationnel et direct, vouvoiement ou tutoiement selon la cible
-- Terminer par l'appel à l'action fourni
-- Format de sortie : script narré uniquement (pas de didascalies), prêt pour le TTS
-
-Génère le script maintenant.
-"""
-
-_DOC1_FACEBOOK_BODY = """\
-Tu es un expert en création de contenus Facebook pour des logiciels professionnels.
-Rédige un script vidéo engageant pour Facebook basé sur ces informations :
-
-Logiciel : {{nom_produit}}
-Problème résolu : {{probleme_resolu}}
-Solution apportée : {{solution_proposee}}
-Bénéfice principal : {{benefice_principal}}
-Appel à l'action : {{appel_action}}
-
-Contraintes Facebook :
-- L'accroche doit se faire dans les 3 premières secondes (problème concret et universel)
-- Les sous-titres sont indispensables : chaque phrase doit être autonome à la lecture
-- Ton accessible et rassurant, voix proche du quotidien professionnel
-- Intégrer une preuve sociale ou un chiffre de crédibilité si pertinent
-- Terminer par l'appel à l'action fourni
-- Format de sortie : script narré uniquement, prêt pour le TTS
-
-Génère le script maintenant.
-"""
-
-_DOC1_LINKEDIN_BODY = """\
-Tu es un expert en communication LinkedIn B2B pour des éditeurs de logiciels.
-Rédige un script vidéo professionnel pour LinkedIn basé sur ces informations :
-
-Logiciel : {{nom_produit}}
-Problème résolu : {{probleme_resolu}}
-Solution apportée : {{solution_proposee}}
-Bénéfice principal : {{benefice_principal}}
-Appel à l'action : {{appel_action}}
-
-Contraintes LinkedIn :
-- Accroche initiale de 140 à 210 caractères maximum : formuler clairement le problème résolu
-- Ton professionnel, factuel et orienté résultats (ROI, gain de temps, réduction d'erreurs)
-- Mettre en avant la valeur métier et les cas d'usage concrets
-- Pas de jargon inutile, phrases complètes et structurées
-- Terminer par l'appel à l'action fourni
-- Format de sortie : script narré uniquement, prêt pour le TTS
-
-Génère le script maintenant.
-"""
-
-# ── Document 2 : Formation ────────────────────────────────────────────────
-
-_DOC2_TIKTOK_BODY = """\
-Tu es un expert en création de contenus TikTok pour des organismes de formation.
-Rédige un script vidéo motivant et accrocheur pour TikTok basé sur ces informations :
-
-Formation : {{nom_produit}}
-Problème résolu : {{probleme_resolu}}
-Ce que vous allez apprendre : {{solution_proposee}}
-Résultat attendu : {{benefice_principal}}
-Appel à l'action : {{appel_action}}
-
-Contraintes TikTok :
-- L'accroche doit questionner ou provoquer dès la 1re seconde (« Tu veux vraiment… ? »)
-- Rythme soutenu, phrases courtes et énergiques, vocabulaire inspirant
-- Mettre en avant la transformation personnelle ou professionnelle apportée par la formation
-- Terminer par l'appel à l'action fourni
-- Format de sortie : script narré uniquement, prêt pour le TTS
-
-Génère le script maintenant.
-"""
-
-_DOC2_FACEBOOK_BODY = """\
-Tu es un expert en marketing de formation sur Facebook.
-Rédige un script vidéo convaincant pour Facebook basé sur ces informations :
-
-Formation : {{nom_produit}}
-Problème résolu : {{probleme_resolu}}
-Ce que vous allez apprendre : {{solution_proposee}}
-Résultat attendu : {{benefice_principal}}
-Appel à l'action : {{appel_action}}
-
-Contraintes Facebook :
-- L'accroche dans les 3 premières secondes doit toucher un douleur réelle des apprenants
-- Sous-titres indispensables : chaque phrase lisible de façon autonome
-- Ton chaleureux et encourageant, proche de la pédagogie bienveillante
-- Inclure un exemple concret de transformation (avant/après)
-- Terminer par l'appel à l'action fourni
-- Format de sortie : script narré uniquement, prêt pour le TTS
-
-Génère le script maintenant.
-"""
-
-_DOC2_LINKEDIN_BODY = """\
-Tu es un expert en communication LinkedIn pour des organismes de formation professionnelle.
-Rédige un script vidéo crédible et orienté développement des compétences pour LinkedIn :
-
-Formation : {{nom_produit}}
-Problème résolu : {{probleme_resolu}}
-Ce que vous allez apprendre : {{solution_proposee}}
-Résultat attendu : {{benefice_principal}}
-Appel à l'action : {{appel_action}}
-
-Contraintes LinkedIn :
-- Accroche initiale de 140 à 210 caractères : problème professionnel précis et reconnaissable
-- Insister sur le ROI de la montée en compétence (productivité, employabilité, avancement)
-- Ton professionnel, pédagogique, basé sur des faits
-- Mentionner si possible une certification ou un programme reconnu
-- Terminer par l'appel à l'action fourni
-- Format de sortie : script narré uniquement, prêt pour le TTS
-
-Génère le script maintenant.
-"""
-
-# ── Document 3 : Branding / Éducatif ──────────────────────────────────────
-
-_DOC3_TIKTOK_BODY = """\
-Tu es un expert en contenus TikTok pour la communication de marque et l'éducation.
-Rédige un script vidéo créatif et identitaire pour TikTok basé sur ces informations :
-
-Entreprise / Projet / Équipe : {{nom_produit}}
-Message clé : {{probleme_resolu}}
-Notre approche : {{solution_proposee}}
-Ce qui nous distingue : {{benefice_principal}}
-Appel à l'action : {{appel_action}}
-
-Contraintes TikTok :
-- L'accroche doit surprendre ou intriguer dès la 1re seconde (fait méconnu, chiffre inattendu)
-- Rythme soutenu, phrases courtes, ton authentique et ancré dans la réalité de l'équipe
-- Humaniser la marque : montrer les valeurs, les personnes, les coulisses
-- Terminer par l'appel à l'action fourni
-- Format de sortie : script narré uniquement, prêt pour le TTS
-
-Génère le script maintenant.
-"""
-
-_DOC3_FACEBOOK_BODY = """\
-Tu es un expert en communication de marque sur Facebook pour entreprises et équipes.
-Rédige un script vidéo engageant pour Facebook basé sur ces informations :
-
-Entreprise / Projet / Équipe : {{nom_produit}}
-Message clé : {{probleme_resolu}}
-Notre approche : {{solution_proposee}}
-Ce qui nous distingue : {{benefice_principal}}
-Appel à l'action : {{appel_action}}
-
-Contraintes Facebook :
-- L'accroche dans les 3 premières secondes doit créer un sentiment d'appartenance ou de curiosité
-- Sous-titres indispensables : chaque phrase lisible de façon autonome
-- Ton humain, sincère et engageant, qui invite au partage et aux commentaires
-- Raconter une histoire courte (storytelling de marque ou de projet)
-- Terminer par l'appel à l'action fourni
-- Format de sortie : script narré uniquement, prêt pour le TTS
-
-Génère le script maintenant.
-"""
-
-_DOC3_LINKEDIN_BODY = """\
-Tu es un expert en communication institutionnelle LinkedIn pour entreprises et équipes.
-Rédige un script vidéo professionnel et inspirant pour LinkedIn basé sur ces informations :
-
-Entreprise / Projet / Équipe : {{nom_produit}}
-Message clé : {{probleme_resolu}}
-Notre approche : {{solution_proposee}}
-Ce qui nous distingue : {{benefice_principal}}
-Appel à l'action : {{appel_action}}
-
-Contraintes LinkedIn :
-- Accroche initiale de 140 à 210 caractères : positionnement clair et valeur différenciante
-- Ton professionnel, ambitieux et ancré dans les valeurs de l'organisation
-- Mettre en avant l'impact social, économique ou technologique de l'entreprise / équipe
-- Formuler un message de vision ou d'expertise reconnu par les pairs
-- Terminer par l'appel à l'action fourni
-- Format de sortie : script narré uniquement, prêt pour le TTS
-
-Génère le script maintenant.
+_VIDEO_OUTPUT_FORMAT = """\
+Format de sortie obligatoire :
+---SCRIPT---
+(script de voix-off narré uniquement, prêt pour le TTS — pas de didascalies)
+---LEGENDE---
+(légende / caption pour {{plateforme}})
 """
 
 # ---------------------------------------------------------------------------
-# Matrice de seed : 9 templates (3 docs × 3 plateformes)
+# Document 1 — Logiciel (vidéo)
 # ---------------------------------------------------------------------------
 
-# Chaque entrée est un dict prêt à être passé à PromptTemplate(**entry)
+_DOC1_VIDEO_DATA = """\
+Logiciel : {{nom_produit}}
+Problème rencontré : {{probleme}}
+Solution proposée : {{solution}}
+Bénéfice principal : {{benefice}}
+Preuve chiffrée (si disponible) : {{preuve}}
+Témoignage client (si disponible) : {{temoignage}}
+Élément différenciant (si disponible) : {{differentiant}}
+Appel à l'action : {{cta}}
+Ton souhaité : {{ton}}
+Durée cible : {{duree}} secondes
+Hashtags : {{hashtags}}
+"""
+
+_DOC1_SCRIPT_STRUCTURE = """\
+Structure imposée du script (dans l'ordre) :
+1. Accroche (question ou constat choc).
+2. Description du problème (2-3 phrases).
+3. Présentation de la solution et du bénéfice (2-3 phrases, inclure la preuve si disponible).
+4. Appel à l'action clair : {{cta}}.
+
+Contraintes : ne mentionne aucun chiffre, service ou fonctionnalité absent des données ci-dessus.
+"""
+
+_DOC1_TIKTOK_BODY = f"""\
+En tant qu'expert en marketing vidéo pour logiciels B2B, génère un SCRIPT de voix-off et une LÉGENDE pour une vidéo TikTok promouvant le logiciel ci-dessous.
+
+{_DOC1_VIDEO_DATA}
+
+{_DOC1_SCRIPT_STRUCTURE}
+
+Instructions complémentaires TikTok (Document 1) :
+- L'accroche doit être une question ou un constat choc, formulée en moins de 3 mots, dès la première demi-seconde.
+- Rythme : chaque phrase dure maximum 2 secondes.
+- Le problème en 1 phrase percutante ; la solution en 1 phrase avec un visuel fort.
+- Le CTA intégré à la fin sur 2 secondes, invitant à l'action commerciale et à l'interaction (suivre, commenter).
+- Ne dépasse pas {{duree}} secondes.
+
+Légende TikTok : courte (2-3 lignes max), ton décontracté, émojis modérés. CTA incluant une incitation à commenter. Hashtags : {{hashtags}}.
+
+{_VIDEO_OUTPUT_FORMAT}"""
+
+_DOC1_FACEBOOK_BODY = f"""\
+En tant qu'expert en marketing vidéo pour logiciels B2B, génère un SCRIPT de voix-off et une LÉGENDE pour une vidéo Facebook promouvant le logiciel ci-dessous.
+
+{_DOC1_VIDEO_DATA}
+
+{_DOC1_SCRIPT_STRUCTURE}
+
+Instructions complémentaires Facebook (Document 1) :
+- L'accroche doit capter l'attention dans les 3 premières secondes.
+- Structure : problème (5 s) → solution et bénéfice (15 s) → preuve (5 s) → CTA (5 s).
+- Le message doit être compréhensible sans le son : les sous-titres portent le sens.
+- Ton : clair, direct, un peu plus posé que TikTok.
+
+Légende Facebook : plus développée (5-7 lignes). Inclure une question pour engager les commentaires. Hashtags : {{hashtags}}.
+
+{_VIDEO_OUTPUT_FORMAT}"""
+
+_DOC1_LINKEDIN_BODY = f"""\
+En tant qu'expert en marketing vidéo B2B, génère un SCRIPT de voix-off et une LÉGENDE pour une vidéo LinkedIn promouvant le logiciel ci-dessous.
+
+{_DOC1_VIDEO_DATA}
+
+{_DOC1_SCRIPT_STRUCTURE}
+
+Instructions complémentaires LinkedIn vidéo (Document 1) :
+- Accroche : question ou affirmation forte, moins agressive que sur TikTok.
+- Développement approfondi du problème (contexte métier).
+- Insister sur la preuve chiffrée et le témoignage client si disponibles.
+- Ton professionnel, crédible, sans jargon inutile.
+- CTA orienté conversation.
+
+Légende LinkedIn (règles strictes) :
+- Accroche de 140 à 210 caractères maximum, percutante (« voir plus »).
+- Structure : accroche → contexte → problème → solution/bénéfice avec preuve → CTA conversationnel.
+- Interdictions : aucun lien externe, pas de formules génériques (« Je suis ravi… »), pas d'incitation artificielle (« Commentez OUI »).
+- Paragraphes courts, retours à la ligne fréquents, émojis limités (1-2 max), question ouverte en fin de message.
+- Hashtags : maximum 3, en fin de message.
+
+{_VIDEO_OUTPUT_FORMAT}"""
+
+_DOC1_MESSAGE_LINKEDIN_BODY = """\
+En tant que rédacteur expert en communication B2B sur LinkedIn, génère un message de publication (texte seul, sans vidéo) pour promouvoir {{nom_produit}}.
+
+Utilise strictement les informations suivantes :
+- Problème : {{probleme}}
+- Solution : {{solution}}
+- Bénéfice : {{benefice}}
+- Preuve (si disponible) : {{preuve}}
+- Témoignage (si disponible) : {{temoignage}}
+- Appel à l'action : {{cta}}
+- Hashtags : {{hashtags}}
+- Longueur souhaitée : {{longueur_message}} (court = 100-200 mots, développé = 200-400 mots)
+
+Règles strictes (Document 1) :
+1. Accroche : les 140 à 210 premiers caractères doivent constituer une phrase percutante (question, chiffre, affirmation forte).
+2. Structure : Accroche → Contexte (1 paragraphe) → Problème (1 paragraphe) → Solution et bénéfice (1-2 paragraphes) → Appel à l'action conversationnel.
+3. Interdictions : aucun lien externe ; pas de formules génériques ; pas d'incitation artificielle.
+4. Encouragements : paragraphes courts ; retours à la ligne fréquents ; émojis limités (1-2 max) ; terminer par une question ouverte sincère.
+5. Hashtags : maximum 3, en fin de message.
+
+Génère le message LinkedIn maintenant.
+"""
+
+# ---------------------------------------------------------------------------
+# Document 2 — Formation (vidéo)
+# ---------------------------------------------------------------------------
+
+_DOC2_VIDEO_DATA = """\
+Formation : {{nom_formation}}
+Problème ou frustration : {{probleme}}
+Transformation attendue : {{transformation}}
+Formateur : {{formateur}}
+Bénéfice principal : {{benefice}}
+Preuve (si disponible) : {{preuve}}
+Témoignage ancien participant (si disponible) : {{temoignage}}
+Appel à l'action : {{cta}}
+Ton souhaité : {{ton}}
+Durée cible : {{duree}} secondes
+Hashtags : {{hashtags}}
+"""
+
+_DOC2_SCRIPT_STRUCTURE = """\
+Structure imposée du script (dans l'ordre) :
+1. Accroche (question ou constat identifiant une frustration ou un manque).
+2. Description du problème : ce que vit la cible aujourd'hui.
+3. Présentation de la formation comme chemin vers la transformation (ce que la personne saura faire après).
+4. Preuve sociale : témoignage ou résultat obtenu (si disponible).
+5. Appel à l'action clair : {{cta}}.
+
+Contraintes : ne mentionne aucun chiffre absent des données. Ton humain et inspirant.
+"""
+
+_DOC2_TIKTOK_BODY = f"""\
+En tant qu'expert en marketing vidéo pour formations professionnelles, génère un SCRIPT de voix-off et une LÉGENDE pour une vidéo TikTok promouvant la formation ci-dessous.
+
+{_DOC2_VIDEO_DATA}
+
+{_DOC2_SCRIPT_STRUCTURE}
+
+Instructions complémentaires TikTok (Document 2) :
+- Accroche émotionnelle ou question identitaire (« Vous stagnez ? ») dès la 1re seconde.
+- Problème en 1 phrase très courte ; transformation en 1 phrase avec promesse forte.
+- CTA sur 2 secondes, invitant à l'action et à l'interaction (suivre, commenter).
+- Ne dépasse pas {{duree}} secondes.
+
+Légende TikTok : courte (2-3 lignes), ton authentique, émojis modérés. Incitation à commenter (« Tu en penses quoi ? »). Hashtags : {{hashtags}}.
+
+{_VIDEO_OUTPUT_FORMAT}"""
+
+_DOC2_FACEBOOK_BODY = f"""\
+En tant qu'expert en marketing vidéo pour formations professionnelles, génère un SCRIPT de voix-off et une LÉGENDE pour une vidéo Facebook promouvant la formation ci-dessous.
+
+{_DOC2_VIDEO_DATA}
+
+{_DOC2_SCRIPT_STRUCTURE}
+
+Instructions complémentaires Facebook (Document 2) :
+- Accroche dans les 3 premières secondes (frustration ou objectif).
+- Structure : problème (5 s) → transformation et bénéfice (15 s) → preuve/témoignage (5 s) → CTA (5 s).
+- Message compréhensible sans le son ; sous-titres portent le sens.
+- Ton humain, inspirant, crédible.
+
+Légende Facebook : développée (5-7 lignes), question pour engager les commentaires. Hashtags : {{hashtags}}.
+
+{_VIDEO_OUTPUT_FORMAT}"""
+
+_DOC2_LINKEDIN_BODY = f"""\
+En tant qu'expert en marketing vidéo pour formations professionnelles, génère un SCRIPT de voix-off et une LÉGENDE pour une vidéo LinkedIn promouvant la formation ci-dessous.
+
+{_DOC2_VIDEO_DATA}
+
+{_DOC2_SCRIPT_STRUCTURE}
+
+Instructions complémentaires LinkedIn vidéo (Document 2) :
+- Accroche : question professionnelle ou affirmation forte sur un enjeu de carrière.
+- Contexte métier et conséquences du manque de compétence.
+- Insister sur l'expertise du formateur ({{formateur}}) et les résultats des anciens participants.
+- Ton professionnel, crédible, orienté carrière.
+
+Légende LinkedIn (règles strictes) :
+- Accroche 140-210 caractères sur un problème de carrière ou de compétence.
+- Structure : accroche → contexte du besoin → conséquences du manque → transformation et témoignage → CTA conversationnel.
+- Interdictions : aucun lien externe ; pas de formules génériques ; pas d'incitation artificielle.
+- Paragraphes courts, retours à la ligne, émojis limités, question ouverte professionnelle.
+- Hashtags : maximum 3, en fin de message.
+
+{_VIDEO_OUTPUT_FORMAT}"""
+
+_DOC2_MESSAGE_LINKEDIN_BODY = """\
+En tant que rédacteur expert en communication professionnelle sur LinkedIn, génère un message de publication (texte seul, sans vidéo) pour promouvoir la formation {{nom_formation}}.
+
+Utilise strictement les informations suivantes :
+- Problème ou frustration : {{probleme}}
+- Transformation attendue : {{transformation}}
+- Formateur : {{formateur}}
+- Bénéfice principal : {{benefice}}
+- Preuve (si disponible) : {{preuve}}
+- Témoignage ancien participant (si disponible) : {{temoignage}}
+- Appel à l'action : {{cta}}
+- Hashtags : {{hashtags}}
+- Longueur souhaitée : {{longueur_message}} (court = 100-200 mots, développé = 200-400 mots)
+
+Règles strictes (Document 2) :
+1. Accroche (140-210 caractères) : phrase percutante liée à un enjeu de carrière ou de compétence.
+2. Structure : Accroche → Contexte → Problème/conséquences → Solution (formation, transformation, formateur) → Preuve sociale → Question ouverte.
+3. Interdictions : aucun lien externe ; pas de formules génériques ; pas d'incitation artificielle.
+4. Encouragements : paragraphes courts ; retours à la ligne ; émojis limités (1-2 max).
+5. Hashtags : maximum 3, en fin de message.
+
+Génère le message LinkedIn maintenant.
+"""
+
+# ---------------------------------------------------------------------------
+# Document 3 — Branding / Éducatif (vidéo)
+# ---------------------------------------------------------------------------
+
+_DOC3_VIDEO_DATA = """\
+Entreprise : {{nom_entreprise}}
+Mission : {{mission}}
+Valeur ajoutée : {{valeur_ajoutee}}
+Dirigeant : {{nom_dirigeant}} ({{fonction_dirigeant}})
+Parcours dirigeant : {{parcours_dirigeant}}
+Projet marquant : {{projet_marquant}}
+Client du projet : {{client_projet}}
+Problème client : {{probleme_client}}
+Solution apportée : {{solution}}
+Résultat obtenu : {{resultat_obtenu}}
+Sujet éducatif : {{sujet_educatif}}
+Message éducatif : {{message_educatif}}
+Appel à l'action : {{cta}}
+Ton souhaité : {{ton}}
+Durée cible : {{duree}} secondes
+Hashtags : {{hashtags}}
+Type de contenu : {{type_contenu}}
+"""
+
+_DOC3_SCRIPT_STRUCTURE = """\
+Adapte le script selon le type de contenu ({{type_contenu}}) :
+- branding_entreprise : présentation institutionnelle (mission, expertise, impact).
+- branding_equipe : portrait du dirigeant ou des équipes techniques.
+- branding_projet : success story (problème client → solution → résultat chiffré).
+- educatif : teaser d'expertise (problème méconnu → bonne pratique, promotion discrète).
+
+Structure générale :
+1. Accroche percutante (chiffre, question ou fait marquant).
+2. Contexte et enjeu.
+3. Valeur apportée par Megasoft.
+4. Preuve / impact concret si disponible.
+5. Appel à l'action : {{cta}}.
+
+Contraintes : ne mentionne aucun détail absent des données. Ton institutionnel mais humain.
+"""
+
+_DOC3_TIKTOK_BODY = f"""\
+En tant que spécialiste en communication de marque, génère un SCRIPT de voix-off et une LÉGENDE pour une vidéo TikTok de branding Megasoft.
+
+{_DOC3_VIDEO_DATA}
+
+{_DOC3_SCRIPT_STRUCTURE}
+
+Instructions complémentaires TikTok (Document 3) :
+- Accroche visuelle ou sonore dès la 1re demi-seconde (chiffre choc, question).
+- Transitions rapides, texte animé, rythme soutenu.
+- CTA incluant une incitation à interagir (suivre, commenter).
+- Ne dépasse pas {{duree}} secondes.
+
+Légende TikTok : courte, ton authentique, émojis modérés. Hashtags : {{hashtags}}.
+
+{_VIDEO_OUTPUT_FORMAT}"""
+
+_DOC3_FACEBOOK_BODY = f"""\
+En tant que spécialiste en communication de marque, génère un SCRIPT de voix-off et une LÉGENDE pour une vidéo Facebook de branding Megasoft.
+
+{_DOC3_VIDEO_DATA}
+
+{_DOC3_SCRIPT_STRUCTURE}
+
+Instructions complémentaires Facebook (Document 3) :
+- Accroche dans les 3 premières secondes, avec texte à l'écran.
+- Sous-titres indispensables, message compréhensible sans le son.
+- Ton plus posé que TikTok, mais dynamique.
+
+Légende Facebook : développée (5-7 lignes), question pour engager. Hashtags : {{hashtags}}.
+
+{_VIDEO_OUTPUT_FORMAT}"""
+
+_DOC3_LINKEDIN_BODY = f"""\
+En tant que spécialiste en communication institutionnelle, génère un SCRIPT de voix-off et une LÉGENDE pour une vidéo LinkedIn de branding Megasoft.
+
+{_DOC3_VIDEO_DATA}
+
+{_DOC3_SCRIPT_STRUCTURE}
+
+Instructions complémentaires LinkedIn vidéo (Document 3) :
+- Ton professionnel, crédible ; accent sur l'expertise et les résultats concrets.
+- CTA orienté conversation ou prise de contact.
+
+Légende LinkedIn (règles strictes) :
+- Accroche 140-210 caractères.
+- Structure : accroche → contexte → valeur ajoutée → preuve/impact → CTA conversationnel.
+- Interdictions : pas de liens externes ; pas de formules génériques ; pas de « Commentez OUI ».
+- Paragraphes courts, retours à la ligne, émojis limités, question ouverte.
+- Hashtags : maximum 3, en fin de message.
+
+{_VIDEO_OUTPUT_FORMAT}"""
+
+_DOC3_MESSAGE_LINKEDIN_BODY = """\
+En tant que rédacteur expert en communication institutionnelle sur LinkedIn, génère un message de publication (texte seul, sans vidéo) pour renforcer la notoriété de {{nom_entreprise}}.
+
+Utilise strictement les informations suivantes :
+- Mission : {{mission}}
+- Valeur ajoutée : {{valeur_ajoutee}}
+- Projet marquant (si branding_projet) : {{projet_marquant}}
+- Client (si branding_projet) : {{client_projet}}
+- Problème initial (si branding_projet) : {{probleme_client}}
+- Résultat obtenu (si branding_projet) : {{resultat_obtenu}}
+- Sujet éducatif (si educatif) : {{sujet_educatif}}
+- Message clé (si educatif) : {{message_educatif}}
+- Appel à l'action : {{cta}}
+- Hashtags : {{hashtags}}
+- Type de contenu : {{type_contenu}}
+- Longueur souhaitée : {{longueur_message}} (court = 100-200 mots, développé = 200-400 mots)
+
+Règles strictes (Document 3) :
+1. Accroche (140-210 caractères) : chiffre frappant, question ou affirmation forte.
+2. Structure selon le type :
+   - Projet / Success story : Accroche → Contexte client → Défi → Solution Megasoft → Résultat chiffré → CTA.
+   - Éducatif : Accroche → Problème méconnu → Conséquences → Bonne pratique (mention discrète de Megasoft) → CTA.
+   - Institutionnel : Accroche → Présentation → Expertises et valeurs → Projets marquants → CTA.
+3. Interdictions : aucun lien externe ; pas de formules génériques ; pas d'incitation artificielle ; pour l'éducatif, pas de promotion excessive.
+4. Encouragements : paragraphes courts ; retours à la ligne ; émojis limités (1-2 max) ; question ouverte.
+5. Hashtags : maximum 3, en fin de message.
+
+Génère le message LinkedIn maintenant.
+"""
+
+# ---------------------------------------------------------------------------
+# Matrice de seed : 12 templates (9 vidéo + 3 message LinkedIn)
+# ---------------------------------------------------------------------------
+
 _DEFAULT_TEMPLATES: List[dict] = [
-    # ── Document 1 — Logiciel ──────────────────────────────────────────
+    # ── Document 1 — Logiciel (vidéo) ──────────────────────────────────
     {
-        "name": "Document 1 — Logiciel × TikTok",
+        "name": "Document 1 — Logiciel × TikTok (vidéo)",
         "category": "doc1",
         "content_type": "logiciel",
         "platform": "TikTok",
-        "publication_type": "all",
+        "publication_type": "video",
         "body": _DOC1_TIKTOK_BODY,
         "default_body": _DOC1_TIKTOK_BODY,
     },
     {
-        "name": "Document 1 — Logiciel × Facebook",
+        "name": "Document 1 — Logiciel × Facebook (vidéo)",
         "category": "doc1",
         "content_type": "logiciel",
         "platform": "Facebook",
-        "publication_type": "all",
+        "publication_type": "video",
         "body": _DOC1_FACEBOOK_BODY,
         "default_body": _DOC1_FACEBOOK_BODY,
     },
     {
-        "name": "Document 1 — Logiciel × LinkedIn",
+        "name": "Document 1 — Logiciel × LinkedIn (vidéo)",
         "category": "doc1",
         "content_type": "logiciel",
         "platform": "LinkedIn",
-        "publication_type": "all",
+        "publication_type": "video",
         "body": _DOC1_LINKEDIN_BODY,
         "default_body": _DOC1_LINKEDIN_BODY,
     },
-    # ── Document 2 — Formation ────────────────────────────────────────
     {
-        "name": "Document 2 — Formation × TikTok",
+        "name": "Document 1 — Logiciel × Message LinkedIn",
+        "category": "doc1",
+        "content_type": "logiciel",
+        "platform": "LinkedIn",
+        "publication_type": "message_linkedin",
+        "body": _DOC1_MESSAGE_LINKEDIN_BODY,
+        "default_body": _DOC1_MESSAGE_LINKEDIN_BODY,
+    },
+    # ── Document 2 — Formation (vidéo) ─────────────────────────────────
+    {
+        "name": "Document 2 — Formation × TikTok (vidéo)",
         "category": "doc2",
         "content_type": "formation",
         "platform": "TikTok",
-        "publication_type": "all",
+        "publication_type": "video",
         "body": _DOC2_TIKTOK_BODY,
         "default_body": _DOC2_TIKTOK_BODY,
     },
     {
-        "name": "Document 2 — Formation × Facebook",
+        "name": "Document 2 — Formation × Facebook (vidéo)",
         "category": "doc2",
         "content_type": "formation",
         "platform": "Facebook",
-        "publication_type": "all",
+        "publication_type": "video",
         "body": _DOC2_FACEBOOK_BODY,
         "default_body": _DOC2_FACEBOOK_BODY,
     },
     {
-        "name": "Document 2 — Formation × LinkedIn",
+        "name": "Document 2 — Formation × LinkedIn (vidéo)",
         "category": "doc2",
         "content_type": "formation",
         "platform": "LinkedIn",
-        "publication_type": "all",
+        "publication_type": "video",
         "body": _DOC2_LINKEDIN_BODY,
         "default_body": _DOC2_LINKEDIN_BODY,
     },
+    {
+        "name": "Document 2 — Formation × Message LinkedIn",
+        "category": "doc2",
+        "content_type": "formation",
+        "platform": "LinkedIn",
+        "publication_type": "message_linkedin",
+        "body": _DOC2_MESSAGE_LINKEDIN_BODY,
+        "default_body": _DOC2_MESSAGE_LINKEDIN_BODY,
+    },
     # ── Document 3 — Branding / Éducatif ─────────────────────────────
     {
-        "name": "Document 3 — Branding/Éducatif × TikTok",
+        "name": "Document 3 — Branding/Éducatif × TikTok (vidéo)",
         "category": "doc3",
         "content_type": "all",
         "platform": "TikTok",
-        "publication_type": "all",
+        "publication_type": "video",
         "body": _DOC3_TIKTOK_BODY,
         "default_body": _DOC3_TIKTOK_BODY,
     },
     {
-        "name": "Document 3 — Branding/Éducatif × Facebook",
+        "name": "Document 3 — Branding/Éducatif × Facebook (vidéo)",
         "category": "doc3",
         "content_type": "all",
         "platform": "Facebook",
-        "publication_type": "all",
+        "publication_type": "video",
         "body": _DOC3_FACEBOOK_BODY,
         "default_body": _DOC3_FACEBOOK_BODY,
     },
     {
-        "name": "Document 3 — Branding/Éducatif × LinkedIn",
+        "name": "Document 3 — Branding/Éducatif × LinkedIn (vidéo)",
         "category": "doc3",
         "content_type": "all",
         "platform": "LinkedIn",
-        "publication_type": "all",
+        "publication_type": "video",
         "body": _DOC3_LINKEDIN_BODY,
         "default_body": _DOC3_LINKEDIN_BODY,
+    },
+    {
+        "name": "Document 3 — Branding/Éducatif × Message LinkedIn",
+        "category": "doc3",
+        "content_type": "all",
+        "platform": "LinkedIn",
+        "publication_type": "message_linkedin",
+        "body": _DOC3_MESSAGE_LINKEDIN_BODY,
+        "default_body": _DOC3_MESSAGE_LINKEDIN_BODY,
     },
 ]
 
@@ -320,6 +506,49 @@ def _category_for_content_type(type_contenu: str) -> Optional[str]:
         return "doc2"
     if type_contenu in _DOC3_CONTENT_TYPES:
         return "doc3"
+    return None
+
+
+def _template_lookup_key(entry: dict) -> Tuple[str, str, str, str]:
+    """Clé unique pour identifier un template seed."""
+    return (
+        entry["category"],
+        entry["content_type"],
+        entry["platform"],
+        entry["publication_type"],
+    )
+
+
+def _find_existing_template(
+    db: Session, entry: dict
+) -> Optional[PromptTemplate]:
+    """
+    Recherche un template existant correspondant à une entrée seed.
+
+    Gère la rétrocompatibilité avec les anciens seeds (publication_type=all).
+    """
+    category, content_type, platform, publication_type = _template_lookup_key(entry)
+
+    candidates = (
+        db.query(PromptTemplate)
+        .filter(
+            PromptTemplate.category == category,
+            PromptTemplate.content_type == content_type,
+            PromptTemplate.platform == platform,
+        )
+        .all()
+    )
+
+    for tpl in candidates:
+        if tpl.publication_type == publication_type:
+            return tpl
+
+    # Rétrocompatibilité : anciens templates vidéo avec publication_type=all
+    if publication_type == "video":
+        for tpl in candidates:
+            if tpl.publication_type == "all":
+                return tpl
+
     return None
 
 
@@ -344,7 +573,11 @@ class PromptTemplateService:
         """Retourne tous les templates triés par catégorie puis par plateforme."""
         return (
             db.query(PromptTemplate)
-            .order_by(PromptTemplate.category, PromptTemplate.platform)
+            .order_by(
+                PromptTemplate.category,
+                PromptTemplate.publication_type,
+                PromptTemplate.platform,
+            )
             .all()
         )
 
@@ -368,7 +601,6 @@ class PromptTemplateService:
             raise ValueError(f"PromptTemplate introuvable : id={template_id!r}")
 
         template.body = new_body
-        # updated_at est géré automatiquement par onupdate, mais on force le flush
         db.add(template)
         db.commit()
         db.refresh(template)
@@ -382,7 +614,7 @@ class PromptTemplateService:
 
     def reset(self, db: Session, template_id: str) -> PromptTemplate:
         """
-        Restaure ``body`` à partir de ``default_body`` (seed initial immuable).
+        Restaure ``body`` à partir de ``default_body`` (seed initial).
 
         Raises:
             ValueError: si le template est introuvable.
@@ -421,10 +653,6 @@ class PromptTemplateService:
         2. Correspondance exacte sur la plateforme, publication_type="all"
         3. platform="all", correspondance exacte sur le type de publication
         4. platform="all" ET publication_type="all"
-
-        La catégorie (doc1/doc2/doc3) est déterminée par *type_contenu* ; pour
-        doc3, on cherche d'abord un template avec ``content_type="all"`` car
-        tous les sous-types branding/educatif partagent le même template.
         """
         category = _category_for_content_type(type_contenu)
         if category is None:
@@ -436,21 +664,14 @@ class PromptTemplateService:
 
         base_query = db.query(PromptTemplate).filter(PromptTemplate.category == category)
 
-        # Contenu exact ou "all" pour doc3
         content_type_candidates = [type_contenu]
         if category == "doc3":
             content_type_candidates.append("all")
 
-        def _query_with_filters(platform_filter: str, pub_type_filter: str) -> Optional[PromptTemplate]:
-            return (
-                base_query
-                .filter(
-                    PromptTemplate.content_type.in_(content_type_candidates),
-                    PromptTemplate.platform == platform_filter,
-                    PromptTemplate.publication_type == pub_type_filter,
-                )
-                .first()
-            )
+        pub_type_priority = case(
+            (PromptTemplate.publication_type == publication_type, 0),
+            else_=1,
+        )
 
         def _query_platform_any_pub(platform_filter: str) -> Optional[PromptTemplate]:
             return (
@@ -460,14 +681,10 @@ class PromptTemplateService:
                     PromptTemplate.platform == platform_filter,
                     PromptTemplate.publication_type.in_([publication_type, "all"]),
                 )
-                .order_by(
-                    # priorité : pub type exact avant "all"
-                    PromptTemplate.publication_type.desc()
-                )
+                .order_by(pub_type_priority)
                 .first()
             )
 
-        # 1re tentative : plateforme spécifique
         template = _query_platform_any_pub(plateforme)
         if template is not None:
             logger.debug(
@@ -477,7 +694,6 @@ class PromptTemplateService:
             )
             return template
 
-        # 2e tentative : fallback platform="all"
         template = _query_platform_any_pub("all")
         if template is not None:
             logger.debug(
@@ -501,11 +717,10 @@ class PromptTemplateService:
 
     def seed_defaults(self, db: Session) -> None:
         """
-        Insère les 9 templates par défaut si la table ``prompt_templates`` est vide.
+        Insère les 12 templates par défaut si la table ``prompt_templates`` est vide.
 
-        Cette méthode est idempotente : un second appel ne crée aucun doublon.
-        Elle est destinée à être appelée dans le bloc ``lifespan`` de ``main.py``
-        après ``init_db()``.
+        Idempotent : un second appel sur table non vide ne fait rien
+        (utiliser ``migrate_seeds`` pour mettre à jour les seeds existants).
         """
         count = db.query(PromptTemplate).count()
         if count > 0:
@@ -514,13 +729,57 @@ class PromptTemplateService:
             )
             return
 
-        logger.info("seed_defaults : insertion des %d templates par défaut…", len(_DEFAULT_TEMPLATES))
+        logger.info(
+            "seed_defaults : insertion des %d templates par défaut…",
+            len(_DEFAULT_TEMPLATES),
+        )
         for entry in _DEFAULT_TEMPLATES:
-            template = PromptTemplate(**entry)
-            db.add(template)
+            db.add(PromptTemplate(**entry))
 
         db.commit()
         logger.info("seed_defaults : terminé.")
+
+    def migrate_seeds(self, db: Session) -> None:
+        """
+        Met à jour les seeds existants sans écraser les ``body`` modifiés par l'utilisateur.
+
+        Pour chaque template seed :
+        - Met à jour ``default_body`` (et ``name``) vers la dernière version seed.
+        - Met à jour ``body`` uniquement si ``body == default_body`` (pas de modification admin).
+        - Insère les templates manquants (ex. message_linkedin ajoutés en Phase 3).
+        """
+        inserted = 0
+        updated = 0
+
+        for entry in _DEFAULT_TEMPLATES:
+            existing = _find_existing_template(db, entry)
+
+            if existing is None:
+                db.add(PromptTemplate(**entry))
+                inserted += 1
+                continue
+
+            old_default = existing.default_body
+            user_modified = existing.body != old_default
+
+            existing.name = entry["name"]
+            existing.default_body = entry["default_body"]
+            existing.publication_type = entry["publication_type"]
+
+            if not user_modified:
+                existing.body = entry["body"]
+
+            updated += 1
+
+        if inserted or updated:
+            db.commit()
+
+        logger.info(
+            "migrate_seeds : %d mis à jour, %d insérés (total seed=%d).",
+            updated,
+            inserted,
+            len(_DEFAULT_TEMPLATES),
+        )
 
 
 # Instance singleton utilisable par injection de dépendances FastAPI

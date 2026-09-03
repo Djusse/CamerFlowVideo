@@ -1,0 +1,4 @@
+# file: /home/delta/Stage/projet/CamerFlow/CamerFlowVideo/Backend/app/services/oauth_service.py
+# hypothesis_version: 6.167.1
+
+[200, 900, '&', '2.0.0', '=', 'Authorization', 'CONNECTED', 'Content-Type', 'FACEBOOK_APP_ID', 'FACEBOOK_APP_SECRET', 'GOOGLE_CLIENT_SECRET', 'LINKEDIN_CLIENT_ID', 'OAUTH_ENCRYPTION_KEY', 'OAUTH_REDIRECT_URI', 'S256', 'TIKTOK_CLIENT_ID', 'TIKTOK_CLIENT_SECRET', 'YOUTUBE_CLIENT_ID', 'access_token', 'access_type', 'application/json', 'auth_url', 'authorization_code', 'client_id', 'client_key', 'client_secret', 'code', 'code_challenge', 'code_verifier', 'consent', 'data', 'expires_in', 'facebook', 'fb_exchange_token', 'fields', 'google', 'grant_type', 'id', 'id,name,email', 'linkedin', 'offline', 'open_id', 'prompt', 'provider', 'redirect_uri', 'refresh_token', 'response_type', 'scope', 'state', 'sub', 'tiktok', 'unknown', 'user', 'utf-8', 'youtube']

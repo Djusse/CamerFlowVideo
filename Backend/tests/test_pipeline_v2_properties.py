@@ -37,7 +37,7 @@ VALID_DURATIONS = [15, 30, 60]
 REQUIRED_COLS = [
     "id_video", "type_contenu", "type_publication", "plateforme_cible",
     "duree_souhaitee", "nom_produit", "probleme_resolu", "solution_proposee",
-    "benefice_principal", "appel_action",
+    "benefice_principal", "appel_action", "date_publication",
 ]
 
 
@@ -56,6 +56,7 @@ def _make_valid_row_dict():
         "solution_proposee": "Automatisation",
         "benefice_principal": "Gain de productivité",
         "appel_action": "Téléchargez maintenant",
+        "date_publication": "2026-12-01",
     }
 
 
@@ -105,7 +106,7 @@ def test_property1_missing_required_column_skips_row(missing_col):
     **Validates: Requirements 1.1, 1.2**
 
     Property 1 — Pour tout fichier Excel contenant une ligne où au moins une
-    des 10 colonnes obligatoires est absente ou vide, l'ExcelImporter doit :
+    des 11 colonnes obligatoires est absente ou vide, l'ExcelImporter doit :
     - inclure cette ligne dans skipped_rows
     - exclure cette ligne de valid_rows
     """
@@ -357,6 +358,7 @@ def test_property3_valid_enum_values_accepted(valid_duration):
 
 # Imports supplémentaires nécessaires pour les propriétés 4 et 5
 from dataclasses import fields as dataclass_fields
+from datetime import datetime
 from unittest.mock import MagicMock
 
 from app.services.excel_importer import ExcelRowV2
@@ -366,7 +368,7 @@ from app.services.prompt_template_service import PromptTemplateService
 # Champs de ExcelRowV2 utilisables comme variables de template (non-métadonnées)
 _EXCEL_ROW_V2_FIELD_NAMES = [
     f.name for f in dataclass_fields(ExcelRowV2)
-    if f.name not in ("row_number", "warnings", "date_publication", "ordre_priorite")
+    if f.name not in ("row_number", "warnings", "date_publication")
 ]
 
 # Routing attendu : type_contenu → catégorie de document
@@ -396,11 +398,10 @@ def _build_excel_row(**overrides) -> ExcelRowV2:
         "solution_proposee": "Automatisation complète",
         "benefice_principal": "Gain de productivité",
         "appel_action": "Essayez gratuitement",
+        "date_publication": datetime(2026, 12, 1),
         "url_image_illustration": None,
         "categorie_produit": None,
         "categorie_formation": None,
-        "date_publication": None,
-        "ordre_priorite": None,
         "projet_marquant": None,
         "client_projet": None,
         "probleme_client": None,
@@ -1438,7 +1439,7 @@ def _make_excel_row(row_number, pub_type="video"):
         duree_souhaitee=30, nom_produit="Prod", probleme_resolu="Pb",
         solution_proposee="Sol", benefice_principal="Ben", appel_action="CTA",
         url_image_illustration=None, categorie_produit=None, categorie_formation=None,
-        date_publication=None, ordre_priorite=None, projet_marquant=None,
+        date_publication=datetime(2026, 12, 1), projet_marquant=None,
         client_projet=None, probleme_client=None, resultat_obtenu=None,
         row_number=row_number, warnings=[]
     )

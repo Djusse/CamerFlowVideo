@@ -1,0 +1,4 @@
+# file: /home/delta/Stage/projet/CamerFlow/CamerFlowVideo/Backend/app/services/__init__.py
+# hypothesis_version: 6.167.1
+
+['ai_service', 'auth_service', 'social_publisher', 'storage_service', 'video_provider']

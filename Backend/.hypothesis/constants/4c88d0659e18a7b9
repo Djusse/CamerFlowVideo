@@ -1,0 +1,4 @@
+# file: /home/delta/Stage/projet/CamerFlow/CamerFlowVideo/Backend/app/api/v1/endpoints/generation_params.py
+# hypothesis_version: 6.167.1
+
+['/', '/{params_id}', 'Projet non trouvé', 'message']

@@ -1,0 +1,4 @@
+# file: /home/delta/Stage/projet/CamerFlow/CamerFlowVideo/Backend/app/services/workflow_orchestrator.py
+# hypothesis_version: 6.167.1
+
+['#2563eb', '#ffffff', '.docx', '.mp4', '.pdf', '.xls', '.xlsx', 'Roboto', 'SCRIPT_VALIDATED', 'SORA', 'VIDEO_PROVIDER', 'branding', 'company_name', 'completed', 'database_fallback', 'download_video', 'duration_target_sec', 'editorial_style', 'external_id', 'failed', 'font_family', 'http', 'ignore', 'internal', 'logo_url', 'objective', 'platforms', 'previous_scripts', 'primary_color', 'secondary_color', 'sora://', 'status', 'tagline', 'user_notes', 'utf-8', 'video/mp4', 'video_url', 'voice', 'website']

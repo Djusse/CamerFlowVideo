@@ -1,0 +1,4 @@
+# file: /home/delta/Stage/projet/CamerFlow/CamerFlowVideo/Backend/app/services/google_sheets_service.py
+# hypothesis_version: 6.167.1
+
+[200, 401, '!', 'A:Z', 'CONNECTED', 'EXPIRED', 'Feuille vide', 'GOOGLE_CLIENT_ID', 'GOOGLE_CLIENT_SECRET', 'Vidéo Sans Titre', 'YOUTUBE_CLIENT_ID', '_http', 'access_token', 'client_id', 'client_secret', 'col_count', 'columnCount', 'credentials', 'description', 'error', 'errors', 'expires_in', 'failed', 'grant_type', 'gridProperties', 'name', 'pending', 'post_id', 'post_url', 'properties', 'published', 'refresh_token', 'resp', 'rowCount', 'row_count', 'sheetId', 'sheet_id', 'sheets', 'spreadsheet_id', 'status', 'title', 'v4', 'values', 'video_id', 'videos_published', 'videos_validated']

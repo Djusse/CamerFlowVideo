@@ -71,6 +71,9 @@ def list_templates(
     **Requirements:** 3.1
     """
     templates = service.get_all(db)
+    if not templates:
+        service.migrate_seeds(db)
+        templates = service.get_all(db)
     return [_template_to_dict(t) for t in templates]
 
 

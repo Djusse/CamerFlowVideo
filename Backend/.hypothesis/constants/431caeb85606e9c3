@@ -1,0 +1,4 @@
+# file: /home/delta/Stage/projet/CamerFlow/CamerFlowVideo/Backend/app/services/video_generation/json2video.py
+# hypothesis_version: 6.167.1
+
+[0.05, 0.28, 0.38, 0.4, 0.45, 0.5, 0.9, 0.91, 1.0, 1.4, 1.7, 2.5, 255, 1080, 1920, '#', '#1a1a2e', '#ffffff', 'Content-Type', 'JSON2VIDEO_API_KEY', 'Lato', 'Montserrat', 'Open Sans', 'Oswald', 'Poppins', 'Raleway', 'Roboto', 'application/json', 'background-color', 'bold', 'center-bottom', 'classic-progressive', 'color', 'comment', 'company_name', 'duration', 'elements', 'font-family', 'font-size', 'font-weight', 'font_family', 'height', 'high', 'http://https://', 'https://', 'json2video', 'left', 'line-color', 'line-height', 'logo_url', 'max-words-per-line', 'narration', 'position', 'primary_color', 'quality', 'resolution', 'scenes', 'secondary_color', 'settings', 'start', 'style', 'subtitles', 'tagline', 'text', 'text-align', 'type', 'voice', 'width', 'word-color', 'x', 'x-api-key', 'y']

@@ -1,0 +1,4 @@
+# file: /home/delta/Stage/projet/CamerFlow/CamerFlowVideo/Backend/app/api/v1/endpoints/monitor.py
+# hypothesis_version: 6.167.1
+
+[100.0, 100, 1024, '/logs', '/stats', '/status', 'ERROR', 'FAILED', 'INFO', 'PENDING', 'PROCESSING', 'READY', 'WARNING', 'completed', 'generation', 'internal', 'storage', 'unknown', 'video_generation']

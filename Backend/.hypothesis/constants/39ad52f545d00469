@@ -1,0 +1,4 @@
+# file: /home/delta/Stage/projet/CamerFlow/CamerFlowVideo/Backend/app/services/video_provider.py
+# hypothesis_version: 6.167.1
+
+['JSON2VIDEO', 'JSON2VIDEO_API_KEY', 'MOCK', 'OPENAI_API_KEY', 'SORA', 'SORA_API_KEY', 'VIDEO_PROVIDER']

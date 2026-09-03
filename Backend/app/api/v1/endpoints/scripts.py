@@ -43,9 +43,20 @@ def get_script_scenes(
     try:
         # Désérialisation du contenu stocké sous forme de JSON String
         scenes_data = json.loads(script_version.content)
-        return [Scene(**scene) for scene in scenes_data]
-    except json.JSONDecodeError:
-        raise HTTPException(status_code=500, detail="Format JSON corrompu en base de données.")
+        if isinstance(scenes_data, dict) and "scenes" in scenes_data:
+            scenes_data = scenes_data["scenes"]
+        if not isinstance(scenes_data, list):
+            scenes_data = []
+        
+        result = []
+        for s in scenes_data:
+            if isinstance(s, dict):
+                s.setdefault("visual_description", "")
+                result.append(Scene(**s))
+        return result
+    except Exception as e:
+        print(f"Erreur lors de la lecture du script {script_version.id}: {e}")
+        return []
 
 @router.patch("/{project_id}/script/scenes/{scene_index}", response_model=List[Scene])
 def update_scene(

@@ -1,0 +1,4 @@
+# file: /home/delta/Stage/projet/CamerFlow/CamerFlowVideo/Backend/app/models/social_oauth.py
+# hypothesis_version: 6.167.1
+
+[255, 'CONNECTED', 'EXPIRED', 'FAILED', 'PUBLIC_TO_EVERYONE', 'Project', 'REVOKED', 'User', 'VideoVersion', 'linkedin', 'pending', 'projects.id', 'social_connections', 'social_posts', 'tiktok', 'users.id', 'video_versions.id', 'youtube']

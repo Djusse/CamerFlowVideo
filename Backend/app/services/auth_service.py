@@ -1,12 +1,11 @@
-from datetime import datetime, timedelta
+from datetime import datetime, timedelta, timezone
 from typing import Optional
 from jose import JWTError, jwt
-from passlib.context import CryptContext
+import bcrypt
 from sqlalchemy.orm import Session
 from app.core.config import settings
 from app.models.user import User
-
-pwd_context = CryptContext(schemes=["bcrypt"], deprecated="auto")
+from app.core import security
 
 class AuthService:
     def __init__(self):
@@ -16,11 +15,14 @@ class AuthService:
 
     def verify_password(self, plain_password: str, hashed_password: str) -> bool:
         """Vérifie si un mot de passe en clair correspond au hachage"""
-        return pwd_context.verify(plain_password, hashed_password)
+        try:
+            return security.verify_password(plain_password, hashed_password)
+        except Exception:
+            return False
 
     def get_password_hash(self, password: str) -> str:
         """Génère un hachage pour un mot de passe"""
-        return pwd_context.hash(password)
+        return security.get_password_hash(password)
 
     def authenticate(self, db: Session, email: str, password: str) -> Optional[User]:
         """Authentifie un utilisateur avec son email et son mot de passe"""
@@ -33,9 +35,9 @@ class AuthService:
         """Génère un nouveau jeton d'accès JWT"""
         to_encode = data.copy()
         if expires_delta:
-            expire = datetime.utcnow() + expires_delta
+            expire = datetime.now(timezone.utc) + expires_delta
         else:
-            expire = datetime.utcnow() + timedelta(minutes=self.access_token_expire_minutes)
+            expire = datetime.now(timezone.utc) + timedelta(minutes=self.access_token_expire_minutes)
         
         to_encode.update({"exp": expire})
         encoded_jwt = jwt.encode(to_encode, self.secret_key, algorithm=self.algorithm)

@@ -27,6 +27,7 @@ import { LogIn, FileText, Video, Share2 } from 'lucide-react';
  */
 interface StepperProps {
     currentStep: number;              // Étape actuelle (1-4)
+    maxReachedStep?: number;          // Étape la plus haute atteinte (navigation autorisée jusqu'ici)
     onStepClick?: (step: number) => void;  // Callback pour navigation (optionnel)
 }
 
@@ -39,8 +40,11 @@ interface StepperProps {
  * @param currentStep - Étape actuellement sélectionnée
  * @param onStepClick - Fonction appelée lors du clic sur une étape
  */
-const Stepper = ({ currentStep, onStepClick }: StepperProps) => {
+const Stepper = ({ currentStep, maxReachedStep, onStepClick }: StepperProps) => {
     const { t } = useTranslation();
+    // maxReachedStep détermine jusqu'où l'utilisateur peut naviguer.
+    // Par défaut = currentStep (on ne peut pas sauter en avant).
+    const maxAllowed = maxReachedStep ?? currentStep;
 
     /**
      * Configuration des étapes du workflow
@@ -55,25 +59,33 @@ const Stepper = ({ currentStep, onStepClick }: StepperProps) => {
 
     return (
         <div className="flex items-center justify-center w-full max-w-3xl mx-auto px-4 py-8">
-            {steps.map((step, index) => (
+            {steps.map((step, index) => {
+                const isClickable = !!onStepClick && step.id <= maxAllowed;
+                return (
                 <div
                     key={step.id}
-                    className={`flex items-center flex-1 last:flex-none ${onStepClick ? 'cursor-pointer' : ''}`}
-                    onClick={() => onStepClick && onStepClick(step.id)}
+                    className={`flex items-center flex-1 last:flex-none ${isClickable ? 'cursor-pointer' : 'cursor-default'}`}
+                    onClick={() => isClickable && onStepClick(step.id)}
                 >
                     {/* Cercle de l'étape avec icône */}
                     <div className="flex flex-col items-center relative">
                         <div
                             className={`w-10 h-10 rounded-full flex items-center justify-center transition-all duration-300 shadow-sm ${currentStep >= step.id
-                                ? 'bg-primary text-white scale-110'           // Étape active/terminée
-                                : 'bg-white text-gray-400 border border-gray-200'  // Étape future
+                                ? 'bg-primary text-white scale-110'
+                                : step.id <= maxAllowed
+                                    ? 'bg-white text-indigo-400 border-2 border-indigo-300 hover:border-indigo-500'
+                                    : 'bg-white text-gray-300 border border-gray-200 opacity-50'
                                 }`}
                         >
-                            <step.icon className="w-5 h-5" />
+                            <step.icon className="w-5 h-5" aria-hidden="true" />
                         </div>
                         {/* Label de l'étape */}
                         <span
-                            className={`absolute -bottom-7 text-xs font-bold whitespace-nowrap transition-colors duration-300 ${currentStep >= step.id ? 'text-primary' : 'text-gray-400'
+                            className={`absolute -bottom-7 text-xs font-bold whitespace-nowrap transition-colors duration-300 ${currentStep >= step.id
+                                ? 'text-primary'
+                                : step.id <= maxAllowed
+                                    ? 'text-indigo-400'
+                                    : 'text-gray-300'
                                 }`}
                         >
                             {step.label}
@@ -89,7 +101,8 @@ const Stepper = ({ currentStep, onStepClick }: StepperProps) => {
                         </div>
                     )}
                 </div>
-            ))}
+                );
+            })}
         </div>
     );
 };

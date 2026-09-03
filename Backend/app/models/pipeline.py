@@ -19,6 +19,7 @@ from app.models.base import Base
 class PipelineStatus(str, enum.Enum):
     """États du cycle de vie d'une ligne de pipeline."""
     PENDING    = "PENDING"     # En attente de traitement
+    SCHEDULED  = "SCHEDULED"   # Planifiée pour une date future (date_publication)
     ROUTING    = "ROUTING"     # Sélection et injection du template prompt
     GENERATING = "GENERATING"  # Génération du texte via LLM
     TTS        = "TTS"         # Synthèse vocale edge-tts
@@ -71,6 +72,8 @@ class PipelineRow(Base):
     current_step     = Column(String(50),   nullable=True)
     error_message    = Column(Text,         nullable=True)
     published_url    = Column(String(1024), nullable=True)
+    date_publication = Column(DateTime,     nullable=False, default=datetime.utcnow)
+    excel_snapshot   = Column(JSON,         nullable=True)   # copie ExcelRowV2 pour exécution différée
     log_data         = Column(JSON,         nullable=True)   # logs structurés par étape
     created_at       = Column(DateTime,     default=datetime.utcnow)
     updated_at       = Column(DateTime,     default=datetime.utcnow, onupdate=datetime.utcnow)

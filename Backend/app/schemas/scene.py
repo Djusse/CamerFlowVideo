@@ -14,6 +14,6 @@ class Scene(BaseModel):
     index: int
     title: str
     narration: str
-    visual_description: str
+    visual_description: Optional[str] = ""
     updated_at: Optional[datetime] = None
     is_dirty: bool = False

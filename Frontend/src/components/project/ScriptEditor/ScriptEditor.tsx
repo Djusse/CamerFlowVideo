@@ -1,4 +1,5 @@
 /**
+ * @refresh reset
  * Composant ScriptEditor - Éditeur principal de scripts vidéo
  * 
  * Ce composant gère l'édition complète des scripts vidéo :
@@ -52,7 +53,7 @@ interface ScriptEditorProps {
  */
 const ScriptEditor: React.FC<ScriptEditorProps> = ({
     projectId,
-    versionId: _versionId,   // conservé pour compatibilité API — la sélection se fait via fetchVariants()
+    versionId,
     onNext,
     isSidebarCollapsed = false
 }) => {
@@ -97,11 +98,16 @@ const ScriptEditor: React.FC<ScriptEditorProps> = ({
      * Récupère le script, les variantes et l'état de validation
      */
     useEffect(() => {
+        if (versionId) {
+            setCurrentVersionId(versionId);
+        }
         fetchVariants();
-    }, [projectId]);
+    }, [projectId, versionId]);
 
     useEffect(() => {
-        loadScript();
+        if (currentVersionId) {
+            loadScript();
+        }
     }, [projectId, currentVersionId]);
 
     const fetchVariants = async () => {

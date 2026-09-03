@@ -1,0 +1,4 @@
+# file: /home/delta/Stage/projet/CamerFlow/CamerFlowVideo/Backend/app/models/auto_publish_config.py
+# hypothesis_version: 6.167.1
+
+[100, 255, 'A:Z', 'User', 'auto_publish_configs', 'users.id']

@@ -1,0 +1,4 @@
+# file: /home/delta/Stage/projet/CamerFlow/CamerFlowVideo/Backend/app/api/v1/endpoints/linkedin.py
+# hypothesis_version: 6.167.1
+
+[400, 404, 500, '/auth/callback', '/auth/url', '/connections', '/linkedin', '/posts/{post_id}', '/test-connection', '/video/upload', 'Erreur inconnue', 'PROCESSING', 'PUBLIC', 'PUBLISHED', 'Upload en cours', 'auth_url', 'connections', 'created_at', 'error', 'expires_at', 'id', 'is_active', 'linkedin', 'message', 'permalink', 'person', 'platform', 'post_id', 'published_at', 'status', 'success', 'user_id', 'user_info', 'video_urn']

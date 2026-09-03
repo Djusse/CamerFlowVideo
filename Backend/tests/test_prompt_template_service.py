@@ -44,7 +44,7 @@ def service():
 
 @pytest.fixture
 def seeded_db(db, service):
-    """Base pré-remplie avec les 9 templates par défaut via seed_defaults."""
+    """Base pré-remplie avec les 12 templates par défaut via seed_defaults."""
     service.seed_defaults(db)
     return db
 
@@ -211,6 +211,81 @@ def test_find_for_row_falls_back_to_all_when_no_specific(db, service):
     assert result.platform == "all"
 
 
+def test_find_for_row_prefers_specific_publication_type(db, service):
+    """
+    find_for_row() doit retourner le template publication_type=video
+    plutôt que publication_type=all quand les deux existent.
+
+    Validates: Requirements 2.4 (Phase 2)
+    """
+    generic = PromptTemplate(
+        name="Doc1 Video générique",
+        category="doc1",
+        content_type="logiciel",
+        platform="TikTok",
+        publication_type="all",
+        body="template all",
+        default_body="template all",
+    )
+    specific = PromptTemplate(
+        name="Doc1 Video TikTok",
+        category="doc1",
+        content_type="logiciel",
+        platform="TikTok",
+        publication_type="video",
+        body="template video spécifique",
+        default_body="template video spécifique",
+    )
+    db.add_all([generic, specific])
+    db.commit()
+
+    result = service.find_for_row(
+        db,
+        type_contenu="logiciel",
+        plateforme="TikTok",
+        publication_type="video",
+    )
+
+    assert result is not None
+    assert result.publication_type == "video"
+    assert result.body == "template video spécifique"
+
+
+def test_find_for_row_prefers_message_linkedin_template(db, service):
+    """find_for_row() sélectionne le template message_linkedin quand demandé."""
+    video_tpl = PromptTemplate(
+        name="Doc1 LinkedIn Video",
+        category="doc1",
+        content_type="logiciel",
+        platform="LinkedIn",
+        publication_type="video",
+        body="video",
+        default_body="video",
+    )
+    message_tpl = PromptTemplate(
+        name="Doc1 LinkedIn Message",
+        category="doc1",
+        content_type="logiciel",
+        platform="LinkedIn",
+        publication_type="message_linkedin",
+        body="message linkedin",
+        default_body="message linkedin",
+    )
+    db.add_all([video_tpl, message_tpl])
+    db.commit()
+
+    result = service.find_for_row(
+        db,
+        type_contenu="logiciel",
+        plateforme="LinkedIn",
+        publication_type="message_linkedin",
+    )
+
+    assert result is not None
+    assert result.publication_type == "message_linkedin"
+    assert result.body == "message linkedin"
+
+
 # ---------------------------------------------------------------------------
 # Test 4 — seed_defaults n'insère pas de doublons si appelé deux fois
 # ---------------------------------------------------------------------------
@@ -224,13 +299,98 @@ def test_seed_defaults_is_idempotent(db, service):
     """
     service.seed_defaults(db)
     count_after_first = db.query(PromptTemplate).count()
-    assert count_after_first == 9, (
-        f"Le premier seed doit insérer 9 templates, got {count_after_first}"
+    assert count_after_first == 12, (
+        f"Le premier seed doit insérer 12 templates, got {count_after_first}"
     )
 
     service.seed_defaults(db)
     count_after_second = db.query(PromptTemplate).count()
-    assert count_after_second == 9, (
+    assert count_after_second == 12, (
         f"Le second seed ne doit pas créer de doublons : "
-        f"attendu 9, obtenu {count_after_second}"
+        f"attendu 12, obtenu {count_after_second}"
     )
+
+
+def test_migrate_seeds_preserves_user_modified_body(db, service):
+    """migrate_seeds() met à jour default_body sans écraser un body modifié par l'admin."""
+    service.seed_defaults(db)
+    template = (
+        db.query(PromptTemplate)
+        .filter(PromptTemplate.category == "doc1", PromptTemplate.platform == "TikTok")
+        .first()
+    )
+    assert template is not None
+
+    custom_body = "corps personnalisé par l'administrateur"
+    service.update(db, template.id, custom_body)
+
+    service.migrate_seeds(db)
+    refreshed = service.get_by_id(db, template.id)
+
+    assert refreshed.body == custom_body, (
+        "Le body modifié par l'utilisateur ne doit pas être écrasé par migrate_seeds"
+    )
+    assert refreshed.default_body != custom_body, (
+        "default_body doit être mis à jour vers le nouveau seed"
+    )
+    assert "---SCRIPT---" in refreshed.default_body, (
+        "default_body doit contenir le nouveau format script+légende"
+    )
+
+
+def test_migrate_seeds_updates_unmodified_body(db, service):
+    """migrate_seeds() met à jour body si identique à l'ancien default_body."""
+    service.seed_defaults(db)
+    template = (
+        db.query(PromptTemplate)
+        .filter(PromptTemplate.category == "doc1", PromptTemplate.platform == "TikTok")
+        .first()
+    )
+    old_default = template.default_body
+
+    service.migrate_seeds(db)
+    refreshed = service.get_by_id(db, template.id)
+
+    assert refreshed.default_body != old_default or "---SCRIPT---" in refreshed.body
+    assert refreshed.body == refreshed.default_body
+
+
+def test_migrate_seeds_inserts_message_linkedin_templates(db, service):
+    """migrate_seeds() insère les templates message_linkedin manquants."""
+    # Simule une base Phase 2 avec 9 anciens templates (publication_type=all)
+    old_entries = [
+        ("doc1", "logiciel", "TikTok"),
+        ("doc1", "logiciel", "Facebook"),
+        ("doc1", "logiciel", "LinkedIn"),
+        ("doc2", "formation", "TikTok"),
+        ("doc2", "formation", "Facebook"),
+        ("doc2", "formation", "LinkedIn"),
+        ("doc3", "all", "TikTok"),
+        ("doc3", "all", "Facebook"),
+        ("doc3", "all", "LinkedIn"),
+    ]
+    for cat, ct, plat in old_entries:
+        db.add(
+            PromptTemplate(
+                name=f"Old {cat} {plat}",
+                category=cat,
+                content_type=ct,
+                platform=plat,
+                publication_type="all",
+                body="ancien corps",
+                default_body="ancien corps",
+            )
+        )
+    db.commit()
+    assert db.query(PromptTemplate).count() == 9
+
+    service.migrate_seeds(db)
+    count = db.query(PromptTemplate).count()
+    assert count == 12, f"Attendu 12 templates après migration, got {count}"
+
+    msg_count = (
+        db.query(PromptTemplate)
+        .filter(PromptTemplate.publication_type == "message_linkedin")
+        .count()
+    )
+    assert msg_count == 3

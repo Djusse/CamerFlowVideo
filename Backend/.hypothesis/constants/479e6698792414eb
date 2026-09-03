@@ -1,0 +1,4 @@
+# file: /home/delta/Stage/projet/CamerFlow/CamerFlowVideo/Backend/app/services/linkedin_video_service.py
+# hypothesis_version: 6.167.1
+
+[b'fake_video_data', 1000, 2997, 3000, 4194303, '...', '2.0.0', '202502', 'Authorization', 'Content-Range', 'Content-Type', 'Linkedin-Version', 'PUBLIC', 'PUBLISHED', 'READY', 'VIDEO', 'Video Post', 'application/json', 'attributes', 'author', 'created_at', 'error', 'fileSizeBytes', 'firstByte', 'id', 'lastByte', 'lifecycleState', 'linkedin', 'media', 'owner', 'permalink', 'person', 'post_id', 'published_at', 'shareCommentary', 'shareMediaCategory', 'specificContent', 'status', 'success', 'text', 'title', 'uploadCaptions', 'uploadInstructions', 'uploadThumbnail', 'uploadToken', 'uploadUrl', 'uploadUrlsExpireAt', 'upload_instructions', 'upload_token', 'value', 'video', 'video_urn', 'visibility', 'x-restli-id']

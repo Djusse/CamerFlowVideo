@@ -1,11 +1,12 @@
 from fastapi import APIRouter, Depends, HTTPException
 from sqlalchemy.orm import Session
-from typing import List
+from typing import List, Optional
+from pydantic import BaseModel
 
 from app.core.db import get_db
 from app.api.deps import get_current_active_user
 from app.models.user import User
-from app.schemas.project import ProjectCreate, ProjectResponse, ProjectUpdate, ProjectGenerationRequest
+from app.schemas.project import ProjectCreate, ProjectResponse, ProjectUpdate, ProjectGenerationRequest, ProjectWithDetails
 from app.crud import project as crud_project
 from app.models.generation_params import GenerationParams
 from app.models import project as project_model
@@ -37,7 +38,7 @@ def read_projects(
     """
     return crud_project.get_projects(db, user_id=current_user.id, skip=skip, limit=limit)
 
-@router.get("/{project_id}", response_model=ProjectResponse)
+@router.get("/{project_id}", response_model=ProjectWithDetails)
 def read_project(
     project_id: str,
     db: Session = Depends(get_db),
@@ -145,7 +146,8 @@ async def generate_project_script(
             format=generation_in.format,
             duration_target_sec=generation_in.duration,
             editorial_style=generation_in.style,
-            objective=generation_in.objective
+            objective=generation_in.objective,
+            category=getattr(generation_in, 'category', 'LOGICIEL')
         )
         db.add(gen_params)
     else:
@@ -153,6 +155,8 @@ async def generate_project_script(
         gen_params.duration_target_sec = generation_in.duration
         gen_params.editorial_style = generation_in.style
         gen_params.objective = generation_in.objective
+        if hasattr(generation_in, 'category') and generation_in.category:
+            gen_params.category = generation_in.category
     
     db.commit()
 
@@ -167,3 +171,65 @@ async def generate_project_script(
         "script_id": script_version.id,
         "version": script_version.version
     }
+
+
+class ExtractTermsRequest(BaseModel):
+    category: str = "LOGICIEL"
+    platform: str = "TIKTOK"
+
+class SaveTermsRequest(BaseModel):
+    category: str = "LOGICIEL"
+    terms: dict
+
+@router.post("/{project_id}/extract-terms")
+async def extract_project_terms(
+    project_id: str,
+    req: ExtractTermsRequest,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_active_user)
+):
+    project = db.query(project_model.Project).filter(
+        project_model.Project.id == project_id,
+        project_model.Project.user_id == current_user.id
+    ).first()
+    if not project:
+        raise HTTPException(status_code=404, detail="Projet non trouvé")
+
+    from app.models.source_document import SourceDocument
+    source_docs = db.query(SourceDocument).filter(SourceDocument.project_id == project_id).all()
+    combined_text = await workflow_orchestrator._collect_source_text(source_docs)
+
+    from app.services.source_analyzer import source_analyzer
+    result = await source_analyzer.analyze_sources(combined_text, req.category, req.platform)
+    return result
+
+@router.post("/{project_id}/save-terms")
+def save_project_terms(
+    project_id: str,
+    req: SaveTermsRequest,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_active_user)
+):
+    project = db.query(project_model.Project).filter(
+        project_model.Project.id == project_id,
+        project_model.Project.user_id == current_user.id
+    ).first()
+    if not project:
+        raise HTTPException(status_code=404, detail="Projet non trouvé")
+
+    gen_params = db.query(GenerationParams).filter(GenerationParams.project_id == project_id).first()
+    if not gen_params:
+        gen_params = GenerationParams(
+            project_id=project_id,
+            format="PORTRAIT_HD",
+            duration_target_sec=15,
+            category=req.category,
+            extracted_terms=req.terms
+        )
+        db.add(gen_params)
+    else:
+        gen_params.category = req.category
+        gen_params.extracted_terms = req.terms
+
+    db.commit()
+    return {"status": "success", "category": req.category, "terms": req.terms}

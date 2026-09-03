@@ -3,24 +3,32 @@
  *
  * - Appel GET /pipeline/video/{rowId}/stream-url au montage
  * - Rendu <video controls> natif HTML5
- * - Métadonnées: id_video, plateforme_cible, duree_souhaitee, date de génération
- * - Gestion expiration: re-fetch si 404/401
+ * - Bouton Télécharger explicite
+ * - Métadonnées: id_video, plateforme_cible
+ * - Gestion expiration: re-fetch si erreur
  * - Modal avec overlay + bouton fermeture
  *
  * Requirements: 16.2, 16.3, 16.4, 16.5
  */
 
 import { useState, useEffect, useRef } from 'react';
-import { X, Loader2, AlertCircle, Film } from 'lucide-react';
+import { X, Loader2, AlertCircle, Film, Download } from 'lucide-react';
 
 interface VideoPlayerProps {
   rowId: string;
   idVideo: string;
   platFormeCible?: string;
+  downloadFileName?: string;
   onClose: () => void;
 }
 
-export default function VideoPlayer({ rowId, idVideo, platFormeCible, onClose }: VideoPlayerProps) {
+export default function VideoPlayer({
+  rowId,
+  idVideo,
+  platFormeCible,
+  downloadFileName,
+  onClose,
+}: VideoPlayerProps) {
   const [url, setUrl] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -35,7 +43,6 @@ export default function VideoPlayer({ rowId, idVideo, platFormeCible, onClose }:
         headers: { Authorization: `Bearer ${token}` },
       });
       if (res.status === 404 || res.status === 401) {
-        // Re-fetch attempt for expired URLs
         setError('Vidéo non disponible. Réessayez dans un instant.');
         return;
       }
@@ -54,9 +61,20 @@ export default function VideoPlayer({ rowId, idVideo, platFormeCible, onClose }:
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [rowId]);
 
+  const handleDownload = () => {
+    if (!url) return;
+    const anchor = document.createElement('a');
+    anchor.href = url;
+    anchor.download = downloadFileName ?? `video-${idVideo || rowId}.mp4`;
+    anchor.rel = 'noopener';
+    document.body.appendChild(anchor);
+    anchor.click();
+    document.body.removeChild(anchor);
+  };
+
   return (
     <div
-      className="fixed inset-0 bg-black/80 z-50 flex items-center justify-center p-4"
+      className="fixed inset-0 bg-black/80 z-[60] flex items-center justify-center p-4"
       role="dialog"
       aria-modal="true"
       aria-label={`Lecteur vidéo — ${idVideo}`}
@@ -73,13 +91,25 @@ export default function VideoPlayer({ rowId, idVideo, platFormeCible, onClose }:
               )}
             </div>
           </div>
-          <button
-            onClick={onClose}
-            className="p-2 rounded-lg hover:bg-gray-100 dark:hover:bg-gray-800 text-gray-400 hover:text-gray-600 dark:hover:text-gray-200 transition-colors"
-            aria-label="Fermer le lecteur vidéo"
-          >
-            <X className="w-5 h-5" />
-          </button>
+          <div className="flex items-center gap-2">
+            {url && (
+              <button
+                onClick={handleDownload}
+                className="flex items-center gap-1.5 px-3 py-1.5 text-sm bg-indigo-600 hover:bg-indigo-700 text-white rounded-lg font-medium transition-colors"
+                aria-label="Télécharger la vidéo"
+              >
+                <Download className="w-4 h-4" />
+                Télécharger
+              </button>
+            )}
+            <button
+              onClick={onClose}
+              className="p-2 rounded-lg hover:bg-gray-100 dark:hover:bg-gray-800 text-gray-400 hover:text-gray-600 dark:hover:text-gray-200 transition-colors"
+              aria-label="Fermer le lecteur vidéo"
+            >
+              <X className="w-5 h-5" />
+            </button>
+          </div>
         </div>
 
         {/* Video area */}
@@ -108,7 +138,6 @@ export default function VideoPlayer({ rowId, idVideo, platFormeCible, onClose }:
               className="w-full h-full"
               aria-label={`Vidéo — ${idVideo}`}
               onError={() => {
-                // Try to refresh URL on video error (may be expired)
                 void fetchUrl();
               }}
             >

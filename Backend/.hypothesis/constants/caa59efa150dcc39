@@ -1,0 +1,4 @@
+# file: /home/delta/Stage/projet/CamerFlow/CamerFlowVideo/Backend/app/api/v1/endpoints/workflow.py
+# hypothesis_version: 6.167.1
+
+[400, 404, 500, 3600, '/generate-script', '/generate-video', '/ingest', '/publish', '/status/{project_id}', '127.0.0.1', '402', '429', 'Accès refusé.', 'MYSQL_INTERNAL', 'Projet inconnu.', 'Projet introuvable.', 'Projet non trouvé.', 'Script IA généré.', 'created_at', 'credit', 'database_fallback', 'http://', 'https://', 'id', 'insufficient', 'internal', 'is_validated', 'latest_script', 'latest_video', 'localhost', 'message', 'payment', 'platform', 'project_id', 'project_status', 'provider', 'publications', 'quota', 'script_version_id', 'status', 'version', 'video_url', 'video_version_id']

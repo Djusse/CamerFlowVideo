@@ -32,7 +32,7 @@ class GroqConnector(LLMProvider):
     immédiatement pour éviter des échecs silencieux à l'exécution.
     """
 
-    MODEL = "llama-3.3-70b-versatile"
+    MODEL = "groq/compound-mini"
 
     def __init__(self) -> None:
         if not settings.GROQ_API_KEY:
@@ -48,21 +48,6 @@ class GroqConnector(LLMProvider):
         system_prompt: Optional[str] = None,
         **kwargs,
     ) -> str:
-        """
-        Génère du texte de manière asynchrone via l'API Groq.
-
-        Args:
-            prompt:        Le prompt utilisateur (instruction ou question).
-            system_prompt: Instructions système optionnelles transmises en tête de conversation.
-            **kwargs:      Paramètres supplémentaires forwarded à l'API
-                           (ex: temperature, max_tokens, top_p…).
-
-        Returns:
-            Le texte généré par le modèle sous forme de chaîne.
-
-        Raises:
-            AIProviderError: En cas d'erreur API (réseau, rate-limit, réponse invalide).
-        """
         logger.info(
             "Appel LLM — provider=%s, model=%s",
             PROVIDER_NAME,
@@ -74,43 +59,21 @@ class GroqConnector(LLMProvider):
             messages.append({"role": "system", "content": system_prompt})
         messages.append({"role": "user", "content": prompt})
 
-        try:
-            response = await self._client.chat.completions.create(
-                model=self.MODEL,
-                messages=messages,
-                **kwargs,
-            )
-            return response.choices[0].message.content
+        last_err = None
+        for model_name in [self.MODEL, "openai/gpt-oss-120b", "qwen/qwen3.6-27b"]:
+            try:
+                response = await self._client.chat.completions.create(
+                    model=model_name,
+                    messages=messages,
+                    **kwargs,
+                )
+                return response.choices[0].message.content
+            except Exception as exc:
+                last_err = exc
 
-        except groq.RateLimitError as exc:
-            logger.error(
-                "Groq RateLimitError : %s",
-                exc,
-                exc_info=True,
-            )
-            raise AIProviderError(
-                f"Limite de débit Groq atteinte : {exc}",
-                PROVIDER_NAME,
-            ) from exc
-
-        except groq.APIConnectionError as exc:
-            logger.error(
-                "Groq APIConnectionError : %s",
-                exc,
-                exc_info=True,
-            )
-            raise AIProviderError(
-                f"Impossible de joindre l'API Groq : {exc}",
-                PROVIDER_NAME,
-            ) from exc
-
-        except groq.APIError as exc:
-            logger.error(
-                "Groq APIError : %s",
-                exc,
-                exc_info=True,
-            )
-            raise AIProviderError(
-                f"Erreur API Groq : {exc}",
-                PROVIDER_NAME,
-            ) from exc
+        if isinstance(last_err, groq.RateLimitError):
+            logger.error("Groq RateLimitError : %s", last_err)
+            raise AIProviderError(f"Rate-limit Groq atteint : {last_err}", PROVIDER_NAME) from last_err
+        elif last_err:
+            raise AIProviderError(f"Erreur API Groq : {last_err}", PROVIDER_NAME) from last_err
+        raise AIProviderError("Aucun modèle Groq disponible", PROVIDER_NAME)

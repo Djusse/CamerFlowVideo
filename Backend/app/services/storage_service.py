@@ -55,6 +55,25 @@ class StorageService:
             print(f"Erreur lors de l'obtention de l'URL présignée MinIO : {e}")
             return None
 
+    def get_object_bytes(self, object_name: str) -> Optional[bytes]:
+        """Lit les bytes d'un objet directement depuis MySQL ou MinIO (sans passer par HTTP)."""
+        # Essai MySQL en premier (fallback local)
+        try:
+            db = next(get_db())
+            stored = get_file(db, object_name)
+            if stored and stored.data:
+                return bytes(stored.data)
+        except Exception as e:
+            print(f"get_object_bytes: erreur MySQL: {e}")
+
+        # Sinon tente MinIO
+        try:
+            response = self.client.get_object(self.bucket_name, object_name)
+            return response.read()
+        except Exception as e:
+            print(f"get_object_bytes: erreur MinIO: {e}")
+            return None
+
     def delete_object(self, object_name: str) -> bool:
         """Supprime un objet de MinIO et de MySQL"""
         success = False

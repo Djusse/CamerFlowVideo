@@ -11,6 +11,7 @@ import asyncio
 import sys
 import types
 import uuid
+from datetime import datetime
 from dataclasses import dataclass, field
 from typing import List, Optional
 from unittest.mock import AsyncMock, MagicMock
@@ -82,11 +83,10 @@ def make_excel_row(row_number: int = 1, pub_type: str = "video") -> ExcelRowV2:
         solution_proposee="Solution test",
         benefice_principal="Bénéfice test",
         appel_action="CTA test",
+        date_publication=datetime(2026, 12, 1),
         url_image_illustration=None,
         categorie_produit=None,
         categorie_formation=None,
-        date_publication=None,
-        ordre_priorite=None,
         projet_marquant=None,
         client_projet=None,
         probleme_client=None,

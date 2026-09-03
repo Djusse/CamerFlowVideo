@@ -1,0 +1,4 @@
+# file: /home/delta/Stage/projet/CamerFlow/CamerFlowVideo/Backend/app/services/excel_batch_service.py
+# hypothesis_version: 6.167.1
+
+['%Y-%m-%d', '%Y-%m-%d %H:%M', '%Y-%m-%d %H:%M:%S', '%d-%m-%Y', '%d/%m/%Y', '%d/%m/%Y %H:%M', '%d/%m/%Y %H:%M:%S', '%m/%d/%Y', '%m/%d/%Y %H:%M', '%m/%d/%Y %H:%M:%S', '.', '16:9', '9:16', ':\\s*(.*)', 'LANDSCAPE_FHD', 'LANDSCAPE_HD', 'LINKEDIN', 'PORTRAIT_FHD', 'PORTRAIT_HD', 'TIKTOK', 'Vidéo', 'YOUTUBE', '_', 'contenu', 'date', 'date_publication', 'facebook', 'format', 'heure', 'heure_exacte', 'heure_publication', 'instagram', 'landscape_fhd', 'landscape_hd', 'linkedin', 'name', 'narration', 'nom', 'periode', 'plateforme', 'platform', 'portrait_fhd', 'portrait_hd', 'publication_date', 'publication_time', 'reseau', 'resolution', 'réseau', 'résolution', 'scheduled_at', 'script', 'texte', 'tiktok', 'time', 'title', 'titre', 'xls', 'xlsx', 'youtube']

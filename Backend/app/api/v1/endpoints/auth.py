@@ -1,3 +1,4 @@
+import logging
 from datetime import timedelta
 from typing import Any
 
@@ -12,6 +13,8 @@ from app.models.user import User
 from app.schemas.user import Token, UserCreate, UserResponse, TokenRefresh
 from app.api.deps import get_current_active_user
 from app.services.refresh_token_service import refresh_token_service
+
+logger = logging.getLogger(__name__)
 
 router = APIRouter()
 
@@ -61,11 +64,12 @@ def register(user_in: UserCreate, db: Session = Depends(get_db)):
             "token_type": "bearer",
             "expires_in": settings.ACCESS_TOKEN_EXPIRE_MINUTES * 60
         }
+    except HTTPException:
+        raise
     except Exception as e:
-        import traceback
-        error_trace = traceback.format_exc()
-        logger.error(f"Erreur inscription {user_in.email}: {e}")
-        raise HTTPException(status_code=500, detail=f"Erreur interne du serveur")
+        logger.error(f"Erreur inscription {user_in.email}: {e}", exc_info=True)
+        raise HTTPException(status_code=500, detail="Erreur interne du serveur")
+
 
 
 @router.post("/login", response_model=Token)

@@ -26,6 +26,8 @@ class GenerationParams(Base):
     duration_target_sec = Column(Integer, nullable=False) # Durée visée en secondes
     editorial_style = Column(String(500), nullable=True)   # Style (ex: informatif, humoristique)
     objective = Column(String(500), nullable=True)         # Objectif (ex: notoriété, vente)
+    category = Column(String(100), nullable=True, default="LOGICIEL") # LOGICIEL, FORMATION, SERVICE, PRODUIT
+    extracted_terms = Column(JSON, nullable=True)          # Grille des termes obligatoires et optionnels validés
     
     # Clé étrangère vers le projet (Liaison 1-1)
     project_id = Column(String(36), ForeignKey("projects.id"), nullable=False, unique=True)

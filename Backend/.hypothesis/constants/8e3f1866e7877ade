@@ -1,0 +1,4 @@
+# file: /home/delta/Stage/projet/CamerFlow/CamerFlowVideo/Backend/app/services/content_extractor.py
+# hypothesis_version: 6.167.1
+
+[15.0, 200, 8000, ' | ', '"', '&', '&#39;', '&amp;', '&gt;', '&lt;', '&nbsp;', '&quot;', "'", '<', '<[^>]+>', '>', 'User-Agent', '[ \\t]+', '\\n{3,}', 'content-type', 'html']

@@ -11,6 +11,7 @@ Couvre les 5 cas de test définis dans la tâche 4.2 :
 Requirements: 2.1, 2.2, 2.3, 2.5
 """
 
+from datetime import datetime
 import logging
 from unittest.mock import MagicMock, patch
 
@@ -40,6 +41,7 @@ def _make_excel_row(**overrides) -> ExcelRowV2:
         solution_proposee="Interface simplifiée",
         benefice_principal="Gain de temps",
         appel_action="Essayez gratuitement",
+        date_publication=datetime(2026, 12, 1),
         row_number=1,
         warnings=[],
     )
@@ -356,6 +358,44 @@ class TestVariableInjection:
         assert "{{" not in prompt
         assert "}}" not in prompt
 
+    def test_document0_aliases_injected(self):
+        """Les alias Document 0 ({{probleme}}, {{cta}}, etc.) sont résolus."""
+        body = (
+            "Problème : {{probleme}} | Solution : {{solution}} | "
+            "Bénéfice : {{benefice}} | CTA : {{cta}} | Plateforme : {{plateforme}}"
+        )
+        template = _make_template(category="doc1", body=body)
+        engine, _ = _make_routing_engine(find_for_row_return=template)
+        db = _make_db()
+
+        row = _make_excel_row(
+            probleme_resolu="Trop de clics",
+            solution_proposee="Interface simplifiée",
+            benefice_principal="Gain de temps",
+            appel_action="Essayez gratuitement",
+            plateforme_cible="TikTok",
+        )
+        prompt = engine.route(row, db)
+
+        assert "Trop de clics" in prompt
+        assert "Interface simplifiée" in prompt
+        assert "Gain de temps" in prompt
+        assert "Essayez gratuitement" in prompt
+        assert "TikTok" in prompt
+        assert "{{" not in prompt
+
+    def test_legacy_column_names_still_injected(self):
+        """Les noms de colonnes legacy ({{probleme_resolu}}) restent supportés."""
+        body = "{{probleme_resolu}} / {{probleme}}"
+        template = _make_template(category="doc1", body=body)
+        engine, _ = _make_routing_engine(find_for_row_return=template)
+        db = _make_db()
+
+        row = _make_excel_row(probleme_resolu="Douleur métier")
+        prompt = engine.route(row, db)
+
+        assert prompt.count("Douleur métier") == 2
+
     def test_inject_variables_direct_method(self):
         """
         Test direct de _inject_variables pour vérifier la substitution des variables
@@ -455,6 +495,32 @@ class TestPlatformInstructions:
 
         # Les instructions LinkedIn contiennent la mention de 140-210 caractères
         assert "140" in prompt and "210" in prompt
+
+    def test_erp_category_adds_specific_instructions(self):
+        """categorie_produit=ERP doit ajouter les instructions Document 1."""
+        template = _make_template(category="doc1", body="Script {{nom_produit}}.")
+        engine, _ = _make_routing_engine(find_for_row_return=template)
+        db = _make_db()
+
+        row = _make_excel_row(categorie_produit="ERP")
+        prompt = engine.route(row, db)
+
+        assert "ohada" in prompt.lower()
+
+    def test_management_category_adds_specific_instructions(self):
+        """categorie_formation=Gestion/Management doit ajouter les instructions Document 2."""
+        template = _make_template(category="doc2", body="Formation {{nom_produit}}.")
+        engine, _ = _make_routing_engine(find_for_row_return=template)
+        db = _make_db()
+
+        row = _make_excel_row(
+            type_contenu="formation",
+            categorie_formation="Gestion/Management",
+        )
+        prompt = engine.route(row, db)
+
+        assert "leadership" in prompt.lower()
+        assert "Gestion/Management" in prompt
 
     def test_unknown_platform_returns_prompt_unchanged(self, caplog):
         """

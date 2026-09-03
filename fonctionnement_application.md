@@ -20,31 +20,28 @@ Le pipeline de génération vidéo repose sur une stack **100 % gratuite** :
 ## Mode A — Google Sheets
 
 ### Description
-Connecter un Google Sheet contenant N lignes de publication. Chaque ligne déclenche la création d'un projet dans l'application (pipeline v1 existant).
+Connecter un Google Sheet contenant N lignes au format **Document 0** (32 colonnes). Chaque ligne valide est traitée par le **Pipeline V2** (même moteur que le Mode C Excel).
 
 ### Prérequis
-- Un compte Google connecté via OAuth dans les Réseaux Sociaux
-- Un Google Sheet accessible avec les colonnes attendues (voir format)
+- Un compte Google connecté via OAuth dans l'onglet Authentification
+- Un Google Sheet avec les colonnes Document 0 (identique au fichier Excel Mode C)
 
 ### Étapes
 1. Dashboard → cliquer **"Connecter Google Sheets"**
-2. Onglet **Authentification** → cliquer **"Nouvelle connexion"** → autoriser l'accès Google dans la popup OAuth
-3. Onglet **Import de données** → coller l'URL du Google Sheet → cliquer **"Importer"**
-4. Onglet **Aperçu** → vérifier les lignes importées, cocher/décocher les lignes à traiter → cliquer **"Lancer la génération"**
-5. Le backend crée un projet par ligne. Les projets apparaissent dans **"Projets récents"** sur le Dashboard.
-6. Cliquer sur un projet → page **ProjectWorkspace** → aller à l'étape 3 (Vidéo) pour visualiser et télécharger.
+2. Onglet **Authentification** → cliquer **"Nouvelle connexion"** → autoriser l'accès Google
+3. Onglet **Import de données** → coller l'URL du Google Sheet → cliquer **"Importer les données"**
+4. Onglet **Aperçu** → vérifier les lignes (id_video, type_contenu, plateforme, date planifiée…) → cocher les lignes → cliquer **"Lancer"**
+5. Le **PipelineMonitor** s'affiche avec le `batch_id` : suivi en temps réel, visionnage et téléchargement des vidéos générées
+6. Option **Mode Automatique (Robot)** : le scheduler traite les nouvelles lignes ajoutées au sheet toutes les 2 minutes
 
 ### Format du Google Sheet
-Le sheet doit comporter les mêmes colonnes que le format Excel décrit dans le Mode C (voir section dédiée).
+Le sheet doit comporter **exactement les mêmes colonnes** que le fichier Excel Mode C (Document 0) :
+- Colonnes obligatoires : `id_video`, `type_contenu`, `type_publication`, `plateforme_cible`, `duree_souhaitee`, `nom_produit`, `probleme_resolu`, `solution_proposee`, `benefice_principal`, `appel_action`, `date_publication`
+- Colonnes optionnelles : branding, formation, ton, hashtags, etc. (voir section Mode C)
 
 ### Visualisation et téléchargement
-Une fois la vidéo générée via ce mode :
-- Aller dans **Projets récents** → cliquer sur le projet
-- Étape 3 — **Vidéo** dans le ProjectWorkspace : le lecteur vidéo est disponible
-- Bouton **Télécharger** dans le lecteur pour sauvegarder le MP4
-
-### Limitation actuelle
-Ce mode passe encore par le **Workflow v1** côté backend (`/workflow/generate-video`). La génération vidéo utilise le pipeline v1.
+- Dans l'onglet **Aperçu**, après lancement : bouton **Visionner** dans le PipelineMonitor
+- Bouton **Télécharger** dans le lecteur vidéo pour sauvegarder le MP4
 
 ---
 
@@ -128,7 +125,7 @@ Importer un fichier Excel `.xlsx` ou `.xls` contenant N lignes. Chaque ligne dé
 
 ## Format Excel complet — Toutes les colonnes
 
-### Colonnes obligatoires (10 colonnes)
+### Colonnes obligatoires (11 colonnes)
 
 Ces colonnes doivent être présentes dans le fichier Excel. Toute ligne avec une colonne obligatoire manquante ou vide est **rejetée**.
 
@@ -138,30 +135,44 @@ Ces colonnes doivent être présentes dans le fichier Excel. Toute ligne avec un
 | `type_contenu` | Texte | `logiciel`, `formation`, `branding_entreprise`, `branding_projet`, `branding_equipe`, `educatif` | Détermine le Document de prompt (1, 2 ou 3) |
 | `type_publication` | Texte | `video`, `message_linkedin` | Type de sortie : vidéo composée ou message texte LinkedIn |
 | `plateforme_cible` | Texte | `TikTok`, `Facebook`, `LinkedIn` | Plateforme de destination |
-| `duree_souhaitee` | Entier | `15`, `30`, `60` | Durée en secondes (obligatoire si `type_publication = video`) |
+| `duree_souhaitee` | Entier | `15`, `30`, `60` | Durée en secondes (obligatoire si `type_publication = video`, vide autorisé pour `message_linkedin`) |
 | `nom_produit` | Texte | Libre | Nom du logiciel / de la formation / de l'entreprise / du projet / de l'équipe |
 | `probleme_resolu` | Texte | Libre | Problème que le produit ou service résout |
 | `solution_proposee` | Texte | Libre | La solution apportée / ce que l'on va apprendre / l'approche adoptée |
 | `benefice_principal` | Texte | Libre | Le bénéfice principal / résultat attendu / ce qui nous distingue |
 | `appel_action` | Texte | Libre | Formulation de l'appel à l'action final |
+| `date_publication` | Date | `YYYY-MM-DD`, `DD/MM/YYYY`, `YYYY-MM-DD HH:MM:SS` | Date/heure planifiée de publication (**obligatoire**) |
 
-### Colonnes optionnelles (9 colonnes)
+### Colonnes optionnelles (21 colonnes)
 
-Ces colonnes ne sont pas obligatoires pour qu'une ligne soit acceptée, mais elles sont **toutes utilisées dans les prompts IA** (via injection `{{variable}}` ou via instructions contextuelles). Plus elles sont renseignées, meilleur est le contenu généré.
+Ces colonnes ne sont pas obligatoires pour qu'une ligne soit acceptée, mais elles enrichissent les prompts IA (injection `{{variable}}` ou instructions contextuelles).
 
-| Colonne | Type | Description | Utilisation dans le pipeline |
-|---------|------|-------------|------------------------------|
-| `url_image_illustration` | URL | URL d'une image JPG/PNG utilisée comme fond de la vidéo | Couche 1 du VideoComposer — si absente, un dégradé programmatique est généré |
-| `categorie_produit` | Texte | Catégorie du produit (ex: `ERP`, `CRM`, `SaaS RH`) | Ajoutée en instructions contextuelles au prompt : "Ce contenu concerne la catégorie de produit : «…»" |
-| `categorie_formation` | Texte | Catégorie de la formation (ex: `Management`, `Excel avancé`) | Ajoutée en instructions contextuelles : "Cette formation appartient à la catégorie : «…»" |
-| `date_publication` | Date | Date/heure planifiée de publication (formats : `YYYY-MM-DD`, `DD/MM/YYYY`, `YYYY-MM-DD HH:MM:SS`) | Utilisée par le Publication_Scheduler pour planifier la publication |
-| `ordre_priorite` | Entier | Ordre de priorité de traitement (1 = prioritaire) | Utilisé pour ordonner le traitement dans les batchs importants |
-| `projet_marquant` | Texte | Nom d'un projet marquant (pour `type_contenu = branding_projet`) | Injecté via `{{projet_marquant}}` dans les templates doc3 personnalisés |
-| `client_projet` | Texte | Nom du client du projet (pour `type_contenu = branding_projet`) | Injecté via `{{client_projet}}` dans les templates doc3 personnalisés |
-| `probleme_client` | Texte | Problème spécifique du client (pour `type_contenu = branding_projet`) | Injecté via `{{probleme_client}}` dans les templates doc3 personnalisés |
-| `resultat_obtenu` | Texte | Résultat concret obtenu pour le client (pour `type_contenu = branding_projet`) | Injecté via `{{resultat_obtenu}}` dans les templates doc3 personnalisés |
+| Colonne | Type | Description |
+|---------|------|-------------|
+| `preuve_chiffree` | Texte | Statistique ou chiffre clé (ex. `-30 % de coûts`) |
+| `temoignage_client` | Texte | Témoignage client |
+| `argument_differenciant` | Texte | Argument différenciant |
+| `categorie_produit` | Texte | Catégorie produit (`ERP`, `CRM`, `SaaS RH`…) |
+| `categorie_formation` | Texte | Catégorie formation (`Management`, `Excel avancé`…) |
+| `formateur` | Texte | Nom du formateur |
+| `nom_entreprise` | Texte | Nom de l'entreprise (branding) |
+| `mission` | Texte | Mission de l'entreprise |
+| `valeur_ajoutee` | Texte | Valeur ajoutée |
+| `nom_dirigeant` | Texte | Nom du dirigeant |
+| `fonction_dirigeant` | Texte | Fonction du dirigeant |
+| `parcours_dirigeant` | Texte | Parcours du dirigeant |
+| `projet_marquant` | Texte | Projet marquant (branding_projet) |
+| `client_projet` | Texte | Client du projet |
+| `probleme_client` | Texte | Problème du client |
+| `resultat_obtenu` | Texte | Résultat obtenu pour le client |
+| `sujet_educatif` | Texte | Sujet éducatif |
+| `message_educatif` | Texte | Message éducatif |
+| `ton_souhaite` | Texte | Ton souhaité (`Dynamique`, `Professionnel`, `Convivial`…) |
+| `hashtags_suggeres` | Texte | Hashtags suggérés |
+| `url_image_illustration` | URL | Image de fond vidéo (sinon dégradé automatique) |
+| `longueur_message` | Texte | Longueur message LinkedIn (`court`, `moyen`, `long`) |
 
-> **Note sur `branding_projet`** : si `type_contenu = branding_projet` et que les 4 colonnes `projet_marquant`, `client_projet`, `probleme_client`, `resultat_obtenu` sont toutes vides, la ligne est **conservée** (non rejetée) mais un WARNING est loggé : la qualité du contenu généré sera réduite.
+> **Note sur `branding_projet`** : si `type_contenu = branding_projet` et que les colonnes `projet_marquant`, `client_projet`, `probleme_client`, `resultat_obtenu` sont toutes vides, la ligne est **conservée** mais un WARNING est loggé.
 
 ### Règles de cohérence (validation métier)
 
@@ -198,9 +209,12 @@ Variables principales utilisées dans les templates par défaut :
 
 Variables additionnelles disponibles pour les templates personnalisés :
 - `{{id_video}}`, `{{type_contenu}}`, `{{type_publication}}`, `{{plateforme_cible}}`, `{{duree_souhaitee}}`
-- `{{url_image_illustration}}`, `{{categorie_produit}}`, `{{categorie_formation}}`
-- `{{date_publication}}`, `{{ordre_priorite}}`
+- `{{preuve_chiffree}}`, `{{temoignage_client}}`, `{{argument_differenciant}}`
+- `{{url_image_illustration}}`, `{{categorie_produit}}`, `{{categorie_formation}}`, `{{formateur}}`
+- `{{nom_entreprise}}`, `{{mission}}`, `{{valeur_ajoutee}}`, `{{nom_dirigeant}}`, `{{fonction_dirigeant}}`, `{{parcours_dirigeant}}`
+- `{{date_publication}}`, `{{ton_souhaite}}`, `{{hashtags_suggeres}}`, `{{longueur_message}}`
 - `{{projet_marquant}}`, `{{client_projet}}`, `{{probleme_client}}`, `{{resultat_obtenu}}`
+- `{{sujet_educatif}}`, `{{message_educatif}}`
 
 ### Adaptations automatiques du prompt
 

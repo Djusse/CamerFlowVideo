@@ -1,0 +1,4 @@
+# file: /home/delta/Stage/projet/CamerFlow/CamerFlowVideo/Backend/app/services/script_generation/fallback.py
+# hypothesis_version: 6.167.1
+
+[197, 200, '(?<=[.!?])\\s+|\\n', '---', '...', '[ \\t]{2,}', '\\n{3,}', '\\s+', 'duration_target_sec', 'editorial_style', 'index', 'narration', 'objective', 'professional', 'professionnel', 'présenter', 'scenes_count', 'title', 'visual_description', '•–-*']

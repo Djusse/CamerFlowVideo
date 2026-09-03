@@ -39,8 +39,10 @@ async def lifespan(app: FastAPI):
         from app.core.db import SessionLocal
         _db = SessionLocal()
         try:
-            _PTS().seed_defaults(_db)
-            print("✅ Templates de prompts par défaut seedés")
+            _pts = _PTS()
+            _pts.seed_defaults(_db)
+            _pts.migrate_seeds(_db)
+            print("✅ Templates de prompts par défaut seedés / migrés")
         finally:
             _db.close()
     except Exception as e:
@@ -143,6 +145,8 @@ app.include_router(batch.router, prefix="/batch", tags=["batch"])
 app.include_router(google_sheets.router, prefix="/v1/google-sheets", tags=["google-sheets"])
 app.include_router(linkedin.router, prefix="/api/v1/linkedin", tags=["linkedin"])
 app.include_router(pipeline.router, prefix="/pipeline", tags=["pipeline"])
+app.include_router(pipeline.router, prefix="/v1/pipeline", tags=["pipeline"])
+app.include_router(pipeline.router, prefix="/api/v1/pipeline", tags=["pipeline"])
 app.include_router(prompt_templates.router, prefix="/prompt-templates", tags=["prompt-templates"])
 
 @app.exception_handler(AppError)

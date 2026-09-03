@@ -26,6 +26,7 @@ import { Input, Label } from './ui';
 import { Alert, AlertDescription } from './ui';
 import { Badge } from './ui';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from './ui';
+import PipelineMonitor from './pipeline/PipelineMonitor';
 import {
   Table,
   TableBody,
@@ -61,6 +62,7 @@ interface GoogleSheetsState {
   success: string;                      // Message de succès
   selectedRowNumbers: number[];       // Numéros de lignes sélectionnées
   autoPublishActive: boolean;          // État de la publication automatique
+  batchId: string | null;              // Batch Pipeline V2 en cours
 }
 
 /**
@@ -94,7 +96,8 @@ export const GoogleSheetsIntegration: React.FC = () => {
     error: '',
     success: '',
     selectedRowNumbers: [],
-    autoPublishActive: false
+    autoPublishActive: false,
+    batchId: null,
   });
 
   // Charger les connexions Google au montage
@@ -316,27 +319,16 @@ export const GoogleSheetsIntegration: React.FC = () => {
         state.selectedRowNumbers.length > 0 ? state.selectedRowNumbers : null
       );
 
-      console.log('📥 Réponse du backend:', response);
-      console.log('✅ success:', response.success);
-      console.log('📦 Total jobs créés:', response.total);
-      console.log('📋 Détail des jobs:', response.jobs);
-
-      const pendingJobs = response.jobs.filter(j => j.status === 'pending');
-      const errorJobs = response.jobs.filter(j => j.status === 'error');
-
-      console.log(`⏳ Jobs en attente (pending): ${pendingJobs.length}`);
-      if (pendingJobs.length > 0) {
-        console.table(pendingJobs.map(j => ({ row: j.row_number, titre: j.titre, project_id: j.project_id })));
-      }
-      if (errorJobs.length > 0) {
-        console.warn(`❌ Jobs en erreur: ${errorJobs.length}`);
-        console.table(errorJobs.map(j => ({ row: j.row_number, titre: j.titre, error: j.error })));
-      }
-
-      if (response.success) {
+      if (response.success && response.batch_id) {
         setState(prev => ({
           ...prev,
-          success: `Génération lancée ! ${pendingJobs.length} vidéos en cours de création.${errorJobs.length > 0 ? ` (${errorJobs.length} erreur(s))` : ''}`
+          batchId: response.batch_id ?? null,
+          success: `Pipeline lancé — ${response.total} ligne(s) en traitement.`,
+        }));
+      } else if (response.success) {
+        setState(prev => ({
+          ...prev,
+          success: response.errors[0] ?? 'Aucune ligne à traiter.',
         }));
       }
     } catch (err: any) {
@@ -534,7 +526,7 @@ export const GoogleSheetsIntegration: React.FC = () => {
                     onChange={(e: React.ChangeEvent<HTMLInputElement>) => setState(prev => ({ ...prev, rangeName: e.target.value }))}
                   />
                   <p className="text-sm text-gray-600 mt-1">
-                    Plage de cellules à lire (ex: A:Z, Feuille1!A:Z)
+                    Format 32 colonnes — identique au fichier Excel
                   </p>
                 </div>
 
@@ -670,17 +662,18 @@ export const GoogleSheetsIntegration: React.FC = () => {
                             />
                           </TableHead>
                           <TableHead>#</TableHead>
-                          <TableHead>Script</TableHead>
-                          <TableHead>Date publication</TableHead>
-                          <TableHead>Heure</TableHead>
-                          <TableHead>Titre</TableHead>
+                          <TableHead>ID vidéo</TableHead>
+                          <TableHead>Type contenu</TableHead>
+                          <TableHead>Publication</TableHead>
                           <TableHead>Plateforme</TableHead>
-                          <TableHead>Format</TableHead>
+                          <TableHead>Durée</TableHead>
+                          <TableHead>Produit</TableHead>
+                          <TableHead>Date planifiée</TableHead>
                           <TableHead>Avertissements</TableHead>
                         </TableRow>
                       </TableHeader>
                       <TableBody>
-                        {state.result.data.rows.slice(0, 50).map((row: any) => (
+                        {state.result.data.rows.slice(0, 50).map((row) => (
                           <TableRow key={row.row_number}>
                             <TableCell>
                               <input
@@ -691,31 +684,26 @@ export const GoogleSheetsIntegration: React.FC = () => {
                               />
                             </TableCell>
                             <TableCell>{row.row_number}</TableCell>
-                            <TableCell className="max-w-xs truncate">
-                              {row.script}
+                            <TableCell className="font-mono text-xs">{row.id_video}</TableCell>
+                            <TableCell>
+                              <Badge variant="outline">{row.type_contenu}</Badge>
                             </TableCell>
+                            <TableCell>
+                              <Badge variant="outline">{row.type_publication}</Badge>
+                            </TableCell>
+                            <TableCell>
+                              <Badge variant="outline">{row.plateforme_cible}</Badge>
+                            </TableCell>
+                            <TableCell>{row.duree_souhaitee}s</TableCell>
+                            <TableCell className="max-w-[140px] truncate">{row.nom_produit}</TableCell>
                             <TableCell>
                               {row.date_publication ? (
                                 <Badge variant="outline">
-                                  {googleSheetsApi.formatDateForDisplay(row.date_publication).split(' ')[0]}
+                                  {googleSheetsApi.formatDateForDisplay(row.date_publication)}
                                 </Badge>
                               ) : (
                                 <Badge variant="secondary">Non définie</Badge>
                               )}
-                            </TableCell>
-                            <TableCell>
-                              {row.heure_publication ? (
-                                <Badge variant="outline">{row.heure_publication}</Badge>
-                              ) : (
-                                <Badge variant="secondary">--:--</Badge>
-                              )}
-                            </TableCell>
-                            <TableCell>{row.titre}</TableCell>
-                            <TableCell>
-                              <Badge variant="outline">{row.plateforme}</Badge>
-                            </TableCell>
-                            <TableCell>
-                              <Badge variant="outline">{row.format}</Badge>
                             </TableCell>
                             <TableCell>
                               {row.warnings.length > 0 && (
@@ -729,12 +717,25 @@ export const GoogleSheetsIntegration: React.FC = () => {
                       </TableBody>
                     </Table>
 
-                    {state.result.data.rows.length > 10 && (
+                    {state.result.data.rows.length > 50 && (
                       <div className="p-4 text-center text-sm text-gray-500">
-                        ... et {state.result.data.rows.length - 10} autres lignes
+                        ... et {state.result.data.rows.length - 50} autres lignes
                       </div>
                     )}
                   </div>
+
+                  {state.batchId && (
+                    <div className="space-y-3 pt-4 border-t">
+                      <div className="flex items-center gap-2">
+                        <CheckCircle className="h-5 w-5 text-green-600" />
+                        <div>
+                          <p className="font-semibold text-sm">Pipeline en cours</p>
+                          <p className="text-xs text-gray-500 font-mono">Batch : {state.batchId}</p>
+                        </div>
+                      </div>
+                      <PipelineMonitor batchId={state.batchId} />
+                    </div>
+                  )}
                 </div>
               ) : (
                 <div className="text-center py-8 text-gray-500">

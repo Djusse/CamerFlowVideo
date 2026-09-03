@@ -26,7 +26,7 @@ from typing import TYPE_CHECKING, Optional
 
 from app.core.config import settings
 from app.models.pipeline import PipelineBatch, PipelineRow, PipelineStatus
-from app.services.excel_importer import ExcelImporter, ExcelRowV2
+from app.services.excel_importer import ExcelImporter, ExcelRowV2, serialize_excel_row
 
 if TYPE_CHECKING:
     from sqlalchemy.orm import Session
@@ -40,6 +40,17 @@ if TYPE_CHECKING:
     from app.services.video_composer import VideoComposer
 
 logger = logging.getLogger(__name__)
+
+
+def utc_now() -> datetime:
+    """Horloge injectable (patchable dans les tests)."""
+    return datetime.utcnow()
+
+
+def is_future_publication(date_publication: datetime, *, now: Optional[datetime] = None) -> bool:
+    """Retourne True si la date de publication est strictement dans le futur."""
+    reference = now if now is not None else utc_now()
+    return date_publication > reference
 
 
 class PipelineOrchestrator:
@@ -191,7 +202,14 @@ class PipelineOrchestrator:
 
         # 3 — Création des PipelineRow (une par ligne valide)
         pipeline_rows: list[PipelineRow] = []
+        immediate_rows: list[tuple[ExcelRowV2, PipelineRow]] = []
+        scheduled_count = 0
+
         for excel_row in result.valid_rows:
+            future = is_future_publication(excel_row.date_publication)
+            initial_status = PipelineStatus.SCHEDULED if future else PipelineStatus.PENDING
+            initial_step = "scheduled" if future else "PENDING"
+
             row_record = PipelineRow(
                 id=str(uuid.uuid4()),
                 batch_id=batch_id,
@@ -200,27 +218,48 @@ class PipelineOrchestrator:
                 id_video=excel_row.id_video,
                 type_publication=excel_row.type_publication,
                 plateforme_cible=excel_row.plateforme_cible,
-                status=PipelineStatus.PENDING,
-                current_step="PENDING",
+                status=initial_status,
+                current_step=initial_step,
+                date_publication=excel_row.date_publication,
+                excel_snapshot=serialize_excel_row(excel_row),
                 log_data={"steps": []},
             )
             db.add(row_record)
             pipeline_rows.append(row_record)
+
+            if future:
+                scheduled_count += 1
+                logger.info(
+                    "PipelineOrchestrator.run_batch : ligne %d planifiée — "
+                    "id_video=%r date_publication=%s",
+                    excel_row.row_number,
+                    excel_row.id_video,
+                    excel_row.date_publication.isoformat(),
+                )
+            else:
+                immediate_rows.append((excel_row, row_record))
 
         db.commit()
         for r in pipeline_rows:
             db.refresh(r)
 
         logger.info(
-            "PipelineOrchestrator.run_batch : %d PipelineRow(s) créées — batch_id=%s",
+            "PipelineOrchestrator.run_batch : %d PipelineRow(s) créées "
+            "(%d immédiates, %d planifiées) — batch_id=%s",
             len(pipeline_rows),
+            len(immediate_rows),
+            scheduled_count,
             batch_id,
         )
 
-        # 4 — Lancement asynchrone (fire-and-forget)
+        # 4 — Lancement asynchrone (fire-and-forget) pour les lignes immédiates
         semaphore = asyncio.Semaphore(settings.PIPELINE_MAX_CONCURRENCY)
 
         async def _process_all() -> None:
+            if not immediate_rows:
+                self._finalize_batch(db, batch_id, len(pipeline_rows))
+                return
+
             tasks = [
                 self._process_row(
                     row=excel_row,
@@ -228,20 +267,18 @@ class PipelineOrchestrator:
                     db=db,
                     semaphore=semaphore,
                 )
-                for excel_row in result.valid_rows
+                for excel_row, _ in immediate_rows
             ]
             results = await asyncio.gather(*tasks, return_exceptions=True)
 
-            # Log any unhandled exceptions (should all be caught in _process_row)
             for i, res in enumerate(results):
                 if isinstance(res, Exception):
                     logger.error(
                         "PipelineOrchestrator: exception non gérée pour la ligne %d — %s",
-                        result.valid_rows[i].row_number,
+                        immediate_rows[i][0].row_number,
                         res,
                     )
 
-            # Update batch status to COMPLETED or FAILED
             self._finalize_batch(db, batch_id, len(pipeline_rows))
 
         asyncio.create_task(_process_all())
@@ -297,6 +334,88 @@ class PipelineOrchestrator:
             step,
             error,
         )
+
+    async def process_due_scheduled_rows(self, db: "Session") -> int:
+        """
+        Traite les PipelineRow en statut SCHEDULED dont ``date_publication`` est échue.
+
+        Appelé périodiquement par le scheduler APScheduler.
+
+        Returns:
+            Nombre de lignes traitées.
+        """
+        from app.services.excel_importer import deserialize_excel_row
+
+        now = utc_now()
+        due_rows: list[PipelineRow] = (
+            db.query(PipelineRow)
+            .filter(
+                PipelineRow.status == PipelineStatus.SCHEDULED,
+                PipelineRow.date_publication <= now,
+            )
+            .order_by(PipelineRow.date_publication)
+            .all()
+        )
+
+        if not due_rows:
+            return 0
+
+        semaphore = asyncio.Semaphore(1)
+        processed = 0
+
+        for pipeline_row in due_rows:
+            if not pipeline_row.excel_snapshot:
+                logger.error(
+                    "process_due_scheduled_rows : excel_snapshot absent — row_id=%s",
+                    pipeline_row.id,
+                )
+                self._update_status(
+                    db,
+                    pipeline_row.id,
+                    PipelineStatus.FAILED,
+                    "failed",
+                    "Données Excel manquantes pour la ligne planifiée.",
+                )
+                continue
+
+            try:
+                excel_row = deserialize_excel_row(pipeline_row.excel_snapshot)
+            except Exception as exc:  # noqa: BLE001
+                logger.exception(
+                    "process_due_scheduled_rows : désérialisation échouée — row_id=%s",
+                    pipeline_row.id,
+                )
+                self._update_status(
+                    db,
+                    pipeline_row.id,
+                    PipelineStatus.FAILED,
+                    "failed",
+                    f"Données Excel invalides : {exc}",
+                )
+                continue
+
+            self._update_status(db, pipeline_row.id, PipelineStatus.PENDING, "pending")
+            logger.info(
+                "process_due_scheduled_rows : démarrage — row_id=%s id_video=%r",
+                pipeline_row.id,
+                excel_row.id_video,
+            )
+
+            await self._process_row(
+                row=excel_row,
+                batch_id=pipeline_row.batch_id,
+                db=db,
+                semaphore=semaphore,
+            )
+            processed += 1
+
+            batch = db.query(PipelineBatch).filter(
+                PipelineBatch.id == pipeline_row.batch_id
+            ).first()
+            if batch is not None:
+                self._finalize_batch(db, pipeline_row.batch_id, batch.total_rows)
+
+        return processed
 
     # ------------------------------------------------------------------
     # Stubs — implémentés dans les tâches 10.2 et 10.3
@@ -767,15 +886,44 @@ class PipelineOrchestrator:
             .count()
         )
 
-        batch.status = "FAILED" if failed_count == total_rows else "COMPLETED"
+        scheduled_count: int = (
+            db.query(PipelineRow)
+            .filter(
+                PipelineRow.batch_id == batch_id,
+                PipelineRow.status == PipelineStatus.SCHEDULED,
+            )
+            .count()
+        )
+
+        in_progress_count: int = (
+            db.query(PipelineRow)
+            .filter(
+                PipelineRow.batch_id == batch_id,
+                PipelineRow.status.notin_([
+                    PipelineStatus.PUBLISHED,
+                    PipelineStatus.FAILED,
+                    PipelineStatus.SCHEDULED,
+                ]),
+            )
+            .count()
+        )
+
+        if scheduled_count > 0 or in_progress_count > 0:
+            batch.status = "RUNNING"
+        elif failed_count == total_rows:
+            batch.status = "FAILED"
+        else:
+            batch.status = "COMPLETED"
         batch.updated_at = datetime.utcnow()
         db.commit()
 
         logger.info(
             "_finalize_batch : batch_id=%s → status=%s "
-            "(total=%d, failed=%d)",
+            "(total=%d, failed=%d, scheduled=%d, in_progress=%d)",
             batch_id,
             batch.status,
             total_rows,
             failed_count,
+            scheduled_count,
+            in_progress_count,
         )

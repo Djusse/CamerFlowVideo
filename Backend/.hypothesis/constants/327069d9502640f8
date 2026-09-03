@@ -1,0 +1,4 @@
+# file: /home/delta/Stage/projet/CamerFlow/CamerFlowVideo/Backend/app/services/monitor_service.py
+# hypothesis_version: 6.167.1
+
+[200, 401, 404, 'Authorization', 'ByteDance', 'D-ID', 'Google', 'JSON2VIDEO_API_KEY', 'JSON2Video', 'LinkedIn', 'MINIO_ENDPOINT', 'Microsoft', 'MinIO', 'MySQL', 'OpenAI', 'OpenAI (GPT)', 'OpenAI Sora', 'SELECT 1', 'SORA_API_KEY', 'Stockage S3/MinIO', 'TikTok', 'Unknown', 'YouTube', 'database', 'degraded', 'details', 'did', 'down', 'error', 'id', 'json2video', 'last_check', 'linkedin', 'minio', 'name', 'openai', 'operational', 'provider', 'sora', 'status', 'tiktok', 'x-api-key', 'youtube']

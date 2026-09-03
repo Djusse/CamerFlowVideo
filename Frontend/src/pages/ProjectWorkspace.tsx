@@ -27,12 +27,11 @@ import ScriptEditor from '../components/project/ScriptEditor/ScriptEditor';
 import VideoPreview from '../components/project/VideoPreview/VideoPreview';
 import PublicationManager from '../components/project/Publication/PublicationManager';
 import { useTranslation } from '../context/LanguageContext';
-import { getProject, updateProject, generateProjectScript, getProjects } from '../api/projects';
+import { getProject, generateProjectScript, getProjects, extractProjectTerms, saveProjectTerms } from '../api/projects';
 import { getProjectSources, deleteSourceDocument, uploadSourceFile } from '../api/sources';
 import {
     FileText,
     Layout,
-    Cpu,
     Globe,
     Lightbulb,
     Trash2,
@@ -40,9 +39,12 @@ import {
     Youtube,
     Linkedin,
     Music2,
-    Upload
+    Upload,
+    Sparkles
 } from 'lucide-react';
 import Button from '../components/Button';
+import TermsValidationModal from '../components/project/TermsValidationModal';
+
 
 /**
  * Interface pour les items de sources
@@ -55,6 +57,14 @@ interface SourceItem {
     url: string;
     project_id: string;
     created_at?: string;
+}
+
+/** Structure d'un terme clé marketing extrait par l'IA */
+interface TermItem {
+    key: string;
+    label: string;
+    placeholder: string;
+    value: string;
 }
 
 /**
@@ -79,7 +89,7 @@ const ProjectWorkspace = () => {
     // États du projet
     const [selectedPlatforms, setSelectedPlatforms] = useState<string[]>([]);
     const [duration, setDuration] = useState(8);   // Durée libre : 4 à 60 secondes
-    const [format, setFormat] = useState('landscape_hd');
+    const [format, _setFormat] = useState('landscape_hd');
     const [projectName, setProjectName] = useState('');
     const [projectStatus, setProjectStatus] = useState<string>('DRAFT');
     
@@ -87,10 +97,19 @@ const ProjectWorkspace = () => {
     const [sources, setSources] = useState<SourceItem[]>([]);
     const [isLoadingSources, setIsLoadingSources] = useState(true);
     const [currentStep, setCurrentStep] = useState(1);
-    const [style, setStyle] = useState('Inbound marketing');
-    const [objective, setObjective] = useState('Génération de leads');
+    const [style] = useState('Inbound marketing');
+    const [objective] = useState('Génération de leads');
     const [isGenerating, setIsGenerating] = useState(false);
     const [currentSequenceId, setCurrentSequenceId] = useState<string | undefined>(searchParams.get('sequenceId') || undefined);
+    // Étape la plus haute atteinte — contrôle la navigation Stepper
+    const [maxReachedStep, setMaxReachedStep] = useState(1);
+
+    // Catégorie & Termes clés
+    const [category, setCategory] = useState<string>('LOGICIEL');
+    const [isExtractingTerms, setIsExtractingTerms] = useState(false);
+    const [termsModalOpen, setTermsModalOpen] = useState(false);
+    const [termsModalMandatory, setTermsModalMandatory] = useState<TermItem[]>([]);
+    const [termsModalOptional, setTermsModalOptional] = useState<TermItem[]>([]);
 
     // Drag-and-drop file upload
     const [isDragOver, setIsDragOver] = useState(false);
@@ -154,15 +173,23 @@ const ProjectWorkspace = () => {
         }
     }, [handleFiles]);
 
-    // Mock transition for demo purpose
+    // Mock transition for demo purpose — navigation vers une étape déjà atteinte
     const handleStepChange = (stepId: number) => {
+        if (stepId <= maxReachedStep) setCurrentStep(stepId);
+    };
+
+    /** Avancer vers une nouvelle étape et mémoriser le maximum atteint */
+    const advanceToStep = (stepId: number) => {
         setCurrentStep(stepId);
+        setMaxReachedStep(prev => Math.max(prev, stepId));
     };
 
     useEffect(() => {
         if (projectId) {
             if (stepParam) {
-                setCurrentStep(parseInt(stepParam));
+                const parsedStep = parseInt(stepParam);
+                setCurrentStep(parsedStep);
+                setMaxReachedStep(prev => Math.max(prev, parsedStep));
             }
 
             // Vérifier si le projectId est un UUID valide
@@ -196,6 +223,18 @@ const ProjectWorkspace = () => {
                 setProjectStatus(project.status);
                 setSelectedPlatforms(project.platforms || []);
 
+                // Initialiser maxReachedStep selon le statut du projet
+                const statusToStep: Record<string, number> = {
+                    'DRAFT': 1,
+                    'SCRIPT_VALIDATED': 3,
+                    'VIDEO_GENERATING': 3,
+                    'VIDEO_READY': 4,
+                    'PUBLISHED': 4,
+                    'FAILED': 3,
+                };
+                const reached = statusToStep[project.status] ?? 1;
+                setMaxReachedStep(reached);
+
                 // Détection projet batch (créé via Google Sheets / import automatique) :
                 // Ces projets n'ont pas de sources uploadées et ont déjà un script + vidéo.
                 // On les redirige directement vers l'étape 3 (Vidéo) au lieu de l'étape 1 (Sources).
@@ -211,11 +250,10 @@ const ProjectWorkspace = () => {
                         const hasNoSources = !sources || sources.length === 0;
                         if (hasNoSources) {
                             // Projet batch confirmé : aller directement à l'étape 3 (Vidéo)
-                            setCurrentStep(3);
+                            advanceToStep(3);
                         }
                     }).catch(() => {
-                        // En cas d'erreur API sources, aller quand même à l'étape 3
-                        setCurrentStep(3);
+                        advanceToStep(3);
                     });
                 }
             }).catch(error => {
@@ -253,52 +291,61 @@ const ProjectWorkspace = () => {
         }
     };
 
-    const handleTogglePlatform = async (p: string) => {
+    // Étape 1 : Analyser les sources et ouvrir la modale de validation des termes
+    const handleAnalyzeSources = async () => {
         if (!projectId) return;
-
-        let newPlatforms: string[];
-        if (selectedPlatforms.includes(p)) {
-            // Empêcher de désélectionner tout
-            if (selectedPlatforms.length <= 1) return;
-            newPlatforms = selectedPlatforms.filter(item => item !== p);
-        } else {
-            newPlatforms = [...selectedPlatforms, p];
+        if (sources.length === 0) {
+            alert("Veuillez ajouter au moins une source (fichier, lien ou idée) avant de continuer.");
+            return;
         }
-
-        setSelectedPlatforms(newPlatforms);
+        setIsExtractingTerms(true);
         try {
-            await updateProject(projectId, { platforms: newPlatforms });
+            const mainPlatform = selectedPlatforms[0] || 'LINKEDIN';
+            const result = await extractProjectTerms(projectId, { category, platform: mainPlatform });
+            setTermsModalMandatory(result.mandatory || []);
+            setTermsModalOptional(result.optional || []);
+            setTermsModalOpen(true);
         } catch (error) {
-            console.error("Failed to update platforms", error);
+            console.error("Extraction des termes échouée", error);
+            alert("Erreur lors de l'analyse des sources. Vérifiez que les documents sont bien déposés.");
+        } finally {
+            setIsExtractingTerms(false);
         }
     };
 
-    const handleStartGeneration = async () => {
+    // Étape 2 : Valider les termes et déclencher la génération du script
+    const handleConfirmAndGenerate = async (validatedTerms: Record<string, string>) => {
         if (!projectId) return;
-        if (sources.length === 0) {
-            alert("Veuillez ajouter au moins une source (fichier, lien ou idée) avant de générer.");
-            return;
-        }
         setIsGenerating(true);
 
-        // Mapping UI format id → valeur enum VideoFormat (backend JSON2Video)
+        // Mapping UI format id → valeur enum VideoFormat
         const formatEnumMap: Record<string, string> = {
-            'landscape_hd': 'LANDSCAPE_HD',   // 1280×720
-            'landscape_fhd': 'LANDSCAPE_FHD',  // 1920×1080
-            'portrait_hd': 'PORTRAIT_HD',    // 720×1280
-            'portrait_fhd': 'PORTRAIT_FHD',   // 1080×1920
+            'landscape_hd': 'LANDSCAPE_HD',
+            'landscape_fhd': 'LANDSCAPE_FHD',
+            'portrait_hd': 'PORTRAIT_HD',
+            'portrait_fhd': 'PORTRAIT_FHD',
         };
         const backendFormat = formatEnumMap[format] ?? 'LANDSCAPE_HD';
 
         try {
-            await generateProjectScript(projectId, {
+            // Sauvegarder les termes validés en base
+            await saveProjectTerms(projectId, { category, terms: validatedTerms });
+
+            // Lancer la génération avec les termes validés
+            const res = await generateProjectScript(projectId, {
                 platforms: selectedPlatforms,
                 duration,
                 format: backendFormat,
                 style,
-                objective
+                objective,
+                category
             });
-            setCurrentStep(2);
+            setTermsModalOpen(false);
+            if (res && res.script_id) {
+                setLocalActiveVersionId(res.script_id);
+                navigate(`/projects/${projectId}?step=2&versionId=${res.script_id}`, { replace: true });
+            }
+            advanceToStep(2);
         } catch (error) {
             console.error("Generation failed", error);
             alert("Erreur lors de la génération. Assurez-vous d'avoir configuré le projet.");
@@ -358,7 +405,7 @@ const ProjectWorkspace = () => {
                                             projectStatus === 'FAILED' ? 'Échec' : 'Script validé'}
                             </span>
                         </div>
-                        <Stepper currentStep={currentStep} onStepClick={handleStepChange} />
+                        <Stepper currentStep={currentStep} maxReachedStep={maxReachedStep} onStepClick={handleStepChange} />
                     </div>
 
 
@@ -370,7 +417,7 @@ const ProjectWorkspace = () => {
                                 isSidebarCollapsed={isSidebarCollapsed}
                                 onNext={(vId) => {
                                     setLocalActiveVersionId(vId);
-                                    setCurrentStep(3);
+                                    advanceToStep(3);
                                 }}
                             />
                         </div>
@@ -380,18 +427,121 @@ const ProjectWorkspace = () => {
                                 projectId={projectId || ''}
                                 scriptVersionId={localActiveVersionId || undefined}
                                 isSidebarCollapsed={isSidebarCollapsed}
+                                initialPlatform={selectedPlatforms[0]}
+                                initialDuration={duration}
+                                initialCategory={category}
                                 onNext={(vidId) => {
                                     if (vidId) {
                                         setCurrentSequenceId(vidId);
                                     }
-                                    setCurrentStep(4);
+                                    advanceToStep(4);
                                 }}
                             />
                         </div>
                     ) : currentStep === 1 ? (
-                        <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
-                            {/* Left/Main Column: Source du contenu & Dashboard — Drop Zone */}
-                            <div className="lg:col-span-2 space-y-6">
+                        <div className="relative space-y-5 max-w-2xl mx-auto">
+                            {/* Overlay de blocage pendant l'analyse IA */}
+                            {(isExtractingTerms || isGenerating) && (
+                                <div className="absolute inset-0 z-50 rounded-3xl bg-white/70 dark:bg-gray-900/70 backdrop-blur-sm flex flex-col items-center justify-center gap-3 pointer-events-auto cursor-not-allowed select-none">
+                                    <Loader2 className="w-8 h-8 text-blue-500 animate-spin" />
+                                    <p className="text-sm font-bold text-gray-700 dark:text-gray-300">Analyse IA en cours…</p>
+                                    <p className="text-xs text-gray-400">Merci de patienter</p>
+                                </div>
+                            )}
+
+                            {/* Configuration — en haut, centré */}
+                            <div className="bg-white dark:bg-gray-900 rounded-3xl shadow-sm border border-gray-100 dark:border-gray-800 p-6 animate-slideUp" style={{ animationDelay: '0.05s' }}>
+                                <div className="flex items-center gap-3 mb-5">
+                                    <div className="w-9 h-9 bg-purple-50 dark:bg-purple-900/20 rounded-xl flex items-center justify-center">
+                                        <Layout className="w-4 h-4 text-purple-600" />
+                                    </div>
+                                    <h2 className="text-base font-bold text-gray-900 dark:text-white">Configuration</h2>
+                                </div>
+
+                                <div className="space-y-5">
+                                    {/* Catégorie de l'offre */}
+                                    <div>
+                                        <label className="block text-[10px] font-bold text-gray-400 dark:text-gray-500 uppercase tracking-widest mb-2">
+                                            Type d'Offre
+                                        </label>
+                                        <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
+                                            {[
+                                                { id: 'LOGICIEL', label: '💻 Logiciel / SaaS', sub: 'App, outil digital' },
+                                                { id: 'FORMATION', label: '🎓 Formation', sub: 'Cours, coaching' },
+                                                { id: 'SERVICE', label: '💼 Service / Conseil', sub: 'Prestation B2B' },
+                                                { id: 'PRODUIT', label: '📦 Produit Physique', sub: 'E-commerce' },
+                                            ].map((cat) => (
+                                                <button
+                                                    key={cat.id}
+                                                    onClick={() => setCategory(cat.id)}
+                                                    className={`p-2.5 rounded-xl border-2 text-left transition-all ${
+                                                        category === cat.id
+                                                            ? 'border-blue-500 bg-blue-50/40 dark:bg-blue-900/20'
+                                                            : 'border-gray-100 dark:border-gray-800 hover:border-gray-300 dark:hover:border-gray-600'
+                                                    }`}
+                                                >
+                                                    <div className={`text-xs font-black ${
+                                                        category === cat.id ? 'text-blue-600 dark:text-blue-400' : 'text-gray-700 dark:text-gray-300'
+                                                    }`}>{cat.label}</div>
+                                                    <div className="text-[9px] text-gray-400 mt-0.5">{cat.sub}</div>
+                                                </button>
+                                            ))}
+                                        </div>
+                                    </div>
+
+                                    {/* Durée cible uniquement (plateforme déjà choisie à la création du projet) */}
+                                    <div>
+                                        <div className="flex justify-between items-center mb-2">
+                                            <label className="block text-[10px] font-bold text-gray-400 dark:text-gray-500 uppercase tracking-widest">
+                                                {t('projects.create.config.duration')}
+                                            </label>
+                                            <span className="text-[10px] font-bold text-blue-600 bg-blue-50 dark:bg-blue-900/30 px-2 py-0.5 rounded-full border border-blue-200 dark:border-blue-800">
+                                                {duration}s
+                                            </span>
+                                        </div>
+                                        <div className="flex items-center justify-center mb-2">
+                                            <div className="relative flex items-baseline gap-1 bg-gradient-to-br from-blue-50 to-indigo-50 dark:from-blue-900/20 dark:to-indigo-900/20 border-2 border-blue-200 dark:border-blue-800 rounded-2xl px-4 py-2 shadow-sm">
+                                                <span className="text-2xl font-black text-blue-600 dark:text-blue-400 tabular-nums">{duration}</span>
+                                                <span className="text-sm font-bold text-blue-400 dark:text-blue-500">sec</span>
+                                            </div>
+                                        </div>
+                                        <div className="relative px-1">
+                                            <input
+                                                type="range"
+                                                min={4}
+                                                max={60}
+                                                step={1}
+                                                value={duration}
+                                                onChange={(e) => setDuration(Number(e.target.value))}
+                                                className="w-full h-2 rounded-full appearance-none cursor-pointer bg-gray-200 dark:bg-gray-700 accent-blue-600"
+                                                style={{
+                                                    background: `linear-gradient(to right, #2563eb ${((duration - 4) / 56) * 100}%, #e5e7eb ${((duration - 4) / 56) * 100}%)`
+                                                }}
+                                            />
+                                            <div className="flex justify-between mt-1.5 px-0.5">
+                                                {[4, 15, 30, 45, 60].map((mark) => (
+                                                    <button
+                                                        key={mark}
+                                                        onClick={() => setDuration(mark)}
+                                                        className={`text-[9px] font-bold transition-all px-1.5 py-0.5 rounded-md ${duration === mark
+                                                            ? 'text-blue-600 dark:text-blue-400 bg-blue-50 dark:bg-blue-900/30'
+                                                            : 'text-gray-400 dark:text-gray-600 hover:text-gray-600 dark:hover:text-gray-400'
+                                                            }`}
+                                                    >
+                                                        {mark}s
+                                                    </button>
+                                                ))}
+                                            </div>
+                                        </div>
+                                        <p className="text-[10px] text-gray-400 dark:text-gray-600 mt-1.5">
+                                            Durées recommandées : 15s, 30s ou 60s
+                                        </p>
+                                    </div>
+                                </div>
+                            </div>
+
+                            {/* Drop zone sources — en dessous, centré */}
+                            <div className="max-w-2xl mx-auto w-full">
                                 {/* Hidden file input */}
                                 <input
                                     ref={fileInputRef}
@@ -465,13 +615,6 @@ const ProjectWorkspace = () => {
                                                     </span>
                                                 </div>
                                             </div>
-                                        </div>
-                                        <div className="flex -space-x-2">
-                                            {[1, 2, 3].map(i => (
-                                                <div key={i} className="w-8 h-8 rounded-full border-2 border-white dark:border-gray-900 bg-gray-200 dark:bg-gray-800 flex items-center justify-center text-[10px] font-bold">
-                                                    U{i}
-                                                </div>
-                                            ))}
                                         </div>
                                     </div>
 
@@ -556,180 +699,20 @@ const ProjectWorkspace = () => {
                                 </div>
                             </div>
 
-                            {/* Right Column: Configuration du projet */}
-                            <div className="space-y-6">
-                                <div className="bg-white dark:bg-gray-900 rounded-3xl shadow-sm border border-gray-100 dark:border-gray-800 p-6 animate-slideUp mb-6" style={{ animationDelay: '0.1s' }}>
-                                    <div className="flex items-center gap-3 mb-6">
-                                        <div className="w-10 h-10 bg-purple-50 dark:bg-purple-900/20 rounded-xl flex items-center justify-center">
-                                            <Layout className="w-5 h-5 text-purple-600" />
-                                        </div>
-                                        <h2 className="text-lg font-bold text-gray-900 dark:text-white">
-                                            Configuration
-                                        </h2>
-                                    </div>
-
-                                    <div className="space-y-6">
-                                        {/* Plateformes */}
-                                        <div>
-                                            <label className="block text-[10px] font-bold text-gray-400 dark:text-gray-500 uppercase tracking-widest mb-3">
-                                                {t('projects.create.config.platforms')}
-                                            </label>
-                                            <div className="flex flex-wrap gap-2">
-                                                {[
-                                                    { id: 'LINKEDIN', label: 'LinkedIn' },
-                                                    { id: 'TIKTOK', label: 'TikTok' },
-                                                    { id: 'YOUTUBE', label: 'YouTube' }
-                                                ].map((p) => {
-                                                    const isActive = selectedPlatforms.includes(p.id);
-                                                    return (
-                                                        <button
-                                                            key={p.id}
-                                                            onClick={() => handleTogglePlatform(p.id)}
-                                                            className={`px-4 py-1.5 rounded-full text-xs font-bold transition-all ${isActive
-                                                                ? 'bg-blue-600 text-white shadow-md shadow-blue-500/20'
-                                                                : 'bg-gray-50 dark:bg-gray-800 text-gray-500 border border-gray-100 dark:border-gray-700 hover:bg-gray-100 dark:hover:bg-gray-700'
-                                                                }`}
-                                                        >
-                                                            {p.label}
-                                                        </button>
-                                                    );
-                                                })}
-                                            </div>
-                                        </div>
-
-                                        {/* Durée Cible — slider libre 4–60s */}
-                                        <div>
-                                            <div className="flex justify-between items-center mb-3">
-                                                <label className="block text-[10px] font-bold text-gray-400 dark:text-gray-500 uppercase tracking-widest">
-                                                    {t('projects.create.config.duration')}
-                                                </label>
-                                                <span className="text-[10px] font-bold text-blue-600 bg-blue-50 dark:bg-blue-900/30 px-2 py-0.5 rounded-full border border-blue-200 dark:border-blue-800">
-                                                    Sora-2 → {(() => { const v = [4, 8, 12]; return v[v.reduce((best, cur, i) => Math.abs(cur - duration) < Math.abs(v[best] - duration) ? i : best, 0)]; })()}s
-                                                </span>
-                                            </div>
-
-                                            {/* Valeur affichée */}
-                                            <div className="flex items-center justify-center mb-3">
-                                                <div className="relative flex items-baseline gap-1 bg-gradient-to-br from-blue-50 to-indigo-50 dark:from-blue-900/20 dark:to-indigo-900/20 border-2 border-blue-200 dark:border-blue-800 rounded-2xl px-5 py-2.5 shadow-sm">
-                                                    <span className="text-3xl font-black text-blue-600 dark:text-blue-400 tabular-nums">{duration}</span>
-                                                    <span className="text-sm font-bold text-blue-400 dark:text-blue-500">sec</span>
-                                                </div>
-                                            </div>
-
-                                            {/* Slider */}
-                                            <div className="relative px-1">
-                                                <input
-                                                    type="range"
-                                                    min={4}
-                                                    max={60}
-                                                    step={1}
-                                                    value={duration}
-                                                    onChange={(e) => setDuration(Number(e.target.value))}
-                                                    className="w-full h-2 rounded-full appearance-none cursor-pointer bg-gray-200 dark:bg-gray-700 accent-blue-600"
-                                                    style={{
-                                                        background: `linear-gradient(to right, #2563eb ${((duration - 4) / 56) * 100}%, #e5e7eb ${((duration - 4) / 56) * 100}%)`
-                                                    }}
-                                                />
-                                                {/* Marqueurs repères */}
-                                                <div className="flex justify-between mt-1.5 px-0.5">
-                                                    {[4, 15, 30, 45, 60].map((mark) => (
-                                                        <button
-                                                            key={mark}
-                                                            onClick={() => setDuration(mark)}
-                                                            className={`text-[9px] font-bold transition-all px-1.5 py-0.5 rounded-md ${duration === mark
-                                                                ? 'text-blue-600 dark:text-blue-400 bg-blue-50 dark:bg-blue-900/30'
-                                                                : 'text-gray-400 dark:text-gray-600 hover:text-gray-600 dark:hover:text-gray-400'
-                                                                }`}
-                                                        >
-                                                            {mark}s
-                                                        </button>
-                                                    ))}
-                                                </div>
-                                            </div>
-
-                                            <p className="text-[10px] text-gray-400 dark:text-gray-600 mt-2">
-                                                Sora-2 utilise la valeur la plus proche ({(() => { const v = [4, 8, 12]; return v[v.reduce((best, cur, i) => Math.abs(cur - duration) < Math.abs(v[best] - duration) ? i : best, 0)]; })()}s) · Les autres modèles utilisent la durée exacte
-                                            </p>
-                                        </div>
-
-                                        {/* Style & Objectif */}
-                                        <div className="space-y-4">
-                                            <div>
-                                                <label className="block text-[10px] font-bold text-gray-400 dark:text-gray-500 uppercase tracking-widest mb-2">
-                                                    {t('projects.create.config.style')}
-                                                </label>
-                                                <select
-                                                    value={style}
-                                                    onChange={(e) => setStyle(e.target.value)}
-                                                    className="w-full p-2.5 bg-gray-50/50 dark:bg-gray-800/50 border border-gray-100 dark:border-gray-800 rounded-xl text-xs focus:ring-2 focus:ring-blue-500/20 outline-none text-gray-900 dark:text-white transition-all">
-                                                    <option>Inbound marketing</option>
-                                                    <option>Direct sales</option>
-                                                    <option>Educational</option>
-                                                </select>
-                                            </div>
-                                            <div>
-                                                <label className="block text-[10px] font-bold text-gray-400 dark:text-gray-500 uppercase tracking-widest mb-2">
-                                                    {t('projects.create.config.objective')}
-                                                </label>
-                                                <select
-                                                    value={objective}
-                                                    onChange={(e) => setObjective(e.target.value)}
-                                                    className="w-full p-2.5 bg-gray-50/50 dark:bg-gray-800/50 border border-gray-100 dark:border-gray-800 rounded-xl text-xs focus:ring-2 focus:ring-blue-500/20 outline-none text-gray-900 dark:text-white transition-all">
-                                                    <option>Génération de leads</option>
-                                                    <option>Brand awareness</option>
-                                                    <option>Engagement</option>
-                                                </select>
-                                            </div>
-                                        </div>
-
-                                        {/* Format — résolutions supportées par JSON2Video */}
-                                        <div>
-                                            <label className="block text-[10px] font-bold text-gray-400 dark:text-gray-500 uppercase tracking-widest mb-3">
-                                                Format & Résolution
-                                            </label>
-                                            <div className="grid grid-cols-2 gap-2">
-                                                {[
-                                                    { id: 'landscape_hd', label: 'Paysage HD', sub: '1280×720 · YouTube', ratio: 'w-10 h-[22px]', badge: '16:9 HD' },
-                                                    { id: 'portrait_hd', label: 'Portrait HD', sub: '720×1280 · TikTok', ratio: 'w-[22px] h-10', badge: '9:16 HD' },
-                                                    { id: 'landscape_fhd', label: 'Paysage Full HD', sub: '1920×1080 · Full HD', ratio: 'w-12 h-[27px]', badge: '16:9 FHD' },
-                                                    { id: 'portrait_fhd', label: 'Portrait Full HD', sub: '1080×1920 · Stories', ratio: 'w-[27px] h-12', badge: '9:16 FHD' },
-                                                ].map((f) => (
-                                                    <button
-                                                        key={f.id}
-                                                        onClick={() => setFormat(f.id)}
-                                                        className={`p-3 rounded-2xl border-2 transition-all flex flex-col items-center gap-2 ${format === f.id
-                                                            ? 'border-blue-500 bg-blue-50/40 dark:bg-blue-900/20 text-blue-600 dark:text-blue-400'
-                                                            : 'border-gray-100 dark:border-gray-800 text-gray-400 hover:border-gray-300 dark:hover:border-gray-600'
-                                                            }`}
-                                                    >
-                                                        {/* Prévisualisation ratio */}
-                                                        <div className={`border-2 border-current rounded-sm opacity-70 ${f.ratio}`} />
-                                                        <div className="text-center">
-                                                            <div className="text-[10px] font-black uppercase">{f.badge}</div>
-                                                            <div className="text-[9px] opacity-70 leading-tight mt-0.5">{f.sub}</div>
-                                                        </div>
-                                                    </button>
-                                                ))}
-                                            </div>
-                                        </div>
-                                    </div>
-                                </div>
-
-                                {/* Action Button */}
-                                <Button
-                                    onClick={handleStartGeneration}
-                                    disabled={isGenerating || sources.length === 0}
-                                    className="w-full !mt-0 !py-4 flex items-center justify-center gap-3 bg-blue-600 hover:bg-blue-700 shadow-xl shadow-blue-500/20 transition-all active:scale-[0.98]">
-                                    {isGenerating ? (
-                                        <Loader2 className="w-5 h-5 animate-spin" />
-                                    ) : (
-                                        <Cpu className="w-5 h-5" />
-                                    )}
-                                    <span className="font-bold">
-                                        {isGenerating ? "Analyse en cours..." : t('projects.create.footer.button')}
-                                    </span>
-                                </Button>
-                            </div>
+                            {/* Bouton Analyser */}
+                            <Button
+                                onClick={handleAnalyzeSources}
+                                disabled={isExtractingTerms || isGenerating || sources.length === 0}
+                                className="w-full max-w-2xl mx-auto !mt-0 !py-4 flex items-center justify-center gap-3 bg-blue-600 hover:bg-blue-700 shadow-xl shadow-blue-500/20 transition-all active:scale-[0.98]">
+                                {isExtractingTerms ? (
+                                    <Loader2 className="w-5 h-5 animate-spin" />
+                                ) : (
+                                    <Sparkles className="w-5 h-5" />
+                                )}
+                                <span className="font-bold">
+                                    {isExtractingTerms ? "Analyse IA en cours..." : "Analyser & Extraire les Termes"}
+                                </span>
+                            </Button>
                         </div>
                     ) : currentStep === 4 ? (
                         <div className="animate-fadeIn">
@@ -750,7 +733,19 @@ const ProjectWorkspace = () => {
 
 
             </main>
-        </div >
+
+            {/* Modale de validation des termes clés */}
+            <TermsValidationModal
+                isOpen={termsModalOpen}
+                onClose={() => setTermsModalOpen(false)}
+                category={category}
+                platform={selectedPlatforms[0] || 'LINKEDIN'}
+                mandatoryTerms={termsModalMandatory}
+                optionalTerms={termsModalOptional}
+                onConfirm={handleConfirmAndGenerate}
+                isGenerating={isGenerating}
+            />
+        </div>
     );
 };
 

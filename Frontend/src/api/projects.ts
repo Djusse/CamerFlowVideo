@@ -67,6 +67,7 @@ export interface GenerationRequest {
     format: string;                                   // Format de sortie (vertical, horizontal, etc.)
     style?: string;                                    // Style visuel souhaité (optionnel)
     objective?: string;                                 // Objectif du contenu (optionnel)
+    category?: string;                                  // Catégorie du projet (Logiciel, Formation, Service, Produit)
 }
 
 // ========================================
@@ -160,5 +161,15 @@ export const exportProject = async (id: string): Promise<any> => {
  */
 export const generateProjectScript = async (id: string, data: GenerationRequest) => {
     const response = await api.post(`/projects/${id}/generate`, data);
+    return response.data;
+};
+
+export const extractProjectTerms = async (id: string, data: { category: string; platform: string }) => {
+    const response = await api.post(`/projects/${id}/extract-terms`, data);
+    return response.data;
+};
+
+export const saveProjectTerms = async (id: string, data: { category: string; terms: Record<string, string> }) => {
+    const response = await api.post(`/projects/${id}/save-terms`, data);
     return response.data;
 };

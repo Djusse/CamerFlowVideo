@@ -1,0 +1,4 @@
+# file: /home/delta/Stage/projet/CamerFlow/CamerFlowVideo/Backend/app/api/v1/endpoints/branding.py
+# hypothesis_version: 6.167.1
+
+[500, 1024, '*', '.', '/', '/logo', '/upload-logo', '2012-10-17', 'AWS', 'Action', 'Allow', 'Effect', 'MINIO_ENDPOINT', 'Principal', 'Resource', 'Statement', 'Version', 'http', 'http://', 'http://http//', 'http://http://', 'http://https//', 'http://https://', 'https', 'https://', 'image/jpeg', 'image/png', 'image/svg+xml', 'image/webp', 'localhost:9000', 'png', 's3:GetObject']

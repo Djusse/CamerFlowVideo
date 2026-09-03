@@ -53,24 +53,47 @@ class WorkflowOrchestrator:
             elif doc.type == SourceType.IDEA:
                 combined_text.append(f"--- IDEA ---\n{doc.url}")
             else:
-                # Récupération du fichier depuis le stockage MinIO/S3 pour extraction
+                content = None
+                # 1. Tentative MinIO
                 try:
                     object_name = f"projects/{doc.project_id}/sources/{doc.filename}"
                     response = minio_client.get_object(MINIO_BUCKET, object_name)
                     content = response.read()
-                    
-                    if doc.filename.lower().endswith(".pdf"):
-                        text = self.content_extractor.extract_from_pdf(content)
-                    elif doc.filename.lower().endswith(".docx"):
-                        text = self.content_extractor.extract_from_docx(content)
-                    elif doc.filename.lower().endswith(".xlsx") or doc.filename.lower().endswith(".xls"):
-                        text = self.content_extractor.extract_from_excel(content)
-                    else:
-                        text = content.decode('utf-8', errors='ignore')
-                    
-                    combined_text.append(f"--- FICHIER: {doc.filename} ---\n{text}")
                 except Exception as e:
-                    print(f"Erreur lors de la lecture du fichier {doc.filename}: {e}")
+                    print(f"MinIO get_object échoué pour {doc.filename}: {e}. Tentative lecture fichier local...")
+
+                # 2. Fallback lecture fichier local si MinIO non disponible
+                if content is None:
+                    possible_paths = [
+                        os.path.join("uploads", "projects", doc.project_id, "sources", doc.filename),
+                        os.path.join("uploads", doc.filename),
+                        doc.url.replace("local://", "") if doc.url else ""
+                    ]
+                    for path in possible_paths:
+                        if path and os.path.exists(path):
+                            try:
+                                with open(path, "rb") as f:
+                                    content = f.read()
+                                print(f"Fichier local lu avec succès: {path}")
+                                break
+                            except Exception as ex:
+                                print(f"Erreur lecture fichier local {path}: {ex}")
+
+                if content:
+                    try:
+                        if doc.filename.lower().endswith(".pdf"):
+                            text = self.content_extractor.extract_from_pdf(content)
+                        elif doc.filename.lower().endswith(".docx"):
+                            text = self.content_extractor.extract_from_docx(content)
+                        elif doc.filename.lower().endswith(".xlsx") or doc.filename.lower().endswith(".xls"):
+                            text = self.content_extractor.extract_from_excel(content)
+                        else:
+                            text = content.decode('utf-8', errors='ignore')
+                        combined_text.append(f"--- FICHIER: {doc.filename} ---\n{text}")
+                    except Exception as ex:
+                        print(f"Erreur d'extraction du texte de {doc.filename}: {ex}")
+                else:
+                    print(f"ATTENTION: Fichier {doc.filename} introuvable sur MinIO et sur le disque.")
         
         return "\n\n".join(combined_text)
 
@@ -109,6 +132,8 @@ class WorkflowOrchestrator:
                     "duration_target_sec": gen_params.duration_target_sec,
                     "editorial_style": gen_params.editorial_style,
                     "objective": gen_params.objective,
+                    "category": getattr(gen_params, 'category', 'LOGICIEL'),
+                    "extracted_terms": getattr(gen_params, 'extracted_terms', None),
                     "platforms": project.platforms,
                     "previous_scripts": previous_scripts_content,
                     "user_notes": user_notes

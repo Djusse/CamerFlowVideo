@@ -1,0 +1,4 @@
+# file: /home/delta/Stage/projet/CamerFlow/CamerFlowVideo/Backend/app/api/v1/endpoints/google_sheets.py
+# hypothesis_version: 6.167.1
+
+[400, 404, 422, 500, '/auth/callback', '/auth/url', '/connections', 'A:Z', 'CONNECTED', 'Connexion supprimée', 'connections', 'created_at', 'error', 'expires_at', 'google', 'id', 'is_active', 'message', 'platform', 'rows', 'sheet_name', 'skipped_rows', 'spreadsheet_id', 'success', 'total_rows', 'valid_rows', 'warnings']

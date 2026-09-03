@@ -1,0 +1,4 @@
+# file: /home/delta/Stage/projet/CamerFlow/CamerFlowVideo/Backend/app/api/v1/endpoints/projects.py
+# hypothesis_version: 6.167.1
+
+[100, 400, 404, '/', '/{project_id}', '/{project_id}/', 'Projet non trouvé', 'script_id', 'status', 'success', 'version']

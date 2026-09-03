@@ -1,0 +1,4 @@
+# file: /home/delta/Stage/projet/CamerFlow/CamerFlowVideo/Backend/app/services/srt_generator.py
+# hypothesis_version: 6.167.1
+
+[1000, 60000, 3600000, 'StorageService', 'utf-8']

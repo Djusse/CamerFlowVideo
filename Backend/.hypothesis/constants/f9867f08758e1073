@@ -1,0 +1,4 @@
+# file: /home/delta/Stage/projet/CamerFlow/CamerFlowVideo/Backend/app/connectors/ai/groq_connector.py
+# hypothesis_version: 6.167.1
+
+['Groq APIError : %s', 'content', 'groq', 'role', 'system', 'user']

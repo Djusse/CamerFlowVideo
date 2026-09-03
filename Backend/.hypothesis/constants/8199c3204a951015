@@ -1,0 +1,4 @@
+# file: /home/delta/Stage/projet/CamerFlow/CamerFlowVideo/Backend/app/services/pipeline_orchestrator.py
+# hypothesis_version: 6.167.1
+
+['AIServiceV2', 'COMPLETED', 'COMPOSING', 'ExcelImporter', 'ExcelRowV2', 'FAILED', 'GENERATING', 'LinkedIn', 'PENDING', 'PUBLISHING', 'PipelineStatus', 'ROUTING', 'RUNNING', 'RoutingEngine', 'SRT', 'SRTGenerator', 'Session', 'SocialPublisher', 'StorageService', 'TTS', 'TTSService', 'TikTok', 'VideoComposer', 'YouTube', 'composing', 'duration_ms', 'external_id', 'failed', 'generating', 'legende_length', 'message_length', 'message_linkedin', 'mp3_url', 'ok', 'platform', 'prompt_length', 'provider', 'published', 'published_at', 'publishing', 'routing', 'script_length', 'srt', 'srt_url', 'status', 'step', 'steps', 'timestamp', 'tts', 'video', 'video_url', 'word_count']

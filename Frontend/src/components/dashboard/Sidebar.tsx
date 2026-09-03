@@ -28,7 +28,9 @@ import {
     Menu,
     History,
     Share2,
-    Clock
+    Clock,
+    Building2,
+    LayoutTemplate
 } from 'lucide-react';
 import { useAuth } from '../../context/AuthContext';
 import { useNavigate, useLocation } from 'react-router-dom';
@@ -80,6 +82,8 @@ const Sidebar = ({ isCollapsed, setIsCollapsed, currentProjectId, showScriptHist
         { icon: LayoutDashboard, label: t('nav.projects'), path: '/dashboard' },
         { icon: FileText, label: t('nav.logs'), path: '/logs' },
         { icon: Share2, label: 'Réseaux Sociaux', path: '/social' },
+        { icon: LayoutTemplate, label: 'Templates', path: '/templates' },
+        { icon: Building2, label: 'Branding', path: '/branding' },
     ];
 
     // Ajouter l'historique seulement si on est dans un projet et sur l'étape de script ou vidéo

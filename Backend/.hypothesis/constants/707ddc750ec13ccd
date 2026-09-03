@@ -1,0 +1,4 @@
+# file: /home/delta/Stage/projet/CamerFlow/CamerFlowVideo/Backend/app/api/v1/endpoints/publications.py
+# hypothesis_version: 6.167.1
+
+[100, 403, 404, '/', '/platform/{platform}', '/{publication_id}', 'Accès non autorisé.', 'Inconnu.', 'Opération interdite.', 'Permission refusée.', 'items', 'limit', 'message', 'page', 'total']

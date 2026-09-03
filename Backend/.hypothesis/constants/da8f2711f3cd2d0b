@@ -1,0 +1,4 @@
+# file: /home/delta/Stage/projet/CamerFlow/CamerFlowVideo/Backend/app/api/v1/endpoints/auth.py
+# hypothesis_version: 6.167.1
+
+[400, 500, '/login', '/logout', '/refresh', '/register', '/revoke-all-tokens', '/revoke-token', 'Bearer', 'Déconnexion réussie', 'Jeton non trouvé', 'Utilisateur inactif', 'WWW-Authenticate', 'access_token', 'bearer', 'expires_in', 'message', 'refresh_token', 'sub', 'token_type']

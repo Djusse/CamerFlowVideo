@@ -35,48 +35,23 @@ def get_external_services():
     """
     services = []
 
-    # --- Services de Génération Textuelle (IA) ---
-    services.append(ServiceConfig(
-        id="openai_script",
-        name="OpenAI (GPT)",
-        provider="OpenAI",
-        configured=bool(settings.OPENAI_API_KEY),
-        api_key_present=bool(settings.OPENAI_API_KEY),
-        additional_config={
-            "provider": settings.SCRIPT_PROVIDER,
-            "description": "Utilisé pour la création de scripts vidéo et de légendes sociales."
-        }
-    ))
 
-    # --- Services de Rendu Vidéo ---
-    services.append(ServiceConfig(
-        id="sora",
-        name="OpenAI Sora",
-        provider="OpenAI",
-        configured=bool(os.getenv("SORA_API_KEY") or settings.OPENAI_API_KEY),
-        api_key_present=bool(os.getenv("SORA_API_KEY") or settings.OPENAI_API_KEY),
-        additional_config={"description": "Génération de vidéos réalistes via l'API Sora."}
-    ))
-
-    services.append(ServiceConfig(
-        id="json2video",
-        name="JSON2Video",
-        provider="JSON2Video",
-        configured=bool(os.getenv("JSON2VIDEO_API_KEY")),
-        api_key_present=bool(os.getenv("JSON2VIDEO_API_KEY")),
-        additional_config={"description": "Moteur de rendu basé sur des templates et du JSON."}
-    ))
 
     # --- Infrastructure de Stockage ---
+    minio_endpoint = os.getenv("MINIO_ENDPOINT")
+    minio_access_key = os.getenv("MINIO_ACCESS_KEY")
+    minio_secret_key = os.getenv("MINIO_SECRET_KEY")
+    minio_bucket = os.getenv("MINIO_BUCKET")
+    minio_configured = bool(minio_endpoint and minio_access_key and minio_secret_key and minio_bucket)
     services.append(ServiceConfig(
         id="minio",
         name="Stockage S3/MinIO",
         provider="Infrastructure Locale/S3",
-        configured=True,
-        api_key_present=True,
+        configured=minio_configured,
+        api_key_present=minio_configured,
         additional_config={
-            "endpoint": os.getenv("MINIO_ENDPOINT"),
-            "bucket": os.getenv("MINIO_BUCKET"),
+            "endpoint": minio_endpoint,
+            "bucket": minio_bucket,
             "description": "Lieu de stockage final des exports vidéos."
         }
     ))
@@ -130,23 +105,23 @@ def get_external_services():
         }
     ))
 
-    # --- Services IA V2 (stack gratuite) ---
+    # --- Services IA (stack gratuite) ---
     services.append(ServiceConfig(
         id="gemini",
-        name="Gemini Flash (Pipeline V2)",
+        name="Gemini Flash",
         provider="Google",
         configured=bool(settings.GEMINI_API_KEY),
         api_key_present=bool(settings.GEMINI_API_KEY),
-        additional_config={"description": "Provider IA principal du Pipeline V2 (gratuit)."}
+        additional_config={"description": "Provider IA principal (gratuit)."}
     ))
 
     services.append(ServiceConfig(
         id="groq",
-        name="Groq / LLaMA (Pipeline V2)",
+        name="Groq / LLaMA",
         provider="Groq",
         configured=bool(settings.GROQ_API_KEY),
         api_key_present=bool(settings.GROQ_API_KEY),
-        additional_config={"description": "Provider IA fallback #1 du Pipeline V2 (gratuit)."}
+        additional_config={"description": "Provider IA fallback #1 (gratuit)."}
     ))
 
     return services

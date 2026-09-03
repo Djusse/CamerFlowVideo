@@ -1,0 +1,4 @@
+# file: /home/delta/Stage/projet/CamerFlow/CamerFlowVideo/Backend/app/connectors/ai/ollama_connector.py
+# hypothesis_version: 6.167.1
+
+[120.0, 200, 'Ollama', 'model', 'prompt', 'response', 'stream', 'system']

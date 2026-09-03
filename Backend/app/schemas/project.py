@@ -1,8 +1,46 @@
 from pydantic import BaseModel
 from datetime import datetime
-from typing import Optional, List
+from typing import Optional, List, Any
 from app.models.project import WorkflowStatus
 from app.models.enums import VideoFormat
+
+class GenerationParamsResponse(BaseModel):
+    """Sérialisation des paramètres de génération incluant les termes extraits."""
+    id: Optional[str] = None
+    category: Optional[str] = None
+    extracted_terms: Optional[Any] = None
+    format: Optional[str] = None
+    duration_target_sec: Optional[int] = None
+
+    class Config:
+        from_attributes = True
+
+class SourceDocumentResponse(BaseModel):
+    id: Optional[str] = None
+    type: Optional[str] = None
+    filename: Optional[str] = None
+    url: Optional[str] = None
+    created_at: Optional[datetime] = None
+
+    class Config:
+        from_attributes = True
+
+class ScriptVersionResponse(BaseModel):
+    id: Optional[str] = None
+    version: Optional[int] = None
+    validated: Optional[bool] = None
+    created_at: Optional[datetime] = None
+
+    class Config:
+        from_attributes = True
+
+class VideoVersionResponse(BaseModel):
+    id: Optional[str] = None
+    status: Optional[str] = None
+    created_at: Optional[datetime] = None
+
+    class Config:
+        from_attributes = True
 
 class ProjectBase(BaseModel):
     """Socle commun pour les données de projet."""
@@ -35,10 +73,10 @@ class ProjectWithDetails(ProjectResponse):
     Vue détaillée d'un projet incluant toutes ses dépendances.
     Utilisé pour l'affichage complet d'un tableau de bord projet.
     """
-    source_documents: Optional[List[dict]] = []
-    generation_params: Optional[dict] = None
-    script_versions: Optional[List[dict]] = []
-    video_versions: Optional[List[dict]] = []
+    source_documents: Optional[List[SourceDocumentResponse]] = []
+    generation_params: Optional[GenerationParamsResponse] = None
+    script_versions: Optional[List[ScriptVersionResponse]] = []
+    video_versions: Optional[List[VideoVersionResponse]] = []
 
 class ProjectGenerationRequest(BaseModel):
     """
@@ -48,5 +86,6 @@ class ProjectGenerationRequest(BaseModel):
     platforms: List[str]
     duration: int               # Durée cible en secondes (ex: 60)
     format: VideoFormat         # Résolution et ratio (PORTRAIT_HD, etc.)
+    category: Optional[str] = "LOGICIEL" # LOGICIEL, FORMATION, SERVICE, PRODUIT
     style: Optional[str] = None # Style éditorial (ex: "expert", "narratif")
     objective: Optional[str] = None # Objectif marketing (ex: "conversion")

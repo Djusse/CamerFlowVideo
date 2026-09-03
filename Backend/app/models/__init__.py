@@ -1,4 +1,5 @@
 from .user import User
+from .refresh_token import RefreshToken
 from .video_version import VideoVersion
 from .project import Project
 from .source_document import SourceDocument

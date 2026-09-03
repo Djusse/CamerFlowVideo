@@ -30,14 +30,17 @@ import api from './axios';
  * Contient les données extraites et validées du spreadsheet
  */
 export interface GoogleSheetsRow {
-  row_number: number;                // Numéro de la ligne dans le spreadsheet
-  script: string;                    // Script/généré
-  date_publication: string | null;   // Date de publication
-  heure_publication: string | null;   // Heure de publication
-  titre: string;                     // Titre du projet
-  plateforme: string;               // Plateforme cible
-  format: string;                    // Format vidéo
-  warnings: string[];               // Warnings de validation
+  row_number: number;
+  id_video: string;
+  type_contenu: string;
+  type_publication: string;
+  plateforme_cible: string;
+  duree_souhaitee: number;
+  nom_produit: string;
+  probleme_resolu: string;
+  date_publication: string | null;
+  appel_action: string;
+  warnings: string[];
 }
 
 /**
@@ -190,7 +193,7 @@ export const googleSheetsApi = {
     spreadsheetId: string,
     rangeName: string = 'A:Z',
     selectedRows: number[] | null = null
-  ): Promise<{ success: boolean; jobs: any[]; total: number; errors: string[] }> => {
+  ): Promise<{ success: boolean; batch_id?: string; total: number; errors: string[] }> => {
     const response = await api.post(`/v1/google-sheets/spreadsheet/${spreadsheetId}/process`, {
       range_name: rangeName,
       selected_rows: selectedRows

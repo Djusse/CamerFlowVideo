@@ -1,0 +1,4 @@
+# file: /home/delta/Stage/projet/CamerFlow/CamerFlowVideo/Backend/app/models/project.py
+# hypothesis_version: 6.167.1
+
+[255, 'DRAFT', 'FAILED', 'GenerationParams', 'PUBLISHED', 'SCRIPT_VALIDATED', 'ScriptVersion', 'SourceDocument', 'User', 'VIDEO_GENERATING', 'VIDEO_READY', 'VideoVersion', 'all, delete-orphan', 'project', 'projects', 'users.id']

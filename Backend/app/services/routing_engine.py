@@ -32,8 +32,9 @@ Injection de variables :
 
 import logging
 import re
-from dataclasses import asdict, fields
-from typing import Optional
+from datetime import datetime
+from dataclasses import fields
+from typing import Dict, Optional
 
 from sqlalchemy.orm import Session
 
@@ -100,6 +101,101 @@ _DURATION_INSTRUCTIONS: dict = {
 
 # Regex compilée pour détecter les variables {{variable}}
 _VAR_RE = re.compile(r"\{\{(\w+)\}\}")
+
+# Champs ExcelRowV2 exclus de l'injection directe
+_METADATA_FIELDS = frozenset({"row_number", "warnings"})
+
+# Alias Document 0 (nom template → attribut ExcelRowV2)
+_VAR_ALIASES: Dict[str, str] = {
+    "plateforme": "plateforme_cible",
+    "duree": "duree_souhaitee",
+    "probleme": "probleme_resolu",
+    "solution": "solution_proposee",
+    "benefice": "benefice_principal",
+    "preuve": "preuve_chiffree",
+    "temoignage": "temoignage_client",
+    "differentiant": "argument_differenciant",
+    "ton": "ton_souhaite",
+    "hashtags": "hashtags_suggeres",
+    "image_url": "url_image_illustration",
+    "date_pub": "date_publication",
+    "cta": "appel_action",
+}
+
+# Instructions par catégorie produit (Document 1)
+_CATEGORIE_PRODUIT_INSTRUCTIONS: Dict[str, str] = {
+    "ERP": (
+        "Insister sur la réduction des coûts administratifs, la conformité "
+        "(normes OHADA, fiscalité), la sécurisation des données (clôture "
+        "informatique, invariants) et la traçabilité des opérations. Mettre "
+        "en avant la baisse des stocks et des délais de facturation."
+    ),
+    "Securite/Risques": (
+        "Insister sur les menaces réelles (fraude, vols, accidents, départs "
+        "de ressources). Mettre en avant le « pack minimal relatif au risque "
+        "RH » et les mécanismes de détection de fraudes. Souligner "
+        "l'importance de la cartographie des risques et des audits."
+    ),
+    "CRM": (
+        "Insister sur la relation client, le suivi commercial, la "
+        "productivité des équipes ventes et la visibilité sur le pipeline."
+    ),
+    "Tracking": (
+        "Mettre en avant un cas d'usage concret (ex. : réduction des délais "
+        "de transit). Souligner l'impact sur la sécurisation des recettes et "
+        "la géolocalisation en temps réel."
+    ),
+    "Framework": (
+        "Insister sur la rapidité de développement (réduction de 90 % des "
+        "délais), la réduction de la maintenance (80 %), l'indépendance "
+        "technologique (multi-bases de données, multi-OS), la Business "
+        "Intelligence intégrée et la sécurité (OWASP). Mentionner le "
+        "« no-code/low-code » et la génération d'applications rapide."
+    ),
+    "Gestion_metier": (
+        "Adapter au domaine métier visé. Mettre en avant la promesse de "
+        "rentabilité, la réduction des files d'attente et la simplification "
+        "des processus spécifiques au secteur."
+    ),
+    "Autre": (
+        "Adapter le vocabulaire, les exemples et le ton au contexte précis "
+        "du logiciel présenté."
+    ),
+}
+
+# Instructions par catégorie formation (Document 2)
+_CATEGORIE_FORMATION_INSTRUCTIONS: Dict[str, str] = {
+    "Technique": (
+        "Insister sur l'acquisition de compétences opérationnelles concrètes. "
+        "Mettre en avant les cas pratiques et les exercices réels. Valoriser "
+        "la certification obtenue si disponible. Ton : technique mais accessible."
+    ),
+    "Gestion/Management": (
+        "Insister sur la prise de décision, le leadership, la gestion "
+        "d'équipe et la stratégie. Mettre en avant la carrière et "
+        "l'évolution professionnelle. Citer des mises en situation concrètes. "
+        "Ton : stratégique et inspirant."
+    ),
+    "Bureautique": (
+        "Insister sur le gain de temps quotidien, l'automatisation des "
+        "tâches répétitives et la réduction des erreurs. Montrer des exemples "
+        "avant/après. Ton : pratique et rassurant."
+    ),
+    "Productivite": (
+        "Insister sur le gain de temps quotidien, l'automatisation des "
+        "tâches répétitives et la réduction des erreurs. Montrer des exemples "
+        "avant/après. Ton : pratique et rassurant."
+    ),
+    "Dactylographie": (
+        "Insister sur l'employabilité, la vitesse d'exécution et la réduction "
+        "de la fatigue. Mettre en avant la progression mesurable (ex. : mots "
+        "par minute). Ton : motivant et accessible à tous."
+    ),
+    "Autre": (
+        "Adapter l'instruction au contexte indiqué. Privilégier l'aspect "
+        "transformation et l'accessibilité."
+    ),
+}
 
 
 # ---------------------------------------------------------------------------
@@ -212,6 +308,35 @@ class RoutingEngine:
         )
         return template
 
+    def _build_variable_map(self, row: ExcelRowV2) -> Dict[str, str]:
+        """
+        Construit la map complète des variables injectables pour une ligne.
+
+        Inclut :
+        - tous les attributs ExcelRowV2 (noms de colonnes Document 0)
+        - les alias Document 0 (ex. ``probleme`` → ``probleme_resolu``)
+        """
+        row_values: Dict[str, str] = {}
+
+        for f in fields(row):
+            if f.name in _METADATA_FIELDS:
+                continue
+            val = getattr(row, f.name, None)
+            if val is None:
+                row_values[f.name] = ""
+            elif isinstance(val, datetime):
+                if val.hour or val.minute or val.second:
+                    row_values[f.name] = val.strftime("%Y-%m-%d %H:%M:%S")
+                else:
+                    row_values[f.name] = val.strftime("%Y-%m-%d")
+            else:
+                row_values[f.name] = str(val).strip()
+
+        for alias, field_name in _VAR_ALIASES.items():
+            row_values[alias] = row_values.get(field_name, "")
+
+        return row_values
+
     def _inject_variables(self, template_body: str, row: ExcelRowV2) -> str:
         """
         Remplace toutes les occurrences ``{{variable}}`` dans *template_body*
@@ -227,29 +352,20 @@ class RoutingEngine:
         Returns:
             Corps du template avec toutes les variables substituées.
         """
-        # Construire un dictionnaire nom_attribut → valeur_str depuis la ligne
-        row_values: dict = {}
-        for f in fields(row):
-            val = getattr(row, f.name, None)
-            if val is None:
-                row_values[f.name] = ""
-            else:
-                row_values[f.name] = str(val).strip()
+        row_values = self._build_variable_map(row)
 
         def _replace(match: re.Match) -> str:
             var_name = match.group(1)
-            value = row_values.get(var_name)
-            if value is None:
-                # Variable inconnue — non présente sur ExcelRowV2
+            if var_name not in row_values:
                 logger.warning(
-                    "_inject_variables : variable {{%s}} absente de ExcelRowV2 "
+                    "_inject_variables : variable {{%s}} absente de la map "
                     "(id_video=%r) — substituée par chaîne vide.",
                     var_name,
                     row.id_video,
                 )
                 return ""
+            value = row_values[var_name]
             if value == "":
-                # Attribut connu mais vide (valeur None ou chaîne vide dans la ligne)
                 logger.warning(
                     "_inject_variables : variable {{%s}} vide dans la ligne "
                     "(id_video=%r) — substituée par chaîne vide.",
@@ -258,8 +374,7 @@ class RoutingEngine:
                 )
             return value
 
-        result = _VAR_RE.sub(_replace, template_body)
-        return result
+        return _VAR_RE.sub(_replace, template_body)
 
     def _add_platform_instructions(self, prompt: str, platform: str) -> str:
         """
@@ -345,15 +460,29 @@ class RoutingEngine:
         lines = ["\n\n---", "Instructions supplémentaires de catégorie :"]
         for kind, value in categories_found:
             if kind == "produit":
-                lines.append(
-                    f"- Ce contenu concerne la catégorie de produit : « {value} ». "
-                    "Adapte le vocabulaire, les exemples et le ton à ce secteur spécifique."
-                )
-            else:  # formation
-                lines.append(
-                    f"- Cette formation appartient à la catégorie : « {value} ». "
-                    "Oriente le script vers les enjeux et les attentes propres à ce domaine."
-                )
+                specific = _CATEGORIE_PRODUIT_INSTRUCTIONS.get(value)
+                if specific:
+                    lines.append(
+                        f"- Catégorie produit « {value} » : {specific}"
+                    )
+                else:
+                    lines.append(
+                        f"- Ce contenu concerne la catégorie de produit : "
+                        f"« {value} ». Adapte le vocabulaire, les exemples et "
+                        f"le ton à ce secteur spécifique."
+                    )
+            else:
+                specific = _CATEGORIE_FORMATION_INSTRUCTIONS.get(value)
+                if specific:
+                    lines.append(
+                        f"- Catégorie formation « {value} » : {specific}"
+                    )
+                else:
+                    lines.append(
+                        f"- Cette formation appartient à la catégorie : "
+                        f"« {value} ». Oriente le script vers les enjeux et "
+                        f"les attentes propres à ce domaine."
+                    )
         lines.append("")
 
         instruction = "\n".join(lines)

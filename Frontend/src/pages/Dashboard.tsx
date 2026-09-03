@@ -136,7 +136,7 @@ const Dashboard = () => {
                                         Générer depuis Google Sheets
                                     </h2>
                                     <p className="text-sm text-gray-500 dark:text-gray-400 leading-relaxed">
-                                        Connectez votre <span className="font-semibold text-gray-700 dark:text-gray-300">Google Sheets</span> contenant vos scripts et dates de publication. L'application génère et programme toutes les vidéos automatiquement.
+                                        Connectez votre <span className="font-semibold text-gray-700 dark:text-gray-300">Google Sheets</span> au format 32 colonnes. Le Pipeline génère et planifie vos contenus avec suivi en temps réel.
                                     </p>
 
                                     <ul className="mt-4 space-y-2">
