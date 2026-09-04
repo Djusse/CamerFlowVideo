@@ -31,7 +31,7 @@ VALID_CONTENT_TYPES = [
     "branding_projet", "branding_equipe", "educatif",
 ]
 VALID_PUBLICATION_TYPES = ["video", "message_linkedin"]
-VALID_PLATFORMS = ["TikTok", "Facebook", "LinkedIn"]
+VALID_PLATFORMS = ["TikTok", "Facebook", "LinkedIn", "YouTube"]
 VALID_DURATIONS = [15, 30, 60]
 
 REQUIRED_COLS = [

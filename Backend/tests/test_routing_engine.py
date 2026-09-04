@@ -496,6 +496,25 @@ class TestPlatformInstructions:
         # Les instructions LinkedIn contiennent la mention de 140-210 caractères
         assert "140" in prompt and "210" in prompt
 
+    def test_youtube_platform_adds_educational_instructions(self):
+        """
+        Pour plateforme_cible='YouTube', le prompt doit contenir
+        les instructions YouTube (accroche 5 secondes, structure narrative).
+        """
+        template = _make_template(
+            category="doc1",
+            body="Script YouTube pour {{nom_produit}}.",
+            platform="YouTube",
+        )
+        engine, _ = _make_routing_engine(find_for_row_return=template)
+        db = _make_db()
+
+        row = _make_excel_row(plateforme_cible="YouTube")
+        prompt = engine.route(row, db)
+
+        # Les instructions YouTube contiennent la mention de 5 secondes
+        assert "5" in prompt or "cinq" in prompt.lower()
+
     def test_erp_category_adds_specific_instructions(self):
         """categorie_produit=ERP doit ajouter les instructions Document 1."""
         template = _make_template(category="doc1", body="Script {{nom_produit}}.")

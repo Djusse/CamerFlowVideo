@@ -103,6 +103,8 @@ def _setup_all_stubs():
     # ── PIL stub ──
     pil_mod = _stub_module("PIL")
     pil_image_mod = _stub_module("PIL.Image")
+    pil_draw_mod = _stub_module("PIL.ImageDraw")
+    pil_font_mod = _stub_module("PIL.ImageFont")
 
     class _FakePILImage:
         LANCZOS = 1
@@ -121,9 +123,29 @@ def _setup_all_stubs():
             x0, y0, x1, y1 = box
             return _FakePILImage((x1 - x0, y1 - y0))
 
+    class _FakeDraw:
+        def textbbox(self, xy, text, font=None):
+            return (0, 0, 100, 20)
+
+        def text(self, xy, text, font=None, fill=None):
+            pass
+
+        def line(self, xy, fill=None, width=1):
+            pass
+
+        def rounded_rectangle(self, xy, radius=0, fill=None):
+            pass
+
     pil_image_mod.open = MagicMock(return_value=_FakePILImage())
+    pil_image_mod.new = MagicMock(return_value=_FakePILImage())
     pil_image_mod.LANCZOS = _FakePILImage.LANCZOS
+    pil_draw_mod.Draw = MagicMock(return_value=_FakeDraw())
+    pil_font_mod.truetype = MagicMock()
+    pil_font_mod.load_default = MagicMock()
+
     pil_mod.Image = pil_image_mod
+    pil_mod.ImageDraw = pil_draw_mod
+    pil_mod.ImageFont = pil_font_mod
 
     # ── MoviePy stubs ──
     def _make_image_clip(arr, *args, **kwargs):

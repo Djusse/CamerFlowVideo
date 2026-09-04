@@ -105,6 +105,7 @@ function formatScheduledDate(iso: string | null): string {
 }
 
 function isRunning(rows: PipelineRowStatus[]): boolean {
+  if (!rows || rows.length === 0) return false;
   return rows.some(r => !['PUBLISHED', 'FAILED'].includes(r.status));
 }
 
@@ -122,6 +123,7 @@ export default function PipelineMonitor({ batchId, onVideoView, onRowsChange }: 
         fetchStatus(batchId),
         fetchLogs(batchId),
       ]);
+      console.log('PipelineMonitor - Status data received:', statusData);
       setRows(statusData);
       onRowsChange?.(statusData);
       setLogs(logData);
@@ -131,23 +133,24 @@ export default function PipelineMonitor({ batchId, onVideoView, onRowsChange }: 
     } finally {
       setLoading(false);
     }
-  }, [batchId, onRowsChange]);
+  }, [batchId, onRowsChange]); // Dépend de batchId et onRowsChange
 
   useEffect(() => {
     void loadData();
-  }, [loadData]);
+  }, [batchId]); // Dépend uniquement de batchId
 
   // Polling every 3 seconds while running
   useEffect(() => {
+    console.log('PipelineMonitor - Starting polling interval');
     intervalRef.current = setInterval(() => {
-      if (!isRunning(rows) && rows.length > 0) {
-        if (intervalRef.current) clearInterval(intervalRef.current);
-        return;
-      }
+      console.log('PipelineMonitor - Polling triggered');
       void loadData();
     }, 3000);
-    return () => { if (intervalRef.current) clearInterval(intervalRef.current); };
-  }, [rows, loadData]);
+    return () => {
+      console.log('PipelineMonitor - Cleaning up polling interval');
+      if (intervalRef.current) clearInterval(intervalRef.current);
+    };
+  }, [batchId]); // Dépend uniquement de batchId pour éviter les dépendances cycliques
 
   const toggleExpand = (rowId: string) => {
     setExpandedRows(prev => {

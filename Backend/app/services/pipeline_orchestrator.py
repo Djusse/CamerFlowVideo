@@ -256,30 +256,38 @@ class PipelineOrchestrator:
         semaphore = asyncio.Semaphore(settings.PIPELINE_MAX_CONCURRENCY)
 
         async def _process_all() -> None:
-            if not immediate_rows:
-                self._finalize_batch(db, batch_id, len(pipeline_rows))
-                return
+            # Ouvrir une nouvelle session SQLAlchemy dédiée à la tâche async.
+            # La session de la requête HTTP sera fermée avant la fin du traitement,
+            # donc on ne peut pas la réutiliser ici.
+            from app.core.db import SessionLocal as _SessionLocal
+            async_db = _SessionLocal()
+            try:
+                if not immediate_rows:
+                    self._finalize_batch(async_db, batch_id, len(pipeline_rows))
+                    return
 
-            tasks = [
-                self._process_row(
-                    row=excel_row,
-                    batch_id=batch_id,
-                    db=db,
-                    semaphore=semaphore,
-                )
-                for excel_row, _ in immediate_rows
-            ]
-            results = await asyncio.gather(*tasks, return_exceptions=True)
-
-            for i, res in enumerate(results):
-                if isinstance(res, Exception):
-                    logger.error(
-                        "PipelineOrchestrator: exception non gérée pour la ligne %d — %s",
-                        immediate_rows[i][0].row_number,
-                        res,
+                tasks = [
+                    self._process_row(
+                        row=excel_row,
+                        batch_id=batch_id,
+                        db=async_db,
+                        semaphore=semaphore,
                     )
+                    for excel_row, _ in immediate_rows
+                ]
+                results = await asyncio.gather(*tasks, return_exceptions=True)
 
-            self._finalize_batch(db, batch_id, len(pipeline_rows))
+                for i, res in enumerate(results):
+                    if isinstance(res, Exception):
+                        logger.error(
+                            "PipelineOrchestrator: exception non gérée pour la ligne %d — %s",
+                            immediate_rows[i][0].row_number,
+                            res,
+                        )
+
+                self._finalize_batch(async_db, batch_id, len(pipeline_rows))
+            finally:
+                async_db.close()
 
         asyncio.create_task(_process_all())
 
@@ -308,32 +316,39 @@ class PipelineOrchestrator:
             step:   Étape courante (ex : "ROUTING", "GENERATING", …).
             error:  Message d'erreur optionnel (renseigné en cas d'échec).
         """
-        row: Optional[PipelineRow] = db.query(PipelineRow).filter(
-            PipelineRow.id == row_id
-        ).first()
+        try:
+            row: Optional[PipelineRow] = db.query(PipelineRow).filter(
+                PipelineRow.id == row_id
+            ).first()
 
-        if row is None:
-            logger.warning(
-                "_update_status : PipelineRow introuvable — row_id=%s", row_id
+            if row is None:
+                logger.warning(
+                    "_update_status : PipelineRow introuvable — row_id=%s", row_id
+                )
+                return
+
+            row.status = status
+            row.current_step = step
+            row.updated_at = datetime.utcnow()
+
+            if error is not None:
+                row.error_message = error
+
+            db.commit()
+            db.refresh(row)  # Rafraîchir pour s'assurer que les changements sont bien appliqués
+
+            logger.info(  # Changé de debug à info pour visibilité
+                "_update_status : row_id=%s → status=%s step=%s error=%r",
+                row_id,
+                status.value,
+                step,
+                error,
             )
-            return
-
-        row.status = status
-        row.current_step = step
-        row.updated_at = datetime.utcnow()
-
-        if error is not None:
-            row.error_message = error
-
-        db.commit()
-
-        logger.debug(
-            "_update_status : row_id=%s → status=%s step=%s error=%r",
-            row_id,
-            status.value,
-            step,
-            error,
-        )
+        except Exception as exc:
+            logger.error(
+                "_update_status : erreur mise à jour statut — row_id=%s status=%s step=%s : %s",
+                row_id, status, step, exc
+            )
 
     async def process_due_scheduled_rows(self, db: "Session") -> int:
         """
@@ -641,7 +656,14 @@ class PipelineOrchestrator:
             batch_id, row_id,
         )
 
+        video_title = (
+            getattr(excel_row, "nom_produit", None)
+            or getattr(excel_row, "titre_video", None)
+            or "CAMERFLOW VIDEO"
+        )
+
         composition_params = VideoCompositionParams(
+            title=video_title,
             script=script,
             legende=legende,
             timings=tts_result.timings,
@@ -674,15 +696,16 @@ class PipelineOrchestrator:
             batch_id, row_id, excel_row.plateforme_cible,
         )
 
-        # Mapper plateforme_cible → Platform enum (ou chaîne pour Facebook)
+        # Mapper plateforme_cible → Platform enum
         from app.models.enums import Platform as PlatformEnum
 
         _platform_map: dict = {
             "TikTok": PlatformEnum.TIKTOK,
             "LinkedIn": PlatformEnum.LINKEDIN,
             "YouTube": PlatformEnum.YOUTUBE,
+            "Facebook": PlatformEnum.FACEBOOK,
         }
-        platform = _platform_map.get(excel_row.plateforme_cible)
+        platform = _platform_map.get(excel_row.plateforme_cible, PlatformEnum.TIKTOK)
 
         publish_result: dict = self._social_publisher.publish(
             video_url=video_url,

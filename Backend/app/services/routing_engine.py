@@ -16,6 +16,7 @@ Adaptations :
     plateforme_cible=Facebook  → accroche dans les 3 premières secondes,
                                   sous-titres indispensables
     plateforme_cible=LinkedIn  → ton professionnel, accroche 140-210 chars
+    plateforme_cible=YouTube   → accroche dans les 5 secondes, structure narrative
 
     duree_souhaitee=15  → script ~25 mots
     duree_souhaitee=30  → script ~50 mots
@@ -74,6 +75,15 @@ _PLATFORM_INSTRUCTIONS: dict = {
         "- Ton professionnel, factuel et orienté résultats (ROI, gain de temps, "
         "réduction d'erreurs).\n"
         "- Phrases complètes et structurées, sans jargon inutile.\n"
+    ),
+    "YouTube": (
+        "\n\n---\n"
+        "Instructions spécifiques YouTube :\n"
+        "- L'accroche doit captiver dans les 5 premières secondes "
+        "(question engageante, promesse de valeur ou curiosity gap).\n"
+        "- Structure narrative claire : Problème → Solution → Bénéfice → Call-to-action.\n"
+        "- Ton éducatif et informatif, optimisé pour la rétention.\n"
+        "- Phrases de longueur moyenne (8-12 mots), expliquant clairement le concept.\n"
     ),
 }
 
@@ -380,7 +390,7 @@ class RoutingEngine:
         """
         Ajoute les instructions spécifiques à la plateforme à la fin du prompt.
 
-        Plateformes gérées : TikTok, Facebook, LinkedIn.
+        Plateformes gérées : TikTok, Facebook, LinkedIn, YouTube.
         Si la plateforme est inconnue, le prompt est retourné tel quel avec un
         log WARNING.
 

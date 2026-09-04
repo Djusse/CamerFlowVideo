@@ -38,6 +38,7 @@ class Platform(str, enum.Enum):
     YOUTUBE = "YOUTUBE"
     LINKEDIN = "LINKEDIN"
     TIKTOK = "TIKTOK"
+    FACEBOOK = "FACEBOOK"
 
 class WorkflowStatus(str, enum.Enum):
     """Globalisation des étapes du workflow projet."""

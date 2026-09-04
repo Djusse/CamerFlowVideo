@@ -263,5 +263,49 @@ Methodes importantes :
 
 ---
 
-*Derniere mise a jour : 2026-09-03 — Session 2*
+## SESSION 3 — 2026-09-04
+
+### Problèmes résolus
+
+1. **Frontend bloqué à TTS pendant 5 minutes**
+   - **Cause** : Dépendances cycliques dans useEffect de PipelineMonitor + logging insuffisant
+   - **Correction** :
+     - Suppression des dépendances cycliques dans useEffect (dépend uniquement de rows)
+     - Logging _update_status changé de debug à info pour visibilité
+     - Ajout de db.refresh(row) pour forcer le rafraîchissement SQLAlchemy
+   - **Fichiers modifiés** :
+     - Backend/app/services/pipeline_orchestrator.py
+     - Frontend/src/components/pipeline/PipelineMonitor.tsx
+   - **Documentation** : CORRECTION_SYNCHRONISATION_FRONTEND_BACKEND.md
+
+2. **Échec pipeline avec plateforme YouTube invalide**
+   - **Cause** : VALID_PLATFORMS n'incluait pas YouTube alors que GUIDE_GENERATION_ET_FORMATS.md spécifiait YouTube
+   - **Correction** :
+     - Ajout de "YouTube" à VALID_PLATFORMS dans excel_importer.py
+     - Ajout de résolution YouTube (1920×1080) dans video_composer.py
+     - Ajout d'instructions spécifiques YouTube dans routing_engine.py
+     - Mise à jour des tests pour inclure YouTube
+   - **Fichiers modifiés** :
+     - Backend/app/services/excel_importer.py
+     - Backend/app/services/video_composer.py
+     - Backend/app/services/routing_engine.py
+     - Backend/tests/test_pipeline_v2_properties.py
+     - Backend/tests/test_routing_engine.py
+   - **Documentation** : COHÉRENCE_GUIDE_YOUTUBE.md
+
+### Décisions techniques
+
+- **Platform support** : Maintenant complet : TikTok, Facebook, LinkedIn, YouTube
+- **Logging** : Niveau info pour _update_status pour traçabilité en production
+- **Frontend polling** : Dépendances simplifiées pour éviter les cycles
+- **Format YouTube** : 1920×1080 (16:9) selon le guide, avec instructions éducatives spécifiques
+
+### Tests ajoutés
+
+- test_youtube_platform_adds_educational_instructions dans test_routing_engine.py
+- VALID_PLATFORMS étendu à ["TikTok", "Facebook", "LinkedIn", "YouTube"]
+
+---
+
+*Derniere mise a jour : 2026-09-04 — Session 3*
 *Prochaine IA : lire ce fichier, puis DOCUMENTATION_MODE_B.md, puis RECAPITULATIF_TACHES_ACCOMPLIES.md*
