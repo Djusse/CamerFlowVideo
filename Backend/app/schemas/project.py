@@ -77,6 +77,10 @@ class ProjectWithDetails(ProjectResponse):
     generation_params: Optional[GenerationParamsResponse] = None
     script_versions: Optional[List[ScriptVersionResponse]] = []
     video_versions: Optional[List[VideoVersionResponse]] = []
+    # Données pipeline (si projet créé via Pipeline V2)
+    pipeline_row_id: Optional[str] = None
+    video_url: Optional[str] = None  # URL de la vidéo générée
+    script: Optional[str] = None  # Script généré
 
 class ProjectGenerationRequest(BaseModel):
     """

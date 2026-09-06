@@ -198,8 +198,13 @@ const ScriptEditor: React.FC<ScriptEditorProps> = ({
                 await validateScript(projectId, currentVersionId);
                 setIsValidated(true);
                 console.log("Script validé avec succès");
+                // Naviguer automatiquement après validation
+                setTimeout(() => {
+                    console.log("Navigation automatique vers VideoPreview");
+                    onNext(currentVersionId);
+                }, 500);
             } else {
-                console.log("Transition vers VideoPreview");
+                console.log("Script déjà validé - Transition vers VideoPreview");
                 onNext(currentVersionId);
             }
         } catch (error: any) {

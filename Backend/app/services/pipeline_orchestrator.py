@@ -506,6 +506,17 @@ class PipelineOrchestrator:
                     "failed",
                     str(exc),
                 )
+                # Sync projet → FAILED
+                try:
+                    from app.models.project import Project, WorkflowStatus
+                    db.refresh(pipeline_row)
+                    if pipeline_row.project_id:
+                        proj = db.query(Project).filter(Project.id == pipeline_row.project_id).first()
+                        if proj:
+                            proj.status = WorkflowStatus.FAILED
+                            db.commit()
+                except Exception:
+                    pass
 
     async def _run_video_pipeline(
         self,
@@ -539,6 +550,95 @@ class PipelineOrchestrator:
         from app.services.video_composer import VideoCompositionParams
 
         row_id = pipeline_row_id
+
+        # ------------------------------------------------------------------
+        # Création ou liaison du projet associé
+        # ------------------------------------------------------------------
+        from app.models.project import Project, WorkflowStatus
+        
+        # Vérifier si la pipeline_row a déjà un projet lié
+        pipeline_row: Optional[PipelineRow] = db.query(PipelineRow).filter(
+            PipelineRow.id == row_id
+        ).first()
+        
+        # CORRECTION : Si project_id fourni dans Excel (workflow manuel), l'utiliser
+        if excel_row.project_id and excel_row.project_id.strip():
+            # Workflow manuel : projet existe déjà
+            project_id_from_excel = excel_row.project_id.strip()
+            
+            logger.info(
+                "🔍 Project ID trouvé dans Excel: %s", project_id_from_excel
+            )
+            
+            project = db.query(Project).filter(Project.id == project_id_from_excel).first()
+            
+            if project:
+                # Lier le projet existant à la pipeline_row
+                if pipeline_row:
+                    pipeline_row.project_id = project.id
+                    db.commit()
+                    
+                logger.info(
+                    "=" * 80
+                )
+                logger.info(
+                    "✅ ✅ PROJET EXISTANT LIÉ (WORKFLOW MANUEL) ✅ ✅"
+                )
+                logger.info(
+                    "Project ID: %s", project.id
+                )
+                logger.info(
+                    "Nom du projet: %s", project.name
+                )
+                logger.info(
+                    "Pipeline Row ID: %s", pipeline_row.id if pipeline_row else "None"
+                )
+                logger.info(
+                    "=" * 80
+                )
+            else:
+                logger.error(
+                    "❌ project_id fourni mais projet introuvable — project_id=%s",
+                    project_id_from_excel
+                )
+        elif pipeline_row and not pipeline_row.project_id:
+            # Cas Pipeline V2 autonome : créer automatiquement un projet
+            project_name = excel_row.nom_produit or excel_row.id_video or f"Pipeline {row_id[:8]}"
+            platforms_list = [excel_row.plateforme_cible] if excel_row.plateforme_cible else []
+            
+            project = Project(
+                id=str(uuid.uuid4()),
+                name=project_name[:255],
+                status=WorkflowStatus.DRAFT,
+                platforms=platforms_list,
+                user_id=pipeline_row.user_id,
+                created_at=datetime.utcnow(),
+            )
+            db.add(project)
+            db.commit()
+            
+            # Lier le nouveau projet à la pipeline_row
+            pipeline_row.project_id = project.id
+            db.commit()
+            
+            logger.info(
+                "_run_video_pipeline : Projet créé automatiquement (pipeline autonome) — project_id=%s name=%r",
+                project.id, project_name
+            )
+        elif pipeline_row and pipeline_row.project_id:
+            # Projet déjà lié
+            logger.info(
+                "_run_video_pipeline : Projet déjà lié — project_id=%s",
+                pipeline_row.project_id
+            )
+
+        # Helper — met à jour le statut du projet lié
+        def _sync_project_status(new_status: WorkflowStatus) -> None:
+            if pipeline_row and pipeline_row.project_id:
+                proj = db.query(Project).filter(Project.id == pipeline_row.project_id).first()
+                if proj:
+                    proj.status = new_status
+                    db.commit()
 
         # Helper — ajoute une entrée dans log_data["steps"] et persist.
         def _log_step(step: str, data: dict) -> None:
@@ -576,28 +676,114 @@ class PipelineOrchestrator:
         )
 
         # ------------------------------------------------------------------
-        # Étape 2 — GENERATING
+        # Étape 2 — SCRIPT RETRIEVAL (Récupération du script validé)
         # ------------------------------------------------------------------
-        self._update_status(db, row_id, PipelineStatus.GENERATING, "generating")
+        self._update_status(db, row_id, PipelineStatus.GENERATING, "script_retrieval")
         logger.info(
-            "_run_video_pipeline : GENERATING — batch_id=%s row_id=%s",
+            "_run_video_pipeline : SCRIPT RETRIEVAL — batch_id=%s row_id=%s",
             batch_id, row_id,
         )
 
-        generation = await self._ai_service.generate(prompt, "video")
-        script: str = generation.script or ""
-        legende: str = generation.legende or ""
-        _log_step("GENERATING", {
-            "status": "ok",
-            "provider": generation.provider_used,
-            "script_length": len(script),
-            "legende_length": len(legende),
-        })
-        logger.info(
-            "_run_video_pipeline : script généré via '%s' — %d mots",
-            generation.provider_used,
-            len(script.split()),
-        )
+        # CORRECTION : Récupérer le script validé depuis le projet au lieu de régénérer
+        from app.models.script_version import ScriptVersion
+        from app.models.generation_params import GenerationParams
+
+        script_version = None
+        script = ""
+        legende = ""
+        
+        if pipeline_row and pipeline_row.project_id:
+            # Tenter de récupérer le script validé
+            script_version = db.query(ScriptVersion).filter(
+                ScriptVersion.project_id == pipeline_row.project_id,
+                ScriptVersion.is_validated == True
+            ).order_by(ScriptVersion.version.desc()).first()
+
+        if script_version and script_version.content:
+            # Script validé trouvé - L'UTILISER
+            script = script_version.content
+            logger.info(
+                "=" * 80
+            )
+            logger.info(
+                "✅ ✅ ✅ SCRIPT VALIDÉ RÉCUPÉRÉ ✅ ✅ ✅"
+            )
+            logger.info(
+                "Project ID: %s", pipeline_row.project_id if pipeline_row else "None"
+            )
+            logger.info(
+                "Version: %d", script_version.version
+            )
+            logger.info(
+                "Script (premiers 200 caractères): %s", script[:200]
+            )
+            logger.info(
+                "Longueur totale: %d caractères", len(script)
+            )
+            logger.info(
+                "=" * 80
+            )
+            _log_step("SCRIPT_RETRIEVAL", {
+                "status": "ok",
+                "source": "validated_script",
+                "version": script_version.version,
+                "script_length": len(script),
+            })
+            
+            # Récupérer la légende depuis generation_params.extracted_terms
+            if pipeline_row.project_id:
+                gen_params = db.query(GenerationParams).filter(
+                    GenerationParams.project_id == pipeline_row.project_id
+                ).first()
+                
+                if gen_params and gen_params.extracted_terms:
+                    terms = gen_params.extracted_terms
+                    hashtags = terms.get("hashtags_suggeres", "") or terms.get("hashtags", "")
+                    cta = terms.get("appel_action", "") or terms.get("cta", "")
+                    legende = f"{cta}\n\n{hashtags}" if cta and hashtags else (cta or hashtags or "")
+                    logger.info("✅ Légende construite depuis termes validés")
+        else:
+            # Fallback : Générer via IA si aucun script validé
+            logger.error(
+                "=" * 80
+            )
+            logger.error(
+                "❌ ❌ ❌ AUCUN SCRIPT VALIDÉ - UTILISATION IA ❌ ❌ ❌"
+            )
+            logger.error(
+                "Project ID: %s", pipeline_row.project_id if pipeline_row else "None"
+            )
+            logger.error(
+                "Pipeline Row existe: %s", "Oui" if pipeline_row else "Non"
+            )
+            logger.error(
+                "=" * 80
+            )
+            prompt = self._routing_engine.route(excel_row, db)
+            generation = await self._ai_service.generate(prompt, "video")
+            script = generation.script or ""
+            legende = generation.legende or ""
+            _log_step("SCRIPT_RETRIEVAL", {
+                "status": "ok",
+                "source": "ai_generated",
+                "provider": generation.provider_used,
+                "script_length": len(script),
+                "legende_length": len(legende),
+            })
+            logger.info(
+                "_run_video_pipeline : script généré via '%s' — %d mots",
+                generation.provider_used,
+                len(script.split()),
+            )
+        
+        # Stocker le script et la légende dans pipeline_row pour accès ultérieur
+        if pipeline_row:
+            pipeline_row.script = script
+            pipeline_row.caption = legende
+            db.commit()
+        
+        # Sync projet → SCRIPT_VALIDATED (script prêt)
+        _sync_project_status(WorkflowStatus.SCRIPT_VALIDATED)
 
         # ------------------------------------------------------------------
         # Étape 3 — TTS
@@ -655,22 +841,34 @@ class PipelineOrchestrator:
             "_run_video_pipeline : COMPOSING — batch_id=%s row_id=%s",
             batch_id, row_id,
         )
+        # Sync projet → VIDEO_GENERATING
+        _sync_project_status(WorkflowStatus.VIDEO_GENERATING)
 
         video_title = (
             getattr(excel_row, "nom_produit", None)
             or getattr(excel_row, "titre_video", None)
+            or projectName if 'projectName' in locals() else None
             or "CAMERFLOW VIDEO"
         )
 
         composition_params = VideoCompositionParams(
             title=video_title,
             script=script,
-            legende=legende,
+            # CORRECTION : Ne PAS inclure la légende dans la vidéo
+            # La légende (hashtags, CTA) est uniquement pour le caption du post
             timings=tts_result.timings,
             audio_url=tts_result.mp3_url,
             publication_type="video",
             plateforme_cible=excel_row.plateforme_cible,
             background_image_url=excel_row.url_image_illustration,
+            # Branding retiré pour éviter les erreurs
+            # logo_url=None,
+            # branding_data=None,
+        )
+        
+        logger.info(
+            "_run_video_pipeline : Paramètres composition — title=%r plateforme=%s",
+            video_title, excel_row.plateforme_cible
         )
 
         video_url: str = self._video_composer.compose(
@@ -686,6 +884,8 @@ class PipelineOrchestrator:
         logger.info(
             "_run_video_pipeline : vidéo composée — url=%r", video_url
         )
+        # Sync projet → VIDEO_READY (vidéo prête, pas encore publiée)
+        _sync_project_status(WorkflowStatus.VIDEO_READY)
 
         # ------------------------------------------------------------------
         # Étape 6 — PUBLISHING
@@ -730,9 +930,13 @@ class PipelineOrchestrator:
         if pipeline_row is not None:
             pipeline_row.status = PipelineStatus.PUBLISHED
             pipeline_row.current_step = "published"
-            pipeline_row.published_url = published_url
+            pipeline_row.video_url = video_url  # Stocke l'URL locale de la vidéo
+            pipeline_row.published_url = published_url  # Stocke l'URL externe sur la plateforme
             pipeline_row.updated_at = datetime.utcnow()
             db.commit()
+
+        # Sync projet → PUBLISHED
+        _sync_project_status(WorkflowStatus.PUBLISHED)
 
         logger.info(
             "_run_video_pipeline : PUBLISHED — batch_id=%s row_id=%s "

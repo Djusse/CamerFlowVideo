@@ -1,0 +1,132 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Nettoyage Cache CamerFlow</title>
+    <style>
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            min-height: 100vh;
+            margin: 0;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+        }
+        .container {
+            background: white;
+            padding: 3rem;
+            border-radius: 1rem;
+            box-shadow: 0 20px 60px rgba(0,0,0,0.3);
+            text-align: center;
+            max-width: 500px;
+        }
+        h1 {
+            color: #667eea;
+            margin-bottom: 1rem;
+            font-size: 1.8rem;
+        }
+        .info {
+            background: #f0f4ff;
+            padding: 1.5rem;
+            border-radius: 0.5rem;
+            margin: 1.5rem 0;
+            border-left: 4px solid #667eea;
+        }
+        .info ul {
+            text-align: left;
+            margin: 0.5rem 0 0 0;
+            padding-left: 1.5rem;
+        }
+        .info li {
+            margin: 0.5rem 0;
+            color: #4a5568;
+        }
+        button {
+            background: #667eea;
+            color: white;
+            border: none;
+            padding: 1rem 2rem;
+            font-size: 1.1rem;
+            border-radius: 0.5rem;
+            cursor: pointer;
+            transition: all 0.3s;
+            font-weight: 600;
+        }
+        button:hover {
+            background: #5568d3;
+            transform: translateY(-2px);
+            box-shadow: 0 4px 12px rgba(102, 126, 234, 0.4);
+        }
+        .success {
+            background: #10b981;
+            color: white;
+            padding: 1rem;
+            border-radius: 0.5rem;
+            margin-top: 1rem;
+            display: none;
+            animation: fadeIn 0.5s;
+        }
+        @keyframes fadeIn {
+            from { opacity: 0; transform: scale(0.9); }
+            to { opacity: 1; transform: scale(1); }
+        }
+        .emoji {
+            font-size: 3rem;
+            margin-bottom: 1rem;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <div class="emoji">🧹</div>
+        <h1>Nettoyage du Cache Frontend</h1>
+        <p style="color: #718096; margin-bottom: 1.5rem;">
+            Cliquez sur le bouton ci-dessous pour vider complètement le cache de votre navigateur pour CamerFlow.
+        </p>
+        
+        <div class="info">
+            <strong style="color: #667eea;">⚠️ Sera supprimé :</strong>
+            <ul>
+                <li>🗄️ localStorage (tokens, batch_id, etc.)</li>
+                <li>🍪 sessionStorage</li>
+                <li>📦 Cache du navigateur</li>
+                <li>🔐 Données de session</li>
+            </ul>
+        </div>
+
+        <button onclick="clearAllCache()">
+            🚀 Nettoyer Maintenant
+        </button>
+
+        <div class="success" id="success">
+            ✅ Cache vidé avec succès !<br>
+            <small style="opacity: 0.9;">Vous pouvez maintenant retourner sur l'application.</small>
+        </div>
+    </div>
+
+    <script>
+        function clearAllCache() {
+            // Vider localStorage
+            localStorage.clear();
+            
+            // Vider sessionStorage
+            sessionStorage.clear();
+            
+            // Vider les cookies (si possible)
+            document.cookie.split(";").forEach(function(c) {
+                document.cookie = c.replace(/^ +/, "").replace(/=.*/, "=;expires=" + new Date().toUTCString() + ";path=/");
+            });
+            
+            // Afficher le message de succès
+            document.getElementById('success').style.display = 'block';
+            
+            // Rediriger vers le login après 2 secondes
+            setTimeout(() => {
+                window.location.href = 'http://localhost:5173/login';
+            }, 2000);
+        }
+    </script>
+</body>
+</html>

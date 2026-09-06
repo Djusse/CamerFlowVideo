@@ -73,20 +73,15 @@ const TermsValidationModal: React.FC<TermsValidationModalProps> = ({
         onConfirm(result);
     };
 
+    // Rendu en page pleine au lieu de modal
     return (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
-            {/* Backdrop */}
-            <div
-                className="absolute inset-0 bg-gray-950/60 backdrop-blur-md transition-opacity"
-                onClick={onClose}
-            />
-
-            {/* Modal Body */}
-            <div className="relative bg-white dark:bg-gray-900 rounded-3xl shadow-2xl border border-gray-100 dark:border-gray-800 w-full max-w-3xl max-h-[90vh] flex flex-col overflow-hidden animate-in fade-in zoom-in-95 duration-200">
+        <div className="w-full">
+            {/* Card principale */}
+            <div className="bg-white dark:bg-gray-900 rounded-3xl shadow-2xl border border-gray-100 dark:border-gray-800 overflow-hidden animate-in fade-in zoom-in-95 duration-200">
                 {/* Header */}
-                <div className="flex items-center justify-between px-8 py-5 border-b border-gray-100 dark:border-gray-800 bg-gray-50/50 dark:bg-gray-950/50">
+                <div className="flex items-center justify-between px-8 py-5 border-b border-gray-100 dark:border-gray-800 bg-gradient-to-r from-blue-50 to-purple-50 dark:from-blue-900/20 dark:to-purple-900/20">
                     <div className="flex items-center gap-3">
-                        <div className="w-10 h-10 rounded-2xl bg-blue-50 dark:bg-blue-900/30 text-blue-600 dark:text-blue-400 flex items-center justify-center">
+                        <div className="w-10 h-10 rounded-2xl bg-gradient-to-br from-blue-500 to-purple-600 text-white flex items-center justify-center shadow-lg">
                             <Sparkles className="w-5 h-5" />
                         </div>
                         <div>
@@ -94,21 +89,15 @@ const TermsValidationModal: React.FC<TermsValidationModalProps> = ({
                                 <h3 className="font-bold text-gray-900 dark:text-white text-lg">
                                     Validation des Termes Marketing
                                 </h3>
-                                <span className="px-2.5 py-0.5 rounded-full text-[10px] font-black uppercase tracking-wider bg-blue-100 dark:bg-blue-900/40 text-blue-700 dark:text-blue-300">
+                                <span className="px-2.5 py-0.5 rounded-full text-[10px] font-black uppercase tracking-wider bg-blue-600 text-white shadow-md">
                                     {CATEGORY_NAMES[category] || category}
                                 </span>
                             </div>
-                            <p className="text-xs text-gray-500 dark:text-gray-400 mt-0.5">
-                                Vérifiez et ajustez les informations extraites par l'IA avant la génération du script sur <span className="font-bold text-gray-700 dark:text-gray-300">{platform}</span>.
+                            <p className="text-xs text-gray-600 dark:text-gray-400 mt-0.5">
+                                Vérifiez et ajustez les informations extraites par l'IA avant la génération du script sur <span className="font-bold text-gray-900 dark:text-white">{platform}</span>.
                             </p>
                         </div>
                     </div>
-                    <button
-                        onClick={onClose}
-                        className="p-2 rounded-xl text-gray-400 hover:text-gray-600 dark:hover:text-gray-300 hover:bg-gray-100 dark:hover:bg-gray-800 transition-all"
-                    >
-                        <X className="w-5 h-5" />
-                    </button>
                 </div>
 
                 {/* Content - Scrollable */}

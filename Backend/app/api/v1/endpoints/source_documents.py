@@ -36,9 +36,12 @@ async def upload_source_document_endpoint(
     Téléversement physique d'un document source.
     Le fichier est stocké sur MinIO et ses métadonnées sont enregistrées en DB.
     """
+    logger.info(f"Upload source document - project_id: {project_id}, user_id: {current_user.id}, filename: {file.filename}")
+    
     # 1. Validation de l'accès au projet
     project = get_project(db, project_id, current_user.id)
     if not project:
+        logger.warning(f"Projet inaccessible - project_id: {project_id}, user_id: {current_user.id}")
         raise HTTPException(status_code=404, detail="Projet inaccessible.")
 
     # 2. Lecture et analyse du fichier

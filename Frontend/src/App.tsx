@@ -46,6 +46,19 @@ import ScriptHistory from './pages/ScriptHistory';
 import VideoHistory from './pages/VideoHistory';
 import PublicationHistory from './pages/PublicationHistory';
 
+// Import des pages de workflow
+import GoogleSheetsPage from './pages/GoogleSheetsPage';
+import CreateProjectPage from './pages/CreateProjectPage';
+import PipelineUploadPage from './pages/PipelineUploadPage';
+
+// Import des pages d'étapes de projet
+import ProjectIngestion from './pages/ProjectIngestion';
+import ProjectTermsValidation from './pages/ProjectTermsValidation';
+import ProjectScript from './pages/ProjectScript';
+import ProjectVideo from './pages/ProjectVideo';
+import ProjectPublication from './pages/ProjectPublication';
+import ProjectSummary from './pages/ProjectSummary';
+
 // Import des pages utilitaires
 import AuthCallback from './pages/AuthCallback';
 import TermsOfService from './pages/TermsOfService';
@@ -101,10 +114,21 @@ function App() {
                 <Route path="/templates" element={<TemplatesPage />} />
                 <Route path="/branding" element={<BrandingPage />} />
                 
-                {/* Gestion des projets */}
+                {/* Pages de workflow dédiées */}
+                <Route path="/sheets/connect" element={<GoogleSheetsPage />} />
+                <Route path="/projects/new" element={<CreateProjectPage />} />
+                <Route path="/pipeline/upload" element={<PipelineUploadPage />} />
+                
+                {/* Gestion des projets - Pages d'étapes */}
                 <Route path="/projects" element={<Navigate to="/dashboard" replace />} />
                 <Route path="/projects/create" element={<ProjectWorkspace />} />
-                <Route path="/projects/:projectId" element={<ProjectWorkspace />} />
+                <Route path="/projects/:projectId" element={<ProjectIngestion />} />
+                <Route path="/projects/:projectId/ingestion" element={<ProjectIngestion />} />
+                <Route path="/projects/:projectId/terms" element={<ProjectTermsValidation />} />
+                <Route path="/projects/:projectId/script" element={<ProjectScript />} />
+                <Route path="/projects/:projectId/video" element={<ProjectVideo />} />
+                <Route path="/projects/:projectId/publication" element={<ProjectPublication />} />
+                <Route path="/projects/:projectId/summary" element={<ProjectSummary />} />
                 
                 {/* Historiques des projets */}
                 <Route path="/projects/:projectId/history" element={<ScriptHistory />} />

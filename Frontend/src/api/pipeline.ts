@@ -1,0 +1,104 @@
+/**
+ * API Pipeline V2 - Gestion du pipeline de génération vidéo
+ * 
+ * Ce fichier gère les opérations du pipeline V2 :
+ * 1. Lancement de batchs depuis Excel
+ * 2. Suivi du statut des lignes en temps réel (SSE)
+ * 3. Récupération des logs structurés
+ * 4. Génération d'URLs de streaming vidéo
+ * 
+ * Fonctionnalités principales :
+ * - Polling ou SSE pour le suivi de statut
+ * - Gestion des erreurs et reconnexion automatique
+ * - Logs structurés pour débogage
+ * - URLs présignées pour streaming vidéo
+ * 
+ * @author CamerFlowVideo Team
+ * @version 2.0.0
+ */
+
+import api from './axios';
+
+// ========================================
+// INTERFACES TYPESCRIPT PIPELINE
+// ========================================
+
+/**
+ * Interface représentant le statut d'une ligne de pipeline
+ */
+export interface PipelineRowStatus {
+  row_id: string;
+  id_video: string | null;
+  plateforme_cible: string;
+  type_publication: string;
+  status: string;
+  current_step: string | null;
+  error_message: string | null;
+  video_url: string | null;
+  published_url: string | null;
+  date_publication: string | null;
+}
+
+/**
+ * Interface représentant les logs d'une ligne de pipeline
+ */
+export interface RowLog {
+  id_video: string | null;
+  row_number: number;
+  log_data: Record<string, unknown> | null;
+}
+
+/**
+ * Interface de réponse pour le lancement de batch
+ */
+export interface RunBatchResponse {
+  batch_id: string;
+}
+
+// ========================================
+// FONCTIONS API PIPELINE V2
+// ========================================
+
+/**
+ * Lancer un batch de publications depuis un fichier Excel
+ * @param file - Fichier Excel à traiter
+ * @returns Promise<RunBatchResponse> - ID du batch créé
+ */
+export const runPipeline = async (file: File): Promise<RunBatchResponse> => {
+  const form = new FormData();
+  form.append('file', file);
+  const response = await api.post('/v1/pipeline/run', form, {
+    headers: { 'Content-Type': 'multipart/form-data' },
+  });
+  return response.data;
+};
+
+/**
+ * Consulter le statut courant de chaque ligne du batch
+ * @param batchId - ID du batch à interroger
+ * @returns Promise<PipelineRowStatus[]> - Statuts des lignes
+ */
+export const getPipelineStatus = async (batchId: string): Promise<PipelineRowStatus[]> => {
+  const response = await api.get(`/v1/pipeline/status/${batchId}`);
+  return response.data;
+};
+
+/**
+ * Récupérer les logs structurés de chaque ligne du batch
+ * @param batchId - ID du batch à interroger
+ * @returns Promise<RowLog[]> - Logs des lignes
+ */
+export const getPipelineLogs = async (batchId: string): Promise<RowLog[]> => {
+  const response = await api.get(`/v1/pipeline/logs/${batchId}`);
+  return response.data;
+};
+
+/**
+ * Générer une URL présignée pour le streaming vidéo d'une PipelineRow
+ * @param rowId - ID de la ligne de pipeline
+ * @returns Promise<{ stream_url: string }> - URL de streaming
+ */
+export const getVideoStreamUrl = async (rowId: string): Promise<{ stream_url: string }> => {
+  const response = await api.get(`/v1/pipeline/video/${rowId}/stream-url`);
+  return response.data;
+};

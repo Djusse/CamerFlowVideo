@@ -64,6 +64,7 @@ class PipelineRow(Base):
     id               = Column(String(36),   primary_key=True, default=lambda: str(uuid.uuid4()))
     batch_id         = Column(String(36),   ForeignKey("pipeline_batches.id"), nullable=False, index=True)
     user_id          = Column(String(36),   ForeignKey("users.id"), nullable=False)
+    project_id       = Column(String(36),   ForeignKey("projects.id"), nullable=True)  # Lien vers le projet créé
     row_number       = Column(Integer,      nullable=False)
     id_video         = Column(String(255),  nullable=True)
     type_publication = Column(String(30),   nullable=False)
@@ -71,7 +72,10 @@ class PipelineRow(Base):
     status           = Column(SqEnum(PipelineStatus), default=PipelineStatus.PENDING, nullable=False)
     current_step     = Column(String(50),   nullable=True)
     error_message    = Column(Text,         nullable=True)
-    published_url    = Column(String(1024), nullable=True)
+    script           = Column(Text,         nullable=True)  # Script généré par l'IA
+    caption          = Column(Text,         nullable=True)  # Légende/caption générée
+    video_url        = Column(String(1024), nullable=True)  # URL de la vidéo stockée localement
+    published_url    = Column(String(1024), nullable=True)  # URL externe sur la plateforme sociale
     date_publication = Column(DateTime,     nullable=False, default=datetime.utcnow)
     excel_snapshot   = Column(JSON,         nullable=True)   # copie ExcelRowV2 pour exécution différée
     log_data         = Column(JSON,         nullable=True)   # logs structurés par étape

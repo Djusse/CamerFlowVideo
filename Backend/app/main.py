@@ -5,6 +5,7 @@ from sqlalchemy.orm import Session
 from sqlalchemy import text
 import io
 import os
+from typing import Optional
 
 from app.core.db import engine, get_db, init_db
 from app.core.minio_client import minio_client, MINIO_BUCKET, get_presigned_url
@@ -14,7 +15,7 @@ from app.api.v1.endpoints import auth, projects, users, source_documents, genera
 from fastapi.responses import JSONResponse, StreamingResponse, RedirectResponse
 from app.models.enums import VideoStatus
 from app.core.exceptions import AppError
-from app.api.deps import get_current_user, get_current_active_user
+from app.api.deps import get_current_user, get_current_active_user, get_current_user_from_header
 from app.models.user import User as UserModel
 from app.services.scheduler_service import start_scheduler, stop_scheduler
 
@@ -254,10 +255,24 @@ def get_video_binary(video_id: int, db: Session = Depends(get_db)):
 from app.crud.stored_file import get_file
 
 @app.get("/files/download")
-def download_stored_file(object_name: str, db: Session = Depends(get_db), current_user: UserModel = Depends(get_current_user)):
-    """Sert un fichier stocké dans MySQL via le StorageService si MinIO est indisponible"""
+def download_stored_file(object_name: str, db: Session = Depends(get_db), current_user: Optional[UserModel] = Depends(get_current_user_from_header)):
+    """
+    Sert un fichier stocké dans MySQL via le StorageService si MinIO est indisponible.
+    
+    Pour les vidéos de pipeline (chemin pipeline/batches/...), aucun authentification n'est requise
+    car le navigateur ne peut pas envoyer de token Bearer dans un tag <video>.
+    Pour les autres fichiers, l'authentification est requise.
+    """
     import urllib.parse
     decoded_name = urllib.parse.unquote(object_name)
+    
+    # Vérifier si c'est une vidéo de pipeline (autorisation sans authentification)
+    is_pipeline_video = decoded_name.startswith('pipeline/batches/')
+    
+    # Si ce n'est pas une vidéo de pipeline, vérifier l'authentification
+    if not is_pipeline_video and not current_user:
+        raise HTTPException(status_code=401, detail="Authentification requise")
+    
     stored = get_file(db, decoded_name)
     if not stored or not stored.data:
         raise HTTPException(status_code=404, detail="Fichier introuvable en base de données")

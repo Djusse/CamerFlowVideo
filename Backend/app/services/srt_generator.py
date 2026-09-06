@@ -80,6 +80,10 @@ class SRTGenerator:
 
     MAX_CHARS_PER_LINE: int = 42
     MAX_LINES_PER_BLOCK: int = 2
+    
+    # CORRECTION : Paramètres pour améliorer la lisibilité des sous-titres
+    MIN_SUBTITLE_DURATION_MS: int = 1500  # Durée minimale : 1.5 secondes
+    SUBTITLE_OVERLAP_MS: int = 100  # Chevauchement entre sous-titres : 100ms
 
     # Clé MinIO : pipeline/batches/{batch_id}/{row_id}/subtitles.srt
     _MINIO_KEY_TEMPLATE = "pipeline/batches/{batch_id}/{row_id}/subtitles.srt"
@@ -141,10 +145,77 @@ class SRTGenerator:
             return ""
 
         blocks = self._group_words(timings)
+        
+        # CORRECTION : Ajuster les timings pour respecter durée minimale et overlap
+        blocks = self._adjust_block_timings(blocks)
+        
         parts: List[str] = []
         for block in blocks:
             parts.append(block.to_srt_entry(self._format_timestamp))
         return "".join(parts)
+
+    # ---------------------------------------------------------------------------
+    # NOUVEAU : Ajustement des timings pour lisibilité
+    # ---------------------------------------------------------------------------
+
+    def _adjust_block_timings(self, blocks: List[SRTBlock]) -> List[SRTBlock]:
+        """
+        Ajuste les timings des blocs pour améliorer la lisibilité :
+        1. Garantir une durée minimale (MIN_SUBTITLE_DURATION_MS)
+        2. Ajouter un overlap entre blocs consécutifs (SUBTITLE_OVERLAP_MS)
+        
+        Args:
+            blocks: Liste des blocs SRT bruts
+            
+        Returns:
+            Liste des blocs SRT avec timings ajustés
+        """
+        if not blocks:
+            return blocks
+        
+        adjusted_blocks = []
+        
+        for i, block in enumerate(blocks):
+            start_ms = block.start_ms
+            end_ms = block.end_ms
+            
+            # 1. Garantir durée minimale
+            duration = end_ms - start_ms
+            if duration < self.MIN_SUBTITLE_DURATION_MS:
+                end_ms = start_ms + self.MIN_SUBTITLE_DURATION_MS
+                logger.debug(
+                    "SRT: durée ajustée pour bloc %d : %d ms → %d ms",
+                    block.sequence, duration, self.MIN_SUBTITLE_DURATION_MS
+                )
+            
+            # 2. Éviter chevauchement excessif avec le bloc suivant
+            if i + 1 < len(blocks):
+                next_start = blocks[i + 1].start_ms
+                max_end = next_start - self.SUBTITLE_OVERLAP_MS
+                
+                # Si le end_ms ajusté dépasse le prochain bloc, limiter
+                if end_ms > max_end:
+                    end_ms = max_end
+                    logger.debug(
+                        "SRT: end_ms limité pour bloc %d pour éviter chevauchement : %d ms",
+                        block.sequence, end_ms
+                    )
+            
+            adjusted_blocks.append(SRTBlock(
+                sequence=block.sequence,
+                start_ms=start_ms,
+                end_ms=end_ms,
+                lines=block.lines
+            ))
+        
+        logger.info(
+            "SRT: timings ajustés — %d blocs, durée moy. %.1f s",
+            len(adjusted_blocks),
+            sum(b.end_ms - b.start_ms for b in adjusted_blocks) / len(adjusted_blocks) / 1000
+            if adjusted_blocks else 0
+        )
+        
+        return adjusted_blocks
 
     # ---------------------------------------------------------------------------
     # _group_words

@@ -1,0 +1,442 @@
+/**
+ * Page ProjectTermsValidation - Page complète de validation des termes
+ * 
+ * Une vraie page (pas une modal) pour valider les termes marketing avant génération du script
+ */
+
+import { useState, useEffect } from 'react';
+import { useParams, useNavigate } from 'react-router-dom';
+import Sidebar from '../components/dashboard/Sidebar';
+import { ArrowLeft, Sparkles, CheckCircle2, Loader2, Zap, AlertCircle } from 'lucide-react';
+import { getProject, extractProjectTerms, saveProjectTerms, generateProjectScript } from '../api/projects';
+import { VideoFormat } from '../types/enums';
+
+interface TermField {
+    key: string;
+    label: string;
+    placeholder: string;
+    value: string;
+    required: boolean;
+}
+
+const CATEGORY_NAMES: Record<string, string> = {
+    'LOGICIEL': 'Logiciel / SaaS / App',
+    'FORMATION': 'Formation / Cours / Coaching',
+    'SERVICE': 'Service / Prestation B2B',
+    'PRODUIT': 'Produit Physique / E-Commerce'
+};
+
+const ProjectTermsValidation = () => {
+    const { projectId } = useParams<{ projectId: string }>();
+    const navigate = useNavigate();
+    const [isSidebarCollapsed, setIsSidebarCollapsed] = useState(false);
+    
+    const [projectName, setProjectName] = useState('');
+    const [category, setCategory] = useState('LOGICIEL');
+    const [platform, setPlatform] = useState('TIKTOK');
+    const [platforms, setPlatforms] = useState<string[]>(['TIKTOK']);
+    const [isExtracting, setIsExtracting] = useState(true);
+    const [isGenerating, setIsGenerating] = useState(false);
+    const [error, setError] = useState<string | null>(null);
+    const [mandatory, setMandatory] = useState<TermField[]>([]);
+    const [optional, setOptional] = useState<TermField[]>([]);
+
+    useEffect(() => {
+        if (projectId) {
+            loadProjectAndExtractTerms();
+        }
+    }, [projectId]);
+
+    const loadProjectAndExtractTerms = async () => {
+        try {
+            setIsExtracting(true);
+            const project = await getProject(projectId || '');
+            setProjectName(project.name);
+            
+            const gen = (project as any).generation_params;
+            if (gen) {
+                const cat = gen.category || 'LOGICIEL';
+                setCategory(cat);
+                
+                // Si termes déjà extraits, les charger
+                let extractedTerms = gen.extracted_terms;
+                if (extractedTerms && Object.keys(extractedTerms).length > 0) {
+                    if (typeof extractedTerms === 'string') {
+                        try { extractedTerms = JSON.parse(extractedTerms); } catch { extractedTerms = {}; }
+                    }
+                    
+                    console.log('✅ Termes déjà extraits');
+                    // Convertir en TermField[]
+                    const mandatoryFields: TermField[] = [];
+                    const optionalFields: TermField[] = [];
+                    
+                    Object.entries(extractedTerms).forEach(([key, value]) => {
+                        const field: TermField = {
+                            key,
+                            label: formatLabel(key),
+                            placeholder: '',
+                            value: value as string,
+                            required: isRequiredField(key)
+                        };
+                        
+                        if (field.required) {
+                            mandatoryFields.push(field);
+                        } else {
+                            optionalFields.push(field);
+                        }
+                    });
+                    
+                    setMandatory(mandatoryFields);
+                    setOptional(optionalFields);
+                    setIsExtracting(false);
+                    return;
+                }
+            }
+            
+            if (project.platforms && project.platforms.length > 0) {
+                setPlatforms(project.platforms);
+                setPlatform(project.platforms[0]);
+            }
+            
+            // Extraire les termes
+            await handleExtractTerms();
+            
+        } catch (error) {
+            console.error('Erreur:', error);
+            setError('Erreur lors du chargement du projet');
+            setIsExtracting(false);
+        }
+    };
+
+    const isRequiredField = (key: string): boolean => {
+        const required = ['nom_formation', 'nom_service', 'nom_produit', 'cible', 'expertise', 'probleme', 'probleme_resolu', 'promesse', 'solution', 'solution_proposee', 'duree_formation', 'methodologie', 'benefice', 'caracteristique_cle', 'cta', 'appel_action'];
+        return required.includes(key);
+    };
+
+    const formatLabel = (key: string): string => {
+        const labels: Record<string, string> = {
+            'nom_formation': 'Nom du programme',
+            'nom_service': 'Nom du service',
+            'nom_produit': 'Nom du produit',
+            'cible': 'Public cible',
+            'expertise': 'Domaine d\'expertise',
+            'probleme': 'Problème résolu',
+            'probleme_resolu': 'Problème résolu',
+            'promesse': 'Promesse clé',
+            'solution': 'Solution proposée',
+            'solution_proposee': 'Solution proposée',
+            'duree_formation': 'Durée / Format',
+            'methodologie': 'Méthodologie',
+            'benefice': 'Bénéfice principal',
+            'benefice_principal': 'Bénéfice principal',
+            'caracteristique_cle': 'Caractéristique clé',
+            'cta': 'Appel à l\'action',
+            'appel_action': 'Appel à l\'action',
+            'ton': 'Ton souhaité',
+            'hashtags': 'Hashtags suggérés',
+            'preuve': 'Preuve chiffrée',
+            'differentiant': 'Argument différenciant'
+        };
+        return labels[key] || key;
+    };
+
+    const handleExtractTerms = async () => {
+        setIsExtracting(true);
+        
+        try {
+            const result = await extractProjectTerms(projectId || '', {
+                category: category.toUpperCase(),
+                platform: platform.toUpperCase()
+            });
+            
+            const mandatoryFields = (result.mandatory || []).map((item: any) => ({
+                ...item,
+                required: true
+            }));
+            
+            const optionalFields = (result.optional || []).map((item: any) => ({
+                ...item,
+                required: false
+            }));
+            
+            setMandatory(mandatoryFields);
+            setOptional(optionalFields);
+            
+        } catch (error) {
+            console.error('Erreur extraction:', error);
+            setError('Impossible d\'extraire les termes automatiquement');
+            
+            // Créer des champs vides
+            setMandatory([
+                { key: 'nom_produit', label: 'Nom du produit/service', placeholder: '', value: projectName || '', required: true },
+                { key: 'probleme', label: 'Problème résolu', placeholder: '', value: '', required: true },
+                { key: 'solution', label: 'Solution proposée', placeholder: '', value: '', required: true },
+                { key: 'benefice', label: 'Bénéfice principal', placeholder: '', value: '', required: true },
+                { key: 'cta', label: 'Appel à l\'action', placeholder: '', value: '', required: true }
+            ]);
+            setOptional([]);
+        } finally {
+            setIsExtracting(false);
+        }
+    };
+
+    const handleMandatoryChange = (index: number, value: string) => {
+        const updated = [...mandatory];
+        updated[index].value = value;
+        setMandatory(updated);
+    };
+
+    const handleOptionalChange = (index: number, value: string) => {
+        const updated = [...optional];
+        updated[index].value = value;
+        setOptional(updated);
+    };
+
+    const handleSubmit = async () => {
+        setIsGenerating(true);
+        
+        try {
+            const validatedTerms: Record<string, string> = {};
+            mandatory.forEach(item => {
+                validatedTerms[item.key] = item.value;
+            });
+            optional.forEach(item => {
+                validatedTerms[item.key] = item.value;
+            });
+            
+            // Sauvegarder
+            await saveProjectTerms(projectId || '', {
+                category: category,
+                terms: validatedTerms
+            });
+            
+            // Générer le script
+            const res = await generateProjectScript(projectId || '', {
+                platforms: platforms,
+                format: VideoFormat.LANDSCAPE_HD,
+                duration: 30,
+                style: 'dynamic',
+                objective: 'product_presentation',
+                category: category
+            });
+            
+            // Rediriger
+            if (res && res.script_id) {
+                navigate(`/projects/${projectId}/script?versionId=${res.script_id}`);
+            } else {
+                navigate(`/projects/${projectId}/script`);
+            }
+            
+        } catch (error) {
+            console.error('Erreur:', error);
+            setError('Erreur lors de la sauvegarde ou de la génération');
+        } finally {
+            setIsGenerating(false);
+        }
+    };
+
+    return (
+        <div className="flex min-h-screen bg-gradient-to-br from-blue-50 via-white to-purple-50 dark:from-gray-950 dark:via-gray-900 dark:to-gray-950">
+            <Sidebar isCollapsed={isSidebarCollapsed} setIsCollapsed={setIsSidebarCollapsed} />
+            
+            <main className={`flex-1 p-4 sm:p-8 overflow-y-auto transition-all duration-300 ${isSidebarCollapsed ? 'ml-16 sm:ml-20' : 'ml-64'}`}>
+                <div className="max-w-6xl mx-auto">
+                    {/* Header */}
+                    <div className="mb-6">
+                        <button
+                            onClick={() => navigate(`/projects/${projectId}`)}
+                            className="flex items-center gap-2 text-gray-600 dark:text-gray-400 hover:text-gray-900 dark:hover:text-white mb-4 transition-colors"
+                        >
+                            <ArrowLeft className="w-4 h-4" />
+                            Retour à l'ingestion
+                        </button>
+                        
+                        <div className="flex items-center justify-between">
+                            <div>
+                                <h1 className="text-3xl font-bold text-gray-900 dark:text-white">
+                                    {projectName}
+                                </h1>
+                                <p className="text-gray-500 dark:text-gray-400">
+                                    Étape 2/5 : Validation des termes marketing
+                                </p>
+                            </div>
+                            <div className="flex items-center gap-2">
+                                <button
+                                    onClick={() => navigate(`/projects/${projectId}`)}
+                                    className="flex items-center gap-2 px-4 py-2 border border-gray-200 dark:border-gray-700 text-gray-700 dark:text-gray-300 rounded-lg hover:bg-gray-50 dark:hover:bg-gray-800 transition-colors"
+                                >
+                                    <ArrowLeft className="w-4 h-4" />
+                                    Précédent
+                                </button>
+                                <button
+                                    onClick={handleSubmit}
+                                    disabled={isGenerating}
+                                    title="Passer à l'étape script"
+                                    className="flex items-center gap-2 px-6 py-3 bg-blue-600 hover:bg-blue-700 disabled:bg-gray-300 disabled:cursor-not-allowed text-white font-bold rounded-xl shadow-lg shadow-blue-500/20 transition-all hover:scale-[1.02] active:scale-[0.98] disabled:hover:scale-100 disabled:shadow-none"
+                                >
+                                    {isGenerating ? 'Génération...' : 'Étape suivante : Script'}
+                                    <ArrowLeft className="w-4 h-4 rotate-180" />
+                                </button>
+                            </div>
+                        </div>
+                    </div>
+
+                    {/* Progress Indicator */}
+                    <div className="bg-white dark:bg-gray-900 rounded-2xl border border-gray-100 dark:border-gray-800 p-4 mb-6">
+                        <div className="flex items-center gap-4">
+                            <div className="flex items-center gap-2">
+                                <div className="w-8 h-8 bg-green-100 dark:bg-green-900/30 rounded-full flex items-center justify-center">
+                                    <CheckCircle2 className="w-4 h-4 text-green-600 dark:text-green-400" />
+                                </div>
+                                <span className="text-sm font-medium text-gray-900 dark:text-white">Ingestion</span>
+                            </div>
+                            <div className="h-px flex-1 bg-gray-200 dark:bg-gray-700"></div>
+                            <div className="flex items-center gap-2">
+                                <div className="w-8 h-8 bg-blue-100 dark:bg-blue-900/30 rounded-full flex items-center justify-center">
+                                    <Sparkles className="w-4 h-4 text-blue-600 dark:text-blue-400" />
+                                </div>
+                                <span className="text-sm font-medium text-gray-900 dark:text-white">Termes</span>
+                            </div>
+                            <div className="h-px flex-1 bg-gray-200 dark:bg-gray-700"></div>
+                            <div className="flex items-center gap-2 opacity-50">
+                                <div className="w-8 h-8 bg-gray-100 dark:bg-gray-800 rounded-full flex items-center justify-center">
+                                    <span className="text-xs text-gray-500">3</span>
+                                </div>
+                                <span className="text-sm text-gray-500">Script</span>
+                            </div>
+                            <div className="h-px flex-1 bg-gray-200 dark:bg-gray-700"></div>
+                            <div className="flex items-center gap-2 opacity-50">
+                                <div className="w-8 h-8 bg-gray-100 dark:bg-gray-800 rounded-full flex items-center justify-center">
+                                    <span className="text-xs text-gray-500">4</span>
+                                </div>
+                                <span className="text-sm text-gray-500">Vidéo</span>
+                            </div>
+                            <div className="h-px flex-1 bg-gray-200 dark:bg-gray-700"></div>
+                            <div className="flex items-center gap-2 opacity-50">
+                                <div className="w-8 h-8 bg-gray-100 dark:bg-gray-800 rounded-full flex items-center justify-center">
+                                    <span className="text-xs text-gray-500">5</span>
+                                </div>
+                                <span className="text-sm text-gray-500">Publication</span>
+                            </div>
+                        </div>
+                    </div>
+
+                    {/* Loading */}
+                    {isExtracting && (
+                        <div className="text-center py-20">
+                            <Loader2 className="w-16 h-16 text-blue-600 animate-spin mx-auto mb-4" />
+                            <p className="text-xl font-semibold text-gray-700 dark:text-gray-300">
+                                Extraction des termes marketing par l'IA...
+                            </p>
+                        </div>
+                    )}
+
+                    {/* Error */}
+                    {error && (
+                        <div className="bg-red-50 dark:bg-red-900/20 border-2 border-red-200 dark:border-red-700 rounded-2xl p-6 mb-8">
+                            <div className="flex items-start gap-4">
+                                <AlertCircle className="w-6 h-6 text-red-600 dark:text-red-400 flex-shrink-0 mt-1" />
+                                <div>
+                                    <p className="font-semibold text-red-900 dark:text-red-100">Attention</p>
+                                    <p className="text-sm text-red-700 dark:text-red-300">{error}</p>
+                                </div>
+                            </div>
+                        </div>
+                    )}
+
+                    {/* Form */}
+                    {!isExtracting && (
+                        <>
+                            {/* Mandatory */}
+                            <div className="mb-8">
+                                <div className="flex items-center gap-3 mb-6">
+                                    <div className="w-2 h-2 rounded-full bg-red-500"></div>
+                                    <h2 className="text-2xl font-bold text-gray-900 dark:text-white">
+                                        Termes Obligatoires
+                                    </h2>
+                                    <span className="text-xs text-gray-500">(Requis pour la structure du script)</span>
+                                </div>
+                                
+                                <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+                                    {mandatory.map((term, idx) => (
+                                        <div key={term.key} className="space-y-2">
+                                            <label className="block text-sm font-bold text-gray-700 dark:text-gray-300">
+                                                {term.label} <span className="text-red-500">*</span>
+                                            </label>
+                                            <textarea
+                                                rows={3}
+                                                value={term.value}
+                                                onChange={(e) => handleMandatoryChange(idx, e.target.value)}
+                                                placeholder={term.placeholder}
+                                                className="w-full px-4 py-3 bg-white dark:bg-gray-800 border-2 border-gray-200 dark:border-gray-700 rounded-xl text-gray-900 dark:text-white focus:ring-4 focus:ring-blue-500/20 focus:border-blue-500 outline-none transition-all resize-y"
+                                            />
+                                        </div>
+                                    ))}
+                                </div>
+                            </div>
+
+                            {/* Optional */}
+                            {optional.length > 0 && (
+                                <div className="mb-8">
+                                    <div className="flex items-center gap-3 mb-6">
+                                        <div className="w-2 h-2 rounded-full bg-amber-400"></div>
+                                        <h2 className="text-2xl font-bold text-gray-900 dark:text-white">
+                                            Termes Optionnels
+                                        </h2>
+                                        <span className="text-xs text-gray-500">(Enrichissent le script)</span>
+                                    </div>
+                                    
+                                    <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+                                        {optional.map((term, idx) => (
+                                            <div key={term.key} className="space-y-2">
+                                                <label className="block text-sm font-bold text-gray-700 dark:text-gray-300">
+                                                    {term.label}
+                                                </label>
+                                                <textarea
+                                                    rows={2}
+                                                    value={term.value}
+                                                    onChange={(e) => handleOptionalChange(idx, e.target.value)}
+                                                    placeholder={term.placeholder}
+                                                    className="w-full px-4 py-3 bg-white dark:bg-gray-800 border border-gray-200 dark:border-gray-700 rounded-xl text-gray-900 dark:text-white focus:ring-2 focus:ring-amber-500/20 focus:border-amber-500 outline-none transition-all resize-y"
+                                                />
+                                            </div>
+                                        ))}
+                                    </div>
+                                </div>
+                            )}
+
+                            {/* Actions */}
+                            <div className="bg-white dark:bg-gray-900 rounded-2xl border-2 border-gray-200 dark:border-gray-800 p-6 shadow-xl mt-8">
+                                <div className="flex items-center justify-between">
+                                    <p className="text-sm text-gray-600 dark:text-gray-400">
+                                        Vérifiez et modifiez les termes avant de générer le script
+                                    </p>
+                                    
+                                    <button
+                                        onClick={handleSubmit}
+                                        disabled={isGenerating}
+                                        className="flex items-center gap-3 px-8 py-4 bg-gradient-to-r from-blue-600 to-purple-600 hover:from-blue-500 hover:to-purple-500 disabled:from-gray-300 disabled:to-gray-400 text-white font-black rounded-xl shadow-xl transition-all hover:scale-[1.02] active:scale-[0.98] disabled:hover:scale-100"
+                                    >
+                                        {isGenerating ? (
+                                            <>
+                                                <Loader2 className="w-6 h-6 animate-spin" />
+                                                <span>Génération en cours...</span>
+                                            </>
+                                        ) : (
+                                            <>
+                                                <Zap className="w-6 h-6" />
+                                                <span>Valider & Générer le Script</span>
+                                            </>
+                                        )}
+                                    </button>
+                                </div>
+                            </div>
+                        </>
+                    )}
+                </div>
+            </main>
+        </div>
+    );
+};
+
+export default ProjectTermsValidation;

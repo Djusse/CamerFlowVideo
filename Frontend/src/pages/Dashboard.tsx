@@ -23,15 +23,11 @@ import Sidebar from '../components/dashboard/Sidebar';
 import ProjectsTable from '../components/dashboard/ProjectsTable';
 import MetricCard from '../components/dashboard/MetricCard';
 import { Plus, FileSpreadsheet, FolderOpen, ArrowRight, Sparkles, Zap } from 'lucide-react';
-import CreateProjectModal from '../components/CreateProjectModal';
-import { GoogleSheetsModal } from '../components/GoogleSheetsModal';
-import ExcelUploadModalV2 from '../components/pipeline/ExcelUploadModalV2';
 import { useTranslation } from '../context/LanguageContext';
 
 import { useState, useEffect } from 'react';
 import { useAuth } from '../context/AuthContext';
 import { useNavigate } from 'react-router-dom';
-import { createProject } from '../api/projects';
 import { getDashboardStats, type DashboardStats } from '../api/logs';
 
 /**
@@ -45,10 +41,7 @@ const Dashboard = () => {
     const navigate = useNavigate();
     const { user } = useAuth();
     
-    // États pour les modals et UI
-    const [isModalOpen, setIsModalOpen] = useState(false);
-    const [isGoogleSheetsModalOpen, setIsGoogleSheetsModalOpen] = useState(false);
-    const [isPipelineV2ModalOpen, setIsPipelineV2ModalOpen] = useState(false);
+    // États pour l'UI
     const [isSidebarCollapsed, setIsSidebarCollapsed] = useState(false);
     const [stats, setStats] = useState<DashboardStats | null>(null);
 
@@ -71,20 +64,6 @@ const Dashboard = () => {
         window.addEventListener('project-created', fetchStats);
         return () => window.removeEventListener('project-created', fetchStats);
     }, []);
-
-    /**
-     * Gère la création d'un nouveau projet
-     * Crée le projet et navigue vers la page du projet
-     * 
-     * @param name - Nom du projet
-     * @param platforms - Plateformes sélectionnées
-     * @param _description - Description optionnelle (non utilisée)
-     */
-    const handleCreateProject = async (name: string, platforms: string[], _description?: string) => {
-        const project = await createProject(name, platforms);
-        window.dispatchEvent(new Event('project-created'));
-        navigate(`/projects/${project.id}`);
-    };
 
     return (
         <div className="flex min-h-screen bg-[#F8F9FC] dark:bg-gray-950 transition-colors duration-300">
@@ -155,7 +134,7 @@ const Dashboard = () => {
                                 </div>
 
                                 <button
-                                    onClick={() => setIsGoogleSheetsModalOpen(true)}
+                                    onClick={() => navigate('/sheets/connect')}
                                     className="flex items-center justify-center gap-2 w-full py-3.5 px-6 bg-blue-500 hover:bg-blue-600 text-white font-bold rounded-2xl shadow-lg shadow-blue-500/20 transition-all hover:scale-[1.02] active:scale-[0.98]"
                                 >
                                     <FileSpreadsheet className="w-4 h-4" />
@@ -204,7 +183,7 @@ const Dashboard = () => {
                                 </div>
 
                                 <button
-                                    onClick={() => setIsModalOpen(true)}
+                                    onClick={() => navigate('/projects/new')}
                                     className="flex items-center justify-center gap-2 w-full py-3.5 px-6 bg-blue-600 hover:bg-blue-700 text-white font-bold rounded-2xl shadow-lg shadow-blue-500/20 transition-all hover:scale-[1.02] active:scale-[0.98]"
                                 >
                                     <Plus className="w-4 h-4" />
@@ -254,7 +233,7 @@ const Dashboard = () => {
                                 </div>
 
                                 <button
-                                    onClick={() => setIsPipelineV2ModalOpen(true)}
+                                    onClick={() => navigate('/pipeline/upload')}
                                     className="flex items-center justify-center gap-2 w-full py-3.5 px-6 bg-indigo-600 hover:bg-indigo-700 text-white font-bold rounded-2xl shadow-lg shadow-indigo-500/20 transition-all hover:scale-[1.02] active:scale-[0.98]"
                                 >
                                     <FileSpreadsheet className="w-4 h-4" />
@@ -298,22 +277,6 @@ const Dashboard = () => {
 
                 </div>
             </main>
-
-            {/* Modales */}
-            <CreateProjectModal
-                isOpen={isModalOpen}
-                onClose={() => setIsModalOpen(false)}
-                onSubmit={handleCreateProject}
-            />
-
-            <GoogleSheetsModal
-                isOpen={isGoogleSheetsModalOpen}
-                onClose={() => setIsGoogleSheetsModalOpen(false)}
-            />
-            <ExcelUploadModalV2
-                isOpen={isPipelineV2ModalOpen}
-                onClose={() => setIsPipelineV2ModalOpen(false)}
-            />
         </div>
     );
 };

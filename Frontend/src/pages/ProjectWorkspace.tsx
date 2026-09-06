@@ -28,6 +28,7 @@ import VideoPreview from '../components/project/VideoPreview/VideoPreview';
 import PublicationManager from '../components/project/Publication/PublicationManager';
 import { useTranslation } from '../context/LanguageContext';
 import { getProject, generateProjectScript, getProjects, extractProjectTerms, saveProjectTerms } from '../api/projects';
+import { VideoFormat } from '../types/enums';
 import { getProjectSources, deleteSourceDocument, uploadSourceFile } from '../api/sources';
 import {
     FileText,
@@ -92,6 +93,8 @@ const ProjectWorkspace = () => {
     const [format, _setFormat] = useState('landscape_hd');
     const [projectName, setProjectName] = useState('');
     const [projectStatus, setProjectStatus] = useState<string>('DRAFT');
+    const [pipelineVideoUrl, setPipelineVideoUrl] = useState<string | null>(null);
+    const [pipelineScript, setPipelineScript] = useState<string | null>(null);
     
     // États pour les sources
     const [sources, setSources] = useState<SourceItem[]>([]);
@@ -222,6 +225,14 @@ const ProjectWorkspace = () => {
                 setProjectName(project.name);
                 setProjectStatus(project.status);
                 setSelectedPlatforms(project.platforms || []);
+                
+                // Récupérer les données pipeline si disponibles
+                if (project.video_url) {
+                    setPipelineVideoUrl(project.video_url);
+                }
+                if (project.script) {
+                    setPipelineScript(project.script);
+                }
 
                 // Initialiser maxReachedStep selon le statut du projet
                 const statusToStep: Record<string, number> = {
@@ -319,13 +330,13 @@ const ProjectWorkspace = () => {
         setIsGenerating(true);
 
         // Mapping UI format id → valeur enum VideoFormat
-        const formatEnumMap: Record<string, string> = {
-            'landscape_hd': 'LANDSCAPE_HD',
-            'landscape_fhd': 'LANDSCAPE_FHD',
-            'portrait_hd': 'PORTRAIT_HD',
-            'portrait_fhd': 'PORTRAIT_FHD',
+        const formatEnumMap: Record<string, VideoFormat> = {
+            'landscape_hd': VideoFormat.LANDSCAPE_HD,
+            'landscape_fhd': VideoFormat.LANDSCAPE_FHD,
+            'portrait_hd': VideoFormat.PORTRAIT_HD,
+            'portrait_fhd': VideoFormat.PORTRAIT_FHD,
         };
-        const backendFormat = formatEnumMap[format] ?? 'LANDSCAPE_HD';
+        const backendFormat = formatEnumMap[format] ?? VideoFormat.LANDSCAPE_HD;
 
         try {
             // Sauvegarder les termes validés en base
@@ -423,20 +434,70 @@ const ProjectWorkspace = () => {
                         </div>
                     ) : currentStep === 3 ? (
                         <div className="animate-fadeIn">
-                            <VideoPreview
-                                projectId={projectId || ''}
-                                scriptVersionId={localActiveVersionId || undefined}
-                                isSidebarCollapsed={isSidebarCollapsed}
-                                initialPlatform={selectedPlatforms[0]}
-                                initialDuration={duration}
-                                initialCategory={category}
-                                onNext={(vidId) => {
-                                    if (vidId) {
-                                        setCurrentSequenceId(vidId);
-                                    }
-                                    advanceToStep(4);
-                                }}
-                            />
+                            {/* Si projet PUBLISHED avec video_url pipeline, afficher lecteur vidéo */}
+                            {projectStatus === 'PUBLISHED' && pipelineVideoUrl ? (
+                                <div className="max-w-4xl mx-auto p-8">
+                                    <div className="bg-white dark:bg-gray-800 rounded-xl shadow-xl p-8">
+                                        <div className="flex items-center justify-between mb-6">
+                                            <h2 className="text-2xl font-bold text-gray-900 dark:text-white flex items-center gap-3">
+                                                <Music2 className="w-7 h-7 text-green-600" />
+                                                Vidéo Publiée
+                                            </h2>
+                                            <span className="px-4 py-2 bg-green-100 dark:bg-green-900/30 text-green-700 dark:text-green-300 rounded-full text-sm font-medium">
+                                                ✓ Publié
+                                            </span>
+                                        </div>
+                                        <div className="mb-6 rounded-lg overflow-hidden bg-black">
+                                            <video controls className="w-full" src={`http://localhost:8000/files/download?object_name=${encodeURIComponent(pipelineVideoUrl)}`}>
+                                                Votre navigateur ne supporte pas la balise vidéo.
+                                            </video>
+                                        </div>
+                                        {pipelineScript && (
+                                            <div className="mt-6">
+                                                <h3 className="text-lg font-semibold text-gray-900 dark:text-white mb-3">Script</h3>
+                                                <div className="bg-gray-50 dark:bg-gray-900 rounded-lg p-4 border border-gray-200 dark:border-gray-700">
+                                                    <p className="text-gray-700 dark:text-gray-300 whitespace-pre-wrap">{pipelineScript}</p>
+                                                </div>
+                                            </div>
+                                        )}
+                                        <div className="mt-6">
+                                            <button onClick={() => {
+                                                const token = localStorage.getItem('token');
+                                                fetch(`http://localhost:8000/files/download?object_name=${encodeURIComponent(pipelineVideoUrl)}`, {
+                                                    headers: { 'Authorization': `Bearer ${token}` }
+                                                }).then(r => r.blob()).then(blob => {
+                                                    const url = window.URL.createObjectURL(blob);
+                                                    const link = document.createElement('a');
+                                                    link.href = url;
+                                                    link.download = `${projectName || 'video'}.mp4`;
+                                                    document.body.appendChild(link);
+                                                    link.click();
+                                                    document.body.removeChild(link);
+                                                    window.URL.revokeObjectURL(url);
+                                                });
+                                            }} className="px-6 py-3 bg-blue-600 hover:bg-blue-700 text-white rounded-lg font-medium transition-colors flex items-center gap-2">
+                                                <Upload className="w-5 h-5" />
+                                                Télécharger la vidéo
+                                            </button>
+                                        </div>
+                                    </div>
+                                </div>
+                            ) : (
+                                <VideoPreview
+                                    projectId={projectId || ''}
+                                    scriptVersionId={localActiveVersionId || undefined}
+                                    isSidebarCollapsed={isSidebarCollapsed}
+                                    initialPlatform={selectedPlatforms[0]}
+                                    initialDuration={duration}
+                                    initialCategory={category}
+                                    onNext={(vidId) => {
+                                        if (vidId) {
+                                            setCurrentSequenceId(vidId);
+                                        }
+                                        advanceToStep(4);
+                                    }}
+                                />
+                            )}
                         </div>
                     ) : currentStep === 1 ? (
                         <div className="relative space-y-5 max-w-2xl mx-auto">

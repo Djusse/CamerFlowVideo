@@ -47,10 +47,26 @@ def read_project(
     """
     Récupère les détails d'un projet spécifique identifié par son UUID.
     Vérifie que le projet appartient bien à l'utilisateur.
+    Enrichit avec les données du pipeline si disponible.
     """
     project = crud_project.get_project(db, project_id=project_id, user_id=current_user.id)
     if not project:
         raise HTTPException(status_code=404, detail="Projet non trouvé")
+    
+    # Enrichir avec les données du pipeline si disponible
+    from app.models.pipeline import PipelineRow
+    pipeline_row = db.query(PipelineRow).filter(PipelineRow.project_id == project_id).first()
+    
+    # Ajouter les champs pipeline aux attributs existants du projet
+    if pipeline_row:
+        project.pipeline_row_id = pipeline_row.id
+        project.video_url = pipeline_row.video_url
+        project.script = pipeline_row.script
+    else:
+        project.pipeline_row_id = None
+        project.video_url = None
+        project.script = None
+    
     return project
 
 @router.put("/{project_id}", response_model=ProjectResponse)

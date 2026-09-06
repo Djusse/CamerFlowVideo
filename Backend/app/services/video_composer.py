@@ -80,7 +80,8 @@ class VideoCompositionParams:
     """Paramètres d'entrée pour la composition vidéo."""
 
     script: str
-    legende: str
+    # CORRECTION : legende ne doit PAS être dans la vidéo, elle est pour le post
+    # legende: str  # ❌ SUPPRIMÉ - Déplacé vers publication
     timings: List[Any]  # List[WordTiming] from srt_generator / tts_service
     audio_url: str  # URL MinIO du MP3
     publication_type: str  # "video"
@@ -126,6 +127,42 @@ class VideoComposer:
     """
 
     FONTS_CACHE_DIR: Path = FONTS_CACHE_DIR
+    
+    # CORRECTION : Formats vidéo par plateforme (respecter les standards)
+    # OPTIMISATION : Modes de qualité configurables via variable d'environnement
+    # VIDEO_QUALITY_MODE = "low" | "medium" | "high" (default: medium)
+    
+    QUALITY_MODES = {
+        "low": {
+            # Mode rapide pour dev/test (3-5x plus rapide)
+            "scale": 0.5,  # 50% de la résolution
+            "fps": 15,     # 15 FPS
+            "preset": "ultrafast",
+            "bitrate": "500k",
+        },
+        "medium": {
+            # Mode équilibré (2x plus rapide que high)
+            "scale": 0.75,  # 75% de la résolution
+            "fps": 24,      # 24 FPS
+            "preset": "fast",
+            "bitrate": "1500k",
+        },
+        "high": {
+            # Mode qualité maximale (le plus lent)
+            "scale": 1.0,   # 100% de la résolution
+            "fps": 30,      # 30 FPS
+            "preset": "medium",
+            "bitrate": "3000k",
+        }
+    }
+    
+    PLATFORM_FORMATS = {
+        "TikTok": {"width": 1080, "height": 1920, "fps": 30, "ratio": "9:16"},  # Portrait
+        "LinkedIn": {"width": 1920, "height": 1080, "fps": 30, "ratio": "16:9"},  # Paysage
+        "YouTube": {"width": 1920, "height": 1080, "fps": 30, "ratio": "16:9"},  # Paysage
+        "Facebook": {"width": 1080, "height": 1080, "fps": 30, "ratio": "1:1"},  # Carré
+    }
+    DEFAULT_FORMAT = {"width": 1080, "height": 1920, "fps": 30, "ratio": "9:16"}  # TikTok par défaut
 
     RESOLUTIONS: dict[str, tuple[int, int]] = RESOLUTIONS
 
@@ -227,7 +264,7 @@ class VideoComposer:
         height: int,
         logo_url: Optional[str],
         title: Optional[str] = None,
-        legende: str = "",
+        # CORRECTION : legende retiré - pas nécessaire pour la composition vidéo
     ) -> "CompositeVideoClip":
         """
         Construit la couche de branding :
@@ -284,29 +321,72 @@ class VideoComposer:
             # Titre de la vidéo (nom du produit / titre spécifié, pas la légende complète)
             raw_title = (title or "").strip()
             if not raw_title:
-                if legende and len(legende.strip()) < 60:
-                    raw_title = legende.strip()
-                elif legende and "\n" in legende:
-                    raw_title = legende.strip().split("\n")[0]
-                else:
-                    raw_title = "CAMERFLOW VIDEO"
+                # CORRECTION : utiliser titre par défaut au lieu de legende
+                raw_title = "CAMERFLOW VIDEO"
 
             video_title = raw_title.upper()
 
-            # Découpage propre sur plusieurs lignes si le titre est long
+            # AMÉLIORATION : Découpage intelligent du titre selon la largeur réelle
+            # au lieu d'une limite fixe de 26 caractères
             words_t = video_title.split()
             lines_title = []
             cur_line = []
+            
+            # Largeur maximale : 90% de la largeur de l'écran
+            max_text_width = int(width * 0.90)
+            
             for w_t in words_t:
-                test_t = " ".join(cur_line + [w_t])
-                if len(test_t) <= 26:
+                test_line = " ".join(cur_line + [w_t])
+                # Mesurer la largeur réelle du texte
+                bbox = dummy.textbbox((0, 0), test_line, font=title_font)
+                text_width = bbox[2] - bbox[0]
+                
+                if text_width <= max_text_width:
                     cur_line.append(w_t)
                 else:
                     if cur_line:
                         lines_title.append(" ".join(cur_line))
                     cur_line = [w_t]
+            
             if cur_line:
                 lines_title.append(" ".join(cur_line))
+            
+            # Si le titre est trop long (plus de 3 lignes), réduire la taille de police
+            if len(lines_title) > 3:
+                logger.warning(
+                    "Titre trop long (%d lignes), réduction taille police", 
+                    len(lines_title)
+                )
+                # Réduire la taille de 20%
+                title_pt = int(title_pt * 0.8)
+                try:
+                    title_font = ImageFont.truetype(font_bold_p, title_pt)
+                except Exception:
+                    title_font = ImageFont.load_default()
+                
+                # Recalculer avec la nouvelle police
+                lines_title = []
+                cur_line = []
+                for w_t in words_t:
+                    test_line = " ".join(cur_line + [w_t])
+                    bbox = dummy.textbbox((0, 0), test_line, font=title_font)
+                    text_width = bbox[2] - bbox[0]
+                    
+                    if text_width <= max_text_width:
+                        cur_line.append(w_t)
+                    else:
+                        if cur_line:
+                            lines_title.append(" ".join(cur_line))
+                        cur_line = [w_t]
+                
+                if cur_line:
+                    lines_title.append(" ".join(cur_line))
+            
+            logger.info(
+                "Titre découpé en %d lignes : %s", 
+                len(lines_title), 
+                lines_title[:2]  # Afficher les 2 premières lignes dans les logs
+            )
 
             dummy = ImageDraw.Draw(Image.new("RGBA", (1, 1)))
 
@@ -317,7 +397,7 @@ class VideoComposer:
                 "YAOUNDE - PO BOX: 7136",
             ]
 
-            lines_title = video_title.split("\n")
+            # Calculer hauteurs des lignes de titre (déjà découpé intelligemment)
             title_heights = [
                 dummy.textbbox((0, 0), lt, font=title_font)[3]
                 - dummy.textbbox((0, 0), lt, font=title_font)[1]
@@ -513,7 +593,8 @@ class VideoComposer:
             sub_y = int(height * 0.65) if height > width else int(height * 0.68)
             wave_y = sub_y + int(height * 0.12)
 
-            fps = 24
+            # Utiliser un FPS réduit pour l'animation (10 FPS suffit pour onde sonore)
+            wave_fps = 10  # Animation simple, pas besoin de plus
             frames_rgb = []
             mask_frames = []
             n_bars = 32
@@ -523,8 +604,8 @@ class VideoComposer:
             import math
             from moviepy.editor import ImageSequenceClip, VideoClip, vfx
 
-            for fi in range(fps):
-                t = fi / fps
+            for fi in range(wave_fps):
+                t = fi / wave_fps
                 img = Image.new('RGBA', (wave_w, wave_h), (0, 0, 0, 0))
                 draw = ImageDraw.Draw(img)
                 for i in range(n_bars):
@@ -545,8 +626,8 @@ class VideoComposer:
                 frames_rgb.append(arr[:, :, :3])
                 mask_frames.append((arr[:, :, 3] / 255.0).astype(np.float64))
 
-            clip_rgb = ImageSequenceClip(frames_rgb, fps=fps).fx(vfx.loop, duration=total_dur)
-            mask_clip = VideoClip(lambda t: mask_frames[int((t * fps) % fps)], ismask=True, duration=total_dur)
+            clip_rgb = ImageSequenceClip(frames_rgb, fps=wave_fps).fx(vfx.loop, duration=total_dur)
+            mask_clip = VideoClip(lambda t: mask_frames[int((t * wave_fps) % wave_fps)], ismask=True, duration=total_dur)
             wave_clip = clip_rgb.set_mask(mask_clip).set_position(('center', wave_y))
             text_clips.append(wave_clip)
         except Exception as exc_wave:
@@ -598,14 +679,38 @@ class VideoComposer:
         try:
             import httpx
             import numpy as np
+            import os
 
-            # 1 — Résolution
-            width, height = self.RESOLUTIONS.get(
-                params.plateforme_cible, _DEFAULT_RESOLUTION
+            # 1 — Résolution selon la plateforme cible + mode de qualité
+            # CORRECTION : Utiliser le format approprié selon la plateforme
+            format_config = self.PLATFORM_FORMATS.get(
+                params.plateforme_cible,
+                self.DEFAULT_FORMAT
             )
+            
+            # Récupérer le mode de qualité depuis variable d'environnement
+            quality_mode = os.getenv("VIDEO_QUALITY_MODE", "low").lower()
+            if quality_mode not in self.QUALITY_MODES:
+                logger.warning(
+                    "Mode qualité invalide '%s', utilisation de 'low'", quality_mode
+                )
+                quality_mode = "low"
+            
+            quality_config = self.QUALITY_MODES[quality_mode]
+            
+            # Calculer dimensions finales selon le mode qualité
+            base_width = format_config["width"]
+            base_height = format_config["height"]
+            scale = quality_config["scale"]
+            
+            width = int(base_width * scale)
+            height = int(base_height * scale)
+            fps = quality_config["fps"]
+            
             logger.info(
-                "VideoComposer: composition %s×%s pour %s — batch=%s row=%s",
-                width, height, params.plateforme_cible, batch_id, row_id,
+                "VideoComposer: composition %s×%s (%s) @ %dfps [mode=%s, scale=%.0f%%] pour %s — batch=%s row=%s",
+                width, height, format_config["ratio"], fps, quality_mode, scale * 100,
+                params.plateforme_cible, batch_id, row_id,
             )
 
             # 2 — Fond
@@ -623,7 +728,7 @@ class VideoComposer:
                 height=height,
                 logo_url=params.logo_url,
                 title=params.title,
-                legende=params.legende,
+                # CORRECTION : ne plus passer legende
             )
 
             # 4 — Police
@@ -693,12 +798,15 @@ class VideoComposer:
             # 9 — Export MP4 vers fichier temporaire
             _, tmp_video_path = tempfile.mkstemp(suffix=".mp4")
             logger.info("VideoComposer: export MP4 → %s", tmp_video_path)
+            
+            # Utiliser les paramètres du mode qualité
             video.write_videofile(
                 tmp_video_path,
                 codec="libx264",
                 audio_codec="aac",
-                fps=24,
-                preset="ultrafast",
+                fps=fps,  # Utiliser FPS du mode qualité
+                preset=quality_config["preset"],
+                bitrate=quality_config["bitrate"],
                 threads=4,
                 logger=None,
             )

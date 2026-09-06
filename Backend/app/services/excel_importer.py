@@ -77,6 +77,9 @@ class ExcelRowV2:
 
     # Message LinkedIn (1)
     longueur_message: Optional[str] = None
+    
+    # AJOUT : Liaison avec projet existant (workflow manuel)
+    project_id: Optional[str] = None
 
     # Métadonnées
     row_number: int = 0
@@ -113,6 +116,7 @@ class ExcelImporter:
     ]
 
     OPTIONAL_COLUMNS: List[str] = [
+        "project_id",  # AJOUT : Pour lier au projet existant (workflow manuel)
         "preuve_chiffree",
         "temoignage_client",
         "argument_differenciant",

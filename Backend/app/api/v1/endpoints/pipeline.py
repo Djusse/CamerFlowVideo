@@ -1,22 +1,26 @@
 """
 Endpoints du Pipeline V2.
 
-Ce module expose les trois endpoints du Pipeline V2 :
-  - POST  /pipeline/run              : Lancer un batch de publications depuis un fichier Excel.
-  - GET   /pipeline/status/{batch_id}: Consulter le statut courant de chaque ligne du batch.
-  - GET   /pipeline/logs/{batch_id}  : Récupérer les logs structurés de chaque ligne du batch.
+Ce module expose les endpoints du Pipeline V2 :
+  - POST  /pipeline/run                    : Lancer un batch de publications depuis un fichier Excel.
+  - GET   /pipeline/status/{batch_id}      : Consulter le statut courant de chaque ligne du batch.
+  - GET   /pipeline/logs/{batch_id}       : Récupérer les logs structurés de chaque ligne du batch.
+  - GET   /pipeline/status/{batch_id}/stream : Stream SSE des mises à jour de statut en temps réel.
 
 Requirements : 1.9, 9.1, 15.1, 15.4
 """
 
+import asyncio
+import json
 import logging
 from typing import Any, List, Optional
 
 from fastapi import APIRouter, Depends, File, HTTPException, UploadFile, status
+from fastapi.responses import StreamingResponse
 from pydantic import BaseModel
 from sqlalchemy.orm import Session
 
-from app.api.deps import get_current_user, get_db
+from app.api.deps import get_current_user, get_current_user_from_query, get_db
 from app.models.pipeline import PipelineBatch, PipelineRow
 from app.models.user import User
 from app.services.pipeline_orchestrator import PipelineOrchestrator
@@ -43,6 +47,8 @@ class RowStatusItem(BaseModel):
     status: str
     current_step: Optional[str]
     error_message: Optional[str]
+    video_url: Optional[str] = None  # URL de la vidéo stockée localement
+    published_url: Optional[str] = None  # URL externe sur la plateforme sociale
     date_publication: Optional[str] = None
 
     class Config:
@@ -161,6 +167,10 @@ def get_pipeline_status(
             detail=f"Batch '{batch_id}' introuvable.",
         )
 
+    # Force le rechargement des données depuis la base de données
+    # pour voir les changements commités par le pipeline asynchrone
+    db.expire_all()
+
     rows: List[PipelineRow] = (
         db.query(PipelineRow)
         .filter(PipelineRow.batch_id == batch_id)
@@ -177,6 +187,8 @@ def get_pipeline_status(
             status=row.status.value if hasattr(row.status, "value") else str(row.status),
             current_step=row.current_step,
             error_message=row.error_message,
+            video_url=row.video_url,
+            published_url=row.published_url,
             date_publication=(
                 row.date_publication.isoformat() if row.date_publication else None
             ),
@@ -219,6 +231,10 @@ def get_pipeline_logs(
             detail=f"Batch '{batch_id}' introuvable.",
         )
 
+    # Force le rechargement des données depuis la base de données
+    # pour voir les changements commités par le pipeline asynchrone
+    db.expire_all()
+
     rows: List[PipelineRow] = (
         db.query(PipelineRow)
         .filter(PipelineRow.batch_id == batch_id)
@@ -234,6 +250,109 @@ def get_pipeline_logs(
         )
         for row in rows
     ]
+
+
+# ---------------------------------------------------------------------------
+# GET /pipeline/status/{batch_id}/stream (SSE)
+# ---------------------------------------------------------------------------
+
+@router.get(
+    "/status/{batch_id}/stream",
+    summary="Stream SSE des mises à jour de statut en temps réel",
+)
+async def stream_pipeline_status(
+    batch_id: str,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user_from_query),
+):
+    """
+    Stream Server-Sent Events (SSE) des mises à jour de statut en temps réel.
+
+    Avantages par rapport au polling :
+    - Mises à jour immédiates dès que le statut change
+    - Charge réseau minimale (une seule connexion persistante)
+    - Pas de problèmes de cache
+
+    L'envoi se termine automatiquement quand le statut atteint PUBLISHED ou FAILED.
+
+    Codes retour :
+    - **200** : Stream SSE actif
+    - **404** : batch_id inconnu
+    """
+    batch = db.query(PipelineBatch).filter(PipelineBatch.id == batch_id).first()
+    if batch is None:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail=f"Batch '{batch_id}' introuvable.",
+        )
+
+    async def event_generator():
+        last_status = None
+        while True:
+            # Force le rechargement des données depuis la base de données
+            db.expire_all()
+
+            rows: List[PipelineRow] = (
+                db.query(PipelineRow)
+                .filter(PipelineRow.batch_id == batch_id)
+                .order_by(PipelineRow.row_number)
+                .all()
+            )
+
+            if not rows:
+                logger.warning(f"SSE stream: Aucune ligne trouvée pour batch {batch_id}")
+                break
+
+            # Créer la réponse actuelle
+            current_status_data = [
+                RowStatusItem(
+                    row_id=row.id,
+                    id_video=row.id_video,
+                    plateforme_cible=row.plateforme_cible,
+                    type_publication=row.type_publication,
+                    status=row.status.value if hasattr(row.status, "value") else str(row.status),
+                    current_step=row.current_step,
+                    error_message=row.error_message,
+                    video_url=row.video_url,
+                    published_url=row.published_url,
+                    date_publication=(
+                        row.date_publication.isoformat() if row.date_publication else None
+                    ),
+                )
+                for row in rows
+            ]
+
+            # Envoyer seulement si le statut a changé
+            if current_status_data != last_status:
+                # Convertir les objets Pydantic en dict pour la sérialisation JSON
+                serializable_data = [item.model_dump() for item in current_status_data]
+                # Format SSE : event: nom\ndata: json\n\n
+                yield f"event: status_update\ndata: {json.dumps(serializable_data)}\n\n"
+                last_status = current_status_data
+
+            # Vérifier si le pipeline est terminé
+            is_complete = all(
+                row.status in ["PUBLISHED", "FAILED"]
+                for row in rows
+            )
+
+            if is_complete:
+                logger.info(f"SSE stream: Pipeline terminé pour batch {batch_id}")
+                yield f"event: complete\ndata: {json.dumps({'message': 'Pipeline terminé'})}\n\n"
+                break
+
+            # Attendre avant de vérifier à nouveau (1 seconde)
+            await asyncio.sleep(1)
+
+    return StreamingResponse(
+        event_generator(),
+        media_type="text/event-stream",
+        headers={
+            "Cache-Control": "no-cache",
+            "Connection": "keep-alive",
+            "X-Accel-Buffering": "no",  # Disable nginx buffering
+        },
+    )
 
 
 # ---------------------------------------------------------------------------
@@ -280,15 +399,95 @@ def get_video_stream_url(
 
     object_key = f"pipeline/batches/{row.batch_id}/{row_id}/video.mp4"
 
+    # Essayer d'abord MinIO (URL présignée) - seulement si le fichier existe
     try:
-        url = get_presigned_url(MINIO_BUCKET, object_key, expires_seconds=3600)
-        if not url:
-            raise HTTPException(status_code=404, detail="URL de streaming non disponible.")
-    except HTTPException:
-        raise
+        from app.core.minio_client import minio_client
+        if minio_client.bucket_exists(MINIO_BUCKET) and minio_client.stat_object(MINIO_BUCKET, object_key):
+            url = get_presigned_url(MINIO_BUCKET, object_key, expires_seconds=3600)
+            if url:
+                expires_at = (datetime.utcnow() + timedelta(hours=1)).isoformat() + "Z"
+                return {"url": url, "expires_at": expires_at}
     except Exception as exc:
-        logger.warning("get_video_stream_url : erreur MinIO — %s", exc)
-        raise HTTPException(status_code=404, detail="Vidéo non disponible.")
+        logger.warning("get_video_stream_url : fichier non trouvé dans MinIO — %s", exc)
 
-    expires_at = (datetime.utcnow() + timedelta(hours=1)).isoformat() + "Z"
-    return {"url": url, "expires_at": expires_at}
+    # Fallback : utiliser l'URL interne stockée dans la base de données
+    # Cette URL pointe vers /files/download qui sert depuis MySQL
+    if row.video_url:
+        logger.info("get_video_stream_url : fallback sur URL interne MySQL — %s", row.video_url)
+        # L'URL interne n'expire pas, mais on retourne une date fictive pour compatibilité
+        expires_at = (datetime.utcnow() + timedelta(hours=24)).isoformat() + "Z"
+        return {"url": row.video_url, "expires_at": expires_at}
+
+    # Si aucune URL n'est disponible
+    raise HTTPException(status_code=404, detail="Vidéo non disponible.")
+
+
+# ---------------------------------------------------------------------------
+# GET /pipeline/published
+# ---------------------------------------------------------------------------
+
+@router.get(
+    "/published",
+    response_model=List[RowStatusItem],
+    summary="Récupérer toutes les lignes publiées de l'utilisateur courant",
+)
+def get_published_pipelines(
+    skip: int = 0,
+    limit: int = 50,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+):
+    """
+    Retourne toutes les lignes de pipeline publiées (status=PUBLISHED) 
+    appartenant à l'utilisateur courant, triées par date de publication décroissante.
+    
+    Paramètres :
+    - skip : Nombre de résultats à ignorer (pagination)
+    - limit : Nombre maximum de résultats à retourner
+    
+    Chaque entrée contient :
+    - row_id : UUID de la PipelineRow
+    - id_video : Identifiant métier de la vidéo
+    - plateforme_cible : Plateforme de destination
+    - type_publication : Type de publication (video, message_linkedin)
+    - status : Statut (toujours PUBLISHED ici)
+    - current_step : Étape courante
+    - error_message : Message d'erreur (null si publié)
+    - video_url : URL de la vidéo stockée localement
+    - published_url : URL externe sur la plateforme sociale
+    - date_publication : Date de publication
+    
+    Codes retour :
+    - 200 : Liste des pipelines publiés
+    """
+    from app.models.pipeline import PipelineStatus
+    
+    rows: List[PipelineRow] = (
+        db.query(PipelineRow)
+        .filter(
+            PipelineRow.user_id == str(current_user.id),
+            PipelineRow.status == PipelineStatus.PUBLISHED
+        )
+        .order_by(PipelineRow.date_publication.desc())
+        .offset(skip)
+        .limit(limit)
+        .all()
+    )
+    
+    return [
+        RowStatusItem(
+            row_id=row.id,
+            id_video=row.id_video,
+            plateforme_cible=row.plateforme_cible,
+            type_publication=row.type_publication,
+            status=row.status.value if hasattr(row.status, "value") else str(row.status),
+            current_step=row.current_step,
+            error_message=row.error_message,
+            video_url=row.video_url,
+            published_url=row.published_url,
+            date_publication=(
+                row.date_publication.isoformat() if row.date_publication else None
+            ),
+        )
+        for row in rows
+    ]

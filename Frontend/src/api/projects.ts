@@ -20,6 +20,7 @@
  */
 
 import api from './axios';
+import { VideoFormat } from '../types/enums';
 
 // ========================================
 // INTERFACES TYPESCRIPT PROJECTS
@@ -32,10 +33,14 @@ import api from './axios';
 export interface Project {
     id: string;                                     // Identifiant unique du projet
     name: string;                                   // Nom du projet
-    status: 'DRAFT' | 'SCRIPT_VALIDATED' | 'VIDEO_READY' | 'PUBLISHED' | 'FAILED';  // État dans le workflow
+    status: 'DRAFT' | 'SCRIPT_VALIDATED' | 'VIDEO_GENERATING' | 'VIDEO_READY' | 'PUBLISHED' | 'FAILED';  // État dans le workflow
     created_at: string;                               // Date de création (ISO)
     user_id: string;                                 // ID de l'utilisateur propriétaire
     platforms: string[];                              // Plateformes de publication cibles
+    // Données pipeline (si projet créé via Pipeline V2)
+    pipeline_row_id?: string;                        // ID de la ligne pipeline liée
+    video_url?: string;                              // URL de la vidéo générée
+    script?: string;                                 // Script généré
 }
 
 /**
@@ -64,7 +69,7 @@ export interface UpdateProjectRequest {
 export interface GenerationRequest {
     platforms: string[];                              // Plateformes cibles (influence le style)
     duration: number;                                // Durée cible de la vidéo (secondes)
-    format: string;                                   // Format de sortie (vertical, horizontal, etc.)
+    format: VideoFormat | string;                    // Format de sortie (LANDSCAPE_HD, PORTRAIT_HD, etc.)
     style?: string;                                    // Style visuel souhaité (optionnel)
     objective?: string;                                 // Objectif du contenu (optionnel)
     category?: string;                                  // Catégorie du projet (Logiciel, Formation, Service, Produit)
