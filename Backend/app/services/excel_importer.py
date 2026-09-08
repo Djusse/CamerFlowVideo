@@ -80,6 +80,7 @@ class ExcelRowV2:
     
     # AJOUT : Liaison avec projet existant (workflow manuel)
     project_id: Optional[str] = None
+    script_version_id: Optional[str] = None
 
     # Métadonnées
     row_number: int = 0
@@ -117,6 +118,7 @@ class ExcelImporter:
 
     OPTIONAL_COLUMNS: List[str] = [
         "project_id",  # AJOUT : Pour lier au projet existant (workflow manuel)
+        "script_version_id",
         "preuve_chiffree",
         "temoignage_client",
         "argument_differenciant",

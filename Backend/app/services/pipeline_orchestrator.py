@@ -19,6 +19,7 @@ Requirements : 9.1, 9.2, 10.1, 15.1, 15.2
 from __future__ import annotations
 
 import asyncio
+import json
 import logging
 import uuid
 from datetime import datetime
@@ -40,6 +41,49 @@ if TYPE_CHECKING:
     from app.services.video_composer import VideoComposer
 
 logger = logging.getLogger(__name__)
+
+
+def extract_narration_text(script_content: str) -> str:
+    """Retourne uniquement la narration d'un script validé.
+
+    Les scripts de l'interface sont souvent stockés comme une liste JSON de
+    scènes. Le JSON complet (notamment les descriptions visuelles) ne doit pas
+    être envoyé au TTS. Les anciens scripts en texte brut restent supportés.
+    """
+    if not script_content:
+        return ""
+
+    try:
+        payload = json.loads(script_content)
+    except (TypeError, json.JSONDecodeError):
+        return str(script_content).strip()
+
+    if isinstance(payload, dict):
+        scenes = payload.get("scenes")
+        if isinstance(scenes, list):
+            payload = scenes
+        else:
+            for key in ("narration", "script", "text", "texte"):
+                value = payload.get(key)
+                if isinstance(value, str) and value.strip():
+                    return value.strip()
+            return str(script_content).strip()
+
+    if isinstance(payload, list):
+        narrations = []
+        for scene in payload:
+            if isinstance(scene, str) and scene.strip():
+                narrations.append(scene.strip())
+            elif isinstance(scene, dict):
+                for key in ("narration", "script", "text", "texte"):
+                    value = scene.get(key)
+                    if isinstance(value, str) and value.strip():
+                        narrations.append(value.strip())
+                        break
+        if narrations:
+            return " ".join(narrations)
+
+    return str(script_content).strip()
 
 
 def utc_now() -> datetime:
@@ -132,6 +176,7 @@ class PipelineOrchestrator:
         filename: str,
         user_id: str,
         db: "Session",
+        script_version_id: Optional[str] = None,
     ) -> str:
         """
         Lance le traitement d'un batch de publications Excel.
@@ -206,6 +251,8 @@ class PipelineOrchestrator:
         scheduled_count = 0
 
         for excel_row in result.valid_rows:
+            if script_version_id:
+                excel_row.script_version_id = script_version_id
             future = is_future_publication(excel_row.date_publication)
             initial_status = PipelineStatus.SCHEDULED if future else PipelineStatus.PENDING
             initial_step = "scheduled" if future else "PENDING"
@@ -691,17 +738,36 @@ class PipelineOrchestrator:
         script_version = None
         script = ""
         legende = ""
+        requested_version_id = (getattr(excel_row, "script_version_id", None) or "").strip()
         
         if pipeline_row and pipeline_row.project_id:
-            # Tenter de récupérer le script validé
-            script_version = db.query(ScriptVersion).filter(
-                ScriptVersion.project_id == pipeline_row.project_id,
-                ScriptVersion.is_validated == True
-            ).order_by(ScriptVersion.version.desc()).first()
+            if requested_version_id:
+                script_version = db.query(ScriptVersion).filter(
+                    ScriptVersion.id == requested_version_id,
+                    ScriptVersion.project_id == pipeline_row.project_id,
+                    ScriptVersion.is_validated == True,
+                ).first()
+                if script_version is None:
+                    raise ValueError(
+                        f"La version de script demandée est introuvable, non validée "
+                        f"ou n'appartient pas au projet : {requested_version_id}"
+                    )
+            else:
+                script_version = db.query(ScriptVersion).filter(
+                    ScriptVersion.project_id == pipeline_row.project_id,
+                    ScriptVersion.is_validated == True
+                ).order_by(ScriptVersion.version.desc()).first()
+        elif requested_version_id:
+            raise ValueError(
+                f"La version de script demandée nécessite un projet associé : {requested_version_id}"
+            )
 
         if script_version and script_version.content:
             # Script validé trouvé - L'UTILISER
-            script = script_version.content
+            # Le contenu BDD peut être un JSON de scènes : la voix off doit
+            # utiliser uniquement les narrations validées, jamais les champs
+            # visuels ou la représentation JSON elle-même.
+            script = extract_narration_text(script_version.content)
             logger.info(
                 "=" * 80
             )
@@ -726,8 +792,11 @@ class PipelineOrchestrator:
             _log_step("SCRIPT_RETRIEVAL", {
                 "status": "ok",
                 "source": "validated_script",
+                "requested_version_id": requested_version_id or None,
+                "resolved_version_id": script_version.id,
                 "version": script_version.version,
                 "script_length": len(script),
+                "content_length": len(script_version.content),
             })
             
             # Récupérer la légende depuis generation_params.extracted_terms
@@ -742,6 +811,8 @@ class PipelineOrchestrator:
                     cta = terms.get("appel_action", "") or terms.get("cta", "")
                     legende = f"{cta}\n\n{hashtags}" if cta and hashtags else (cta or hashtags or "")
                     logger.info("✅ Légende construite depuis termes validés")
+        elif requested_version_id:
+            raise ValueError(f"La version de script demandée ne contient aucune narration : {requested_version_id}")
         else:
             # Fallback : Générer via IA si aucun script validé
             logger.error(
@@ -759,7 +830,6 @@ class PipelineOrchestrator:
             logger.error(
                 "=" * 80
             )
-            prompt = self._routing_engine.route(excel_row, db)
             generation = await self._ai_service.generate(prompt, "video")
             script = generation.script or ""
             legende = generation.legende or ""
@@ -804,10 +874,18 @@ class PipelineOrchestrator:
             "mp3_url": tts_result.mp3_url,
             "duration_ms": tts_result.duration_ms,
             "word_count": len(tts_result.timings),
+            "script_version_id": script_version.id if script_version else None,
+            "script_source": "validated_script" if script_version else "ai_generated",
         })
         logger.info(
             "_run_video_pipeline : TTS terminé — durée=%d ms mp3=%r",
             tts_result.duration_ms, tts_result.mp3_url,
+        )
+        logger.info(
+            "_run_video_pipeline : TTS input — script_version_id=%s source=%s text_prefix=%r",
+            script_version.id if script_version else None,
+            "validated_script" if script_version else "ai_generated",
+            script[:120],
         )
 
         # ------------------------------------------------------------------
@@ -844,10 +922,14 @@ class PipelineOrchestrator:
         # Sync projet → VIDEO_GENERATING
         _sync_project_status(WorkflowStatus.VIDEO_GENERATING)
 
+        # Le titre affiché dans la vidéo est le nom du produit fourni dans les
+        # termes de génération. L'expression conditionnelle précédente
+        # annulait toute la sélection lorsque ``projectName`` n'existait pas.
         video_title = (
             getattr(excel_row, "nom_produit", None)
             or getattr(excel_row, "titre_video", None)
-            or projectName if 'projectName' in locals() else None
+            or (projectName if "projectName" in locals() else None)
+            or getattr(project, "name", None)
             or "CAMERFLOW VIDEO"
         )
 
@@ -856,8 +938,8 @@ class PipelineOrchestrator:
         # recevait alors ni logo ni informations de l'entreprise.
         logo_url = None
         branding_data = None
-        primary_color = "#1a1a2e"
-        secondary_color = "#16213e"
+        primary_color = "#ffffff"
+        secondary_color = "#000000"
         try:
             from app.models.company_branding import CompanyBranding
 
@@ -871,7 +953,8 @@ class PipelineOrchestrator:
                 branding_data = {
                     key: getattr(branding_obj, key, None)
                     for key in (
-                        "company_name", "tagline", "website", "email", "phone", "address"
+                        "company_name", "tagline", "website", "email", "phone", "secondary_phone", "address",
+                        "text_color", "background_color", "primary_color", "secondary_color", "font_family", "logo_url"
                     )
                     if getattr(branding_obj, key, None)
                 }
@@ -890,6 +973,7 @@ class PipelineOrchestrator:
             # La légende (hashtags, CTA) est uniquement pour le caption du post
             timings=tts_result.timings,
             audio_url=tts_result.mp3_url,
+            audio_duration_ms=tts_result.duration_ms,
             publication_type="video",
             plateforme_cible=excel_row.plateforme_cible,
             background_image_url=excel_row.url_image_illustration,

@@ -216,7 +216,16 @@ def make_valid_params(**overrides) -> VideoCompositionParams:
     defaults = dict(
         script="Voici un script de test pour la vidéo.",
         legende="Légende de test",
-        timings=[{"word": "Voici", "offset_ms": 0, "duration_ms": 400}],
+        timings=[
+            {"word": "Voici", "offset_ms": 0, "duration_ms": 400},
+            {"word": "un", "offset_ms": 400, "duration_ms": 300},
+            {"word": "script", "offset_ms": 700, "duration_ms": 400},
+            {"word": "de", "offset_ms": 1100, "duration_ms": 200},
+            {"word": "test", "offset_ms": 1300, "duration_ms": 400},
+            {"word": "pour", "offset_ms": 1700, "duration_ms": 300},
+            {"word": "la", "offset_ms": 2000, "duration_ms": 200},
+            {"word": "vidéo.", "offset_ms": 2200, "duration_ms": 500},
+        ],
         audio_url="http://minio/audio.mp3",
         publication_type="video",
         plateforme_cible="TikTok",
@@ -243,6 +252,47 @@ def _make_fake_png_bytes() -> bytes:
 # ─────────────────────────────────────────────────────────────────────────────
 # Tests : _build_background
 # ─────────────────────────────────────────────────────────────────────────────
+
+class TestScriptSegments:
+    def test_segments_use_words_from_tts_timings(self):
+        from app.services.video_composer import _build_script_segments
+
+        script = "Texte original avec une segmentation différente"
+        timings = [
+            {"word": "Mot", "offset_ms": 0, "duration_ms": 200},
+            {"word": "réellement", "offset_ms": 200, "duration_ms": 300},
+            {"word": "reconnu", "offset_ms": 500, "duration_ms": 300},
+            {"word": "par", "offset_ms": 800, "duration_ms": 200},
+            {"word": "Edge", "offset_ms": 1000, "duration_ms": 200},
+            {"word": "TTS.", "offset_ms": 1200, "duration_ms": 300},
+        ]
+        assert _build_script_segments(script, timings) == [
+            "Mot réellement reconnu par Edge",
+            "TTS.",
+        ]
+
+    def test_segments_accept_word_timing_objects(self):
+        from app.services.video_composer import _build_script_segments
+
+        class Timing:
+            def __init__(self, word):
+                self.word = word
+
+        timings = [
+            Timing("L'entreprise"),
+            Timing("est"),
+            Timing("prête."),
+        ]
+        assert _build_script_segments("texte ignoré", timings) == [
+            "L'entreprise est prête."
+        ]
+
+    def test_segments_are_empty_when_timings_have_no_words(self):
+        from app.services.video_composer import _build_script_segments
+
+        timings = [{"offset_ms": 0, "duration_ms": 500}]
+        assert _build_script_segments("texte original", timings) == []
+
 
 class TestBuildBackground:
     """Tests pour VideoComposer._build_background."""

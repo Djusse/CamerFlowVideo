@@ -81,12 +81,16 @@ class VideoCompositionParams:
     """Paramètres d'entrée pour la composition vidéo."""
 
     script: str
-    # CORRECTION : legende ne doit PAS être dans la vidéo, elle est pour le post
-    # legende: str  # ❌ SUPPRIMÉ - Déplacé vers publication
     timings: List[Any]  # List[WordTiming] from srt_generator / tts_service
     audio_url: str  # URL MinIO du MP3
     publication_type: str  # "video"
     plateforme_cible: str  # "TikTok" | "Facebook" | "LinkedIn" | "YouTube"
+    audio_duration_ms: Optional[int] = None  # durée complète mesurée par le TTS
+
+    # Compatibilité avec les anciens appelants. La légende est destinée au
+    # caption de publication et n'est volontairement jamais rendue dans la
+    # vidéo.
+    legende: Optional[str] = None
 
     # Branding & Header
     title: Optional[str] = None
@@ -185,6 +189,7 @@ class VideoComposer:
         background_image_url: Optional[str],
         primary_color: str,
         secondary_color: str,
+        background_color: Optional[str] = None,
     ) -> "ImageClip":
         """
         Construit le clip de fond.
@@ -251,7 +256,13 @@ class VideoComposer:
                     exc,
                 )
 
-        # --- Dégradé programmatique ---
+        # --- Fond uni de la charte, ou dégradé historique ---
+        if background_color:
+            rgb = np.array(_hex_to_rgb(background_color), dtype=np.uint8)
+            solid = np.empty((height, width, 3), dtype=np.uint8)
+            solid[:, :] = rgb
+            return ImageClip(solid)
+
         rgb_top = np.array(_hex_to_rgb(primary_color), dtype=np.uint8)
         rgb_bottom = np.array(_hex_to_rgb(secondary_color), dtype=np.uint8)
 
@@ -309,23 +320,22 @@ class VideoComposer:
 
             # Dimensions adaptatives par format
             if height > width:  # 9:16 (TikTok/Shorts)
-                title_pt = max(44, int(56 * width / 1080))
-                info_pt = max(24, int(32 * width / 1080))
+                title_pt = max(24, int(56 * width / 1080))
+                info_pt = max(14, int(30 * width / 1080))
                 top_margin_ratio = 0.08
             elif width > height:  # 16:9 (YouTube/LinkedIn)
-                title_pt = max(38, int(48 * width / 1920))
-                info_pt = max(20, int(26 * width / 1920))
+                title_pt = max(22, int(48 * width / 1920))
+                info_pt = max(13, int(24 * width / 1920))
                 top_margin_ratio = 0.06
             else:  # 4:5 (LinkedIn portrait court)
-                title_pt = max(34, int(44 * width / 1080))
-                info_pt = max(22, int(28 * width / 1080))
+                title_pt = max(22, int(44 * width / 1080))
+                info_pt = max(13, int(26 * width / 1080))
                 top_margin_ratio = 0.07
 
             try:
                 title_font = ImageFont.truetype(font_bold_p, title_pt)
-                info_font = ImageFont.truetype(font_bold_p, info_pt)
             except Exception:
-                title_font = info_font = ImageFont.load_default()
+                title_font = ImageFont.load_default()
 
             # Mesureur utilisé pour le découpage et le dessin du texte.
             dummy = ImageDraw.Draw(Image.new("RGBA", (1, 1)))
@@ -408,22 +418,89 @@ class VideoComposer:
                     branding.get("website"),
                     branding.get("email"),
                     branding.get("phone"),
+                    branding.get("secondary_phone"),
                     branding.get("address"),
-                ) if value
+                ) if value and str(value).strip()
             ]
             if not company_lines:
                 company_lines = ["CamerFlow Video"]
 
-            # Calculer hauteurs des lignes de titre (déjà découpé intelligemment)
+            # Les coordonnées doivent rester dans la largeur disponible et ne
+            # pas pousser le bloc sous-titres. On réduit donc progressivement
+            # la police et on effectue un retour à la ligne intelligent.
+            max_info_width = int(width * 0.86)
             title_heights = [
                 dummy.textbbox((0, 0), lt, font=title_font)[3]
                 - dummy.textbbox((0, 0), lt, font=title_font)[1]
                 for lt in lines_title
             ]
+            header_max_bottom = int(height * 0.58)
 
-            line_gap = int(info_pt * 0.65)
-            info_total_h = (info_pt + line_gap) * len(company_lines)
-            header_h = sum(title_heights) + 50 + info_total_h
+            def wrap_company_lines(font):
+                wrapped = []
+                for value in company_lines:
+                    words = str(value).split()
+                    current = ""
+                    for word in words:
+                        candidate = f"{current} {word}".strip()
+                        bbox = dummy.textbbox((0, 0), candidate, font=font)
+                        if current and bbox[2] - bbox[0] > max_info_width:
+                            wrapped.append(current)
+                            current = word
+                        else:
+                            current = candidate
+                    if current:
+                        wrapped.append(current)
+                return wrapped
+
+            info_font = ImageFont.load_default()
+            info_lines = company_lines
+            info_line_heights = []
+            line_gap = 0
+            for candidate_size in range(info_pt, 11, -1):
+                try:
+                    candidate_font = ImageFont.truetype(font_bold_p, candidate_size)
+                except Exception:
+                    candidate_font = ImageFont.load_default()
+                candidate_lines = wrap_company_lines(candidate_font)
+                candidate_heights = [
+                    dummy.textbbox((0, 0), line, font=candidate_font)[3]
+                    - dummy.textbbox((0, 0), line, font=candidate_font)[1]
+                    for line in candidate_lines
+                ]
+                candidate_gap = max(4, int(candidate_size * 0.30))
+                candidate_header_h = (
+                    sum(title_heights)
+                    + 15  # espace titre / séparateur
+                    + 2  # ligne de séparation
+                    + 25  # séparateur / coordonnées
+                    + sum(candidate_heights)
+                    + candidate_gap * max(0, len(candidate_lines) - 1)
+                    + 12
+                )
+                if int(height * top_margin_ratio) + candidate_header_h <= header_max_bottom:
+                    info_font = candidate_font
+                    info_lines = candidate_lines
+                    info_line_heights = candidate_heights
+                    line_gap = candidate_gap
+                    break
+            else:
+                # Cas extrême : conserver la plus petite police calculée.
+                try:
+                    info_font = ImageFont.truetype(font_bold_p, 11)
+                except Exception:
+                    info_font = ImageFont.load_default()
+                info_lines = wrap_company_lines(info_font)
+                info_line_heights = [
+                    dummy.textbbox((0, 0), line, font=info_font)[3]
+                    - dummy.textbbox((0, 0), line, font=info_font)[1]
+                    for line in info_lines
+                ]
+                line_gap = 4
+
+            # Calculer hauteurs des lignes de titre (déjà découpé intelligemment)
+            info_total_h = sum(info_line_heights) + line_gap * max(0, len(info_lines) - 1)
+            header_h = sum(title_heights) + 15 + 2 + 25 + info_total_h + 12
 
             header_img = Image.new("RGBA", (width, header_h), (0, 0, 0, 0))
             draw = ImageDraw.Draw(header_img)
@@ -434,7 +511,8 @@ class VideoComposer:
                 bb = dummy.textbbox((0, 0), lt, font=title_font)
                 tw = bb[2] - bb[0]
                 th = bb[3] - bb[1]
-                draw.text(((width - tw) // 2, y_t), lt, font=title_font, fill=(255, 255, 255, 255))
+                title_rgb = _hex_to_rgb(branding.get("text_color", "#000000"))
+                draw.text(((width - tw) // 2, y_t), lt, font=title_font, fill=(*title_rgb, 255))
                 y_t += th + 10
 
             # 2. Ligne de séparation fine centrée
@@ -448,12 +526,14 @@ class VideoComposer:
 
             # 3. Infos entreprise centrées, SANS CADRE
             y_cursor = sep_y + 25
-            for idx, text in enumerate(company_lines):
-                fill_color = (77, 163, 255, 255) if idx == 0 else (210, 220, 235, 255)
+            for idx, text in enumerate(info_lines):
+                text_rgb = _hex_to_rgb(branding.get("text_color", "#000000"))
+                fill_color = (*text_rgb, 255)
                 bb = dummy.textbbox((0, 0), text, font=info_font)
                 tw = bb[2] - bb[0]
                 draw.text(((width - tw) // 2, y_cursor), text, font=info_font, fill=fill_color)
-                y_cursor += info_pt + line_gap
+                line_height = bb[3] - bb[1]
+                y_cursor += line_height + line_gap
 
             header_clip = ImageClip(np.array(header_img)).set_position(
                 (0, int(height * top_margin_ratio))
@@ -509,6 +589,8 @@ class VideoComposer:
         script_segments: List[str],
         timings: List[Any],
         font_path: Optional[str],
+        text_color: str = "#000000",
+        audio_duration_ms: Optional[int] = None,
     ) -> "CompositeVideoClip":
         """
         Construit la couche de texte animé synchronisé avec les timings TTS.
@@ -521,8 +603,15 @@ class VideoComposer:
         from PIL import Image, ImageDraw, ImageFont
         import numpy as np
 
-        # Police simplifiée - utiliser directement DejaVuSans-Bold comme dans le script de référence
-        sub_pt = max(40, int(44 * width / 1080))
+        # La résolution finale peut être réduite par VIDEO_QUALITY_MODE. Une
+        # taille minimale fixe de 40 px rendait alors les sous-titres énormes
+        # en mode low/test. La taille est proportionnelle à la largeur et
+        # bornée pour rester lisible sur tous les formats.
+        if height > width:
+            sub_pt = int(48 * width / 1080)
+        else:
+            sub_pt = int(42 * width / 1920)
+        sub_pt = max(18, min(58, sub_pt))
         try:
             font_obj = ImageFont.truetype('/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf', sub_pt)
         except Exception:
@@ -548,28 +637,60 @@ class VideoComposer:
                     _timing_value(timings[-1], "offset_ms")
                     + _timing_value(timings[-1], "duration_ms", 1000)
                 ) / 1000.0
+            if audio_duration_ms and audio_duration_ms > 0:
+                total_dur = audio_duration_ms / 1000.0
             sub_y = int(height * 0.65) if height > width else int(height * 0.68)
 
+            word_cursor = 0
             for i, scene_text in enumerate(script_segments):
                 if not scene_text.strip():
                     continue
 
-                # Créer l'image de sous-titre avec word wrap comme dans le script de référence
-                max_w = int(width * 0.88)
                 words = scene_text.split()
-                lines, cur = [], []
-                for word in words:
-                    test = ' '.join(cur + [word])
-                    bb = dummy_draw.textbbox((0, 0), test, font=font_obj)
-                    if bb[2] - bb[0] <= max_w:
-                        cur.append(word)
-                    else:
-                        if cur: lines.append(' '.join(cur))
-                        cur = [word]
-                if cur: lines.append(' '.join(cur))
+                max_w = int(width * 0.88)
 
-                line_heights = [dummy_draw.textbbox((0, 0), line, font=font_obj)[3] - dummy_draw.textbbox((0, 0), line, font=font_obj)[1] for line in lines]
-                th = sum(line_heights) + 12 * (len(lines) - 1)
+                # Réduire progressivement la police si le bloc est trop large
+                # ou trop haut. Cela s'applique également aux rendus basse
+                # résolution et évite le clipping des sous-titres.
+                subtitle_font = font_obj
+                lines = []
+                while True:
+                    lines, cur = [], []
+                    for word in words:
+                        test = " ".join(cur + [word])
+                        bb = dummy_draw.textbbox((0, 0), test, font=subtitle_font)
+                        if bb[2] - bb[0] <= max_w:
+                            cur.append(word)
+                        else:
+                            if cur:
+                                lines.append(" ".join(cur))
+                            cur = [word]
+                    if cur:
+                        lines.append(" ".join(cur))
+
+                    line_heights = [
+                        dummy_draw.textbbox((0, 0), line, font=subtitle_font)[3]
+                        - dummy_draw.textbbox((0, 0), line, font=subtitle_font)[1]
+                        for line in lines
+                    ]
+                    block_height = sum(line_heights) + 10 * max(0, len(lines) - 1) + 20
+                    if (len(lines) <= 3 and block_height <= int(height * 0.20)) or sub_pt <= 18:
+                        break
+                    sub_pt = max(18, int(sub_pt * 0.88))
+                    try:
+                        subtitle_font = ImageFont.truetype(
+                            "/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf",
+                            sub_pt,
+                        )
+                    except Exception:
+                        break
+
+                line_heights = [
+                    dummy_draw.textbbox((0, 0), line, font=subtitle_font)[3]
+                    - dummy_draw.textbbox((0, 0), line, font=subtitle_font)[1]
+                    for line in lines
+                ]
+                th = sum(line_heights) + 10 * (len(lines) - 1)
                 pad_y = 10
                 bh = th + pad_y * 2
 
@@ -578,20 +699,39 @@ class VideoComposer:
 
                 y_l = pad_y
                 for line in lines:
-                    bb = dummy_draw.textbbox((0, 0), line, font=font_obj)
+                    bb = dummy_draw.textbbox((0, 0), line, font=subtitle_font)
                     tw = bb[2] - bb[0]
                     lh = bb[3] - bb[1]
-                    draw.text(((width - tw) // 2, y_l), line, font=font_obj, fill=(255, 255, 255, 255))
-                    y_l += lh + 12
+                    draw.text(((width - tw) // 2, y_l), line, font=subtitle_font, fill=(*_hex_to_rgb(text_color), 255))
+                    y_l += lh + 10
 
                 if timings:
-                    first_word = i * 5
-                    last_word = min(first_word + len(words) - 1, len(timings) - 1)
+                    # Les sous-titres visibles doivent suivre exactement la même
+                    # timeline que le SRT. Les timings TTS sont la source de
+                    # vérité ; le découpage en blocs ne doit jamais inventer une
+                    # durée ni lire au-delà du dernier mot reconnu.
+                    if word_cursor >= len(timings):
+                        logger.warning(
+                            "VideoComposer: %d mot(s) du script sans timing TTS",
+                            len(words),
+                        )
+                        continue
+
+                    first_word = word_cursor
+                    last_word = min(word_cursor + len(words) - 1, len(timings) - 1)
                     start = _timing_value(timings[first_word], "offset_ms") / 1000.0
                     end = (
                         _timing_value(timings[last_word], "offset_ms")
                         + _timing_value(timings[last_word], "duration_ms", 1000)
                     ) / 1000.0
+                    word_cursor = last_word + 1
+
+                    # Edge TTS peut fournir une durée audio légèrement plus
+                    # longue que la dernière WordBoundary. Le dernier bloc doit
+                    # rester affiché jusqu'à la fin réelle de la narration,
+                    # sinon le texte disparaît prématurément.
+                    if word_cursor >= len(timings) and audio_duration_ms and audio_duration_ms > 0:
+                        end = max(end, audio_duration_ms / 1000.0)
                 else:
                     start = i * total_dur / len(script_segments)
                     end = (i + 1) * total_dur / len(script_segments)
@@ -608,7 +748,9 @@ class VideoComposer:
         # Ajout de l'onde sonore animée sous le sous-titre (#4DA3FF) - simplifié comme dans le script de référence
         try:
             # Calculer la durée totale
-            if timings:
+            if audio_duration_ms and audio_duration_ms > 0:
+                total_dur = audio_duration_ms / 1000.0
+            elif timings:
                 try:
                     last_t = timings[-1]
                     last_offset = getattr(last_t, "offset_ms", 0) if hasattr(last_t, "offset_ms") else last_t.get("offset_ms", 0) if isinstance(last_t, dict) else 0
@@ -782,6 +924,7 @@ class VideoComposer:
                 background_image_url=params.background_image_url,
                 primary_color=params.primary_color,
                 secondary_color=params.secondary_color,
+                background_color=(params.branding_data or {}).get("background_color", "#ffffff"),
             )
 
             # 3 — Branding overlay
@@ -808,6 +951,8 @@ class VideoComposer:
                 script_segments=script_segments,
                 timings=params.timings,
                 font_path=font_path,
+                text_color=(params.branding_data or {}).get("text_color", "#000000"),
+                audio_duration_ms=params.audio_duration_ms,
             )
 
             # 6 — Audio : lecture directe depuis le stockage (MySQL ou MinIO) sans HTTP
@@ -921,18 +1066,45 @@ def _build_script_segments(
     timings: List[Any],
     words_per_segment: int = 5,
 ) -> List[str]:
-    """
-    Simplifié : découpe le script en segments fixes pour garantir l'affichage.
-    Comme dans le script de référence, on divise simplement le script en N parties.
-    """
-    if not script:
-        return []
+    """Construit les blocs visibles à partir des mots réellement synthétisés.
 
-    # Les timings TTS sont mot par mot. Des segments fixes permettent donc de
-    # conserver une correspondance déterministe entre le segment i et ses mots
-    # (et d'éviter le décalage introduit par des phrases de longueurs variées).
-    words = script.split()
+    Edge TTS peut produire une segmentation différente de ``str.split()``
+    (ponctuation, apostrophes, nombres, etc.). Le texte affiché doit donc être
+    construit avec ``WordTiming.word``, comme le SRT. Ainsi, chaque mot affiché
+    correspond exactement à un timing consommé par ``_build_text_layer``.
+
+    ``script`` reste dans la signature pour conserver l'API existante et pour
+    documenter le script source envoyé au TTS. Il ne sert volontairement pas à
+    reconstruire les sous-titres lorsque des timings sont disponibles.
+    """
+    if not timings:
+        # Sans timings TTS, aucun texte ne peut être synchronisé de manière
+        # fiable. Le fallback conserve toutefois le comportement utile des
+        # compositions/tests qui ne fournissent pas encore de TTS.
+        if not script:
+            return []
+        words = script.split()
+    else:
+        words = []
+        for timing in timings:
+            word = (
+                timing.get("word")
+                if isinstance(timing, dict)
+                else getattr(timing, "word", None)
+            )
+            if word is not None and str(word).strip():
+                words.append(str(word).strip())
+
+        if not words:
+            logger.warning(
+                "VideoComposer: timings TTS présents mais aucun mot exploitable"
+            )
+            return []
+
+    if words_per_segment <= 0:
+        raise ValueError("words_per_segment doit être strictement positif")
+
     return [
         " ".join(words[i:i + words_per_segment])
         for i in range(0, len(words), words_per_segment)
-    ] or [script]
+    ]

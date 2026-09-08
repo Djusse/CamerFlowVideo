@@ -15,7 +15,7 @@ import json
 import logging
 from typing import Any, List, Optional
 
-from fastapi import APIRouter, Depends, File, HTTPException, UploadFile, status
+from fastapi import APIRouter, Depends, File, Form, HTTPException, UploadFile, status
 from fastapi.responses import StreamingResponse
 from pydantic import BaseModel
 from sqlalchemy.orm import Session
@@ -77,6 +77,7 @@ class RowLogItem(BaseModel):
 )
 async def run_pipeline(
     file: UploadFile = File(...),
+    script_version_id: str | None = Form(None),
     db: Session = Depends(get_db),
     current_user: User = Depends(get_current_user),
 ):
@@ -110,6 +111,7 @@ async def run_pipeline(
             filename=filename,
             user_id=str(current_user.id),
             db=db,
+            script_version_id=script_version_id,
         )
     except ValueError as exc:
         # L'orchestrateur lève ValueError quand aucune ligne valide n'est trouvée

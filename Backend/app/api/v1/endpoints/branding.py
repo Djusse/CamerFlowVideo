@@ -18,6 +18,21 @@ from app.core.minio_client import minio_client, MINIO_BUCKET
 logger = logging.getLogger(__name__)
 router = APIRouter()
 
+DEFAULT_BRANDING = {
+    "company_name": "Megasoft",
+    "tagline": "amour, justice et intégrité",
+    "website": "www.megasoftcm.com",
+    "email": "megasoft@megasoftcm.com",
+    "phone": "(+237) 222 318 123",
+    "secondary_phone": "657 355 858",
+    "address": "YAOUNDE - PO BOX: 7136",
+    "primary_color": "#ffffff",
+    "secondary_color": "#000000",
+    "text_color": "#000000",
+    "background_color": "#ffffff",
+    "font_family": "Roboto",
+}
+
 # Limites de sécurité pour l'upload d'images
 LOGO_MAX_BYTES = 5 * 1024 * 1024  # 5 Mo maximum
 ALLOWED_MIME = {"image/png", "image/jpeg", "image/webp", "image/svg+xml"}
@@ -45,10 +60,19 @@ def _get_or_create(db: Session, user_id: str) -> CompanyBranding:
     """
     branding = db.query(CompanyBranding).filter(CompanyBranding.user_id == user_id).first()
     if not branding:
-        branding = CompanyBranding(user_id=user_id)
+        branding = CompanyBranding(user_id=user_id, **DEFAULT_BRANDING)
         db.add(branding)
         db.commit()
         db.refresh(branding)
+    else:
+        changed = False
+        for field, default in DEFAULT_BRANDING.items():
+            if getattr(branding, field, None) is None:
+                setattr(branding, field, default)
+                changed = True
+        if changed:
+            db.commit()
+            db.refresh(branding)
     return branding
 
 @router.get("/", response_model=BrandingResponse)

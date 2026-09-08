@@ -15,6 +15,7 @@ import {
 import Sidebar from '../components/dashboard/Sidebar';
 import Button from '../components/Button';
 import { getBranding, updateBranding, uploadBrandingLogo, deleteBrandingLogo, type BrandingData } from '../api/branding';
+import megasoftLogo from '../assets/megasoftlogo.png';
 
 const SUPPORTED_FONTS = ['Roboto', 'Open Sans', 'Montserrat', 'Oswald', 'Lato', 'Poppins'];
 
@@ -23,9 +24,10 @@ const BrandingPage = () => {
 
     // ── Branding state ──────────────────────────────────────────────────────
     const [branding, setBranding] = useState<BrandingData>({
-        company_name: '', tagline: '', website: '',
-        logo_url: '', primary_color: '#2563eb',
-        secondary_color: '#ffffff', font_family: 'Roboto',
+        company_name: 'Megasoft', tagline: 'amour, justice et intégrité', website: 'www.megasoftcm.com',
+        email: 'megasoft@megasoftcm.com', phone: '(+237) 222 318 123', secondary_phone: '657 355 858',
+        address: 'YAOUNDE - PO BOX: 7136', logo_url: megasoftLogo, primary_color: '#ffffff',
+        secondary_color: '#000000', text_color: '#000000', background_color: '#ffffff', font_family: 'Roboto',
     });
     const [isBrandingLoading, setIsBrandingLoading] = useState(false);
     const [brandingMessage, setBrandingMessage] = useState('');
@@ -37,7 +39,13 @@ const BrandingPage = () => {
     const loadBranding = useCallback(async () => {
         try {
             const data = await getBranding();
-            setBranding(data);
+            setBranding({
+                company_name: 'Megasoft', tagline: 'amour, justice et intégrité', website: 'www.megasoftcm.com',
+                email: 'megasoft@megasoftcm.com', phone: '(+237) 222 318 123', secondary_phone: '657 355 858',
+                address: 'YAOUNDE - PO BOX: 7136', primary_color: '#ffffff', secondary_color: '#000000',
+                text_color: '#000000', background_color: '#ffffff', font_family: 'Roboto', ...data,
+                logo_url: data.logo_url || megasoftLogo,
+            });
         } catch (e) {
             console.error('Erreur branding:', e);
         }
@@ -52,13 +60,31 @@ const BrandingPage = () => {
         setIsBrandingLoading(true);
         setBrandingMessage('');
         try {
+            let logoUrl = branding.logo_url;
+            // Le logo intégré doit être envoyé au stockage backend pour rester
+            // accessible au compositeur vidéo, y compris hors du navigateur.
+            if (logoUrl === megasoftLogo) {
+                const response = await fetch(megasoftLogo);
+                const blob = await response.blob();
+                const uploaded = await uploadBrandingLogo(
+                    new File([blob], 'megasoftlogo.png', { type: 'image/png' }),
+                );
+                logoUrl = uploaded.logo_url;
+            }
             const updated = await updateBranding({
                 company_name: branding.company_name,
                 tagline: branding.tagline,
                 website: branding.website,
+                email: branding.email,
+                phone: branding.phone,
+                secondary_phone: branding.secondary_phone,
+                address: branding.address,
                 primary_color: branding.primary_color,
                 secondary_color: branding.secondary_color,
+                text_color: branding.text_color,
+                background_color: branding.background_color,
                 font_family: branding.font_family,
+                logo_url: logoUrl,
             });
             setBranding(updated);
             setBrandingMessage('✅ Branding sauvegardé avec succès !');
@@ -226,6 +252,27 @@ const BrandingPage = () => {
                                 </div>
                             </div>
 
+                            {/* Coordonnées de l'entreprise */}
+                            <div className="grid grid-cols-1 md:grid-cols-2 gap-4 mt-4">
+                                {([
+                                    ['email', 'E-mail', 'megasoft@megasoftcm.com'],
+                                    ['phone', 'Téléphone principal', '(+237) 222 318 123'],
+                                    ['secondary_phone', 'Téléphone secondaire', '657 355 858'],
+                                    ['address', 'Adresse / boîte postale', 'YAOUNDE - PO BOX: 7136'],
+                                ] as const).map(([field, label, placeholder]) => (
+                                    <div key={field}>
+                                        <label className="block text-sm font-medium text-gray-700 mb-1">{label}</label>
+                                        <input
+                                            type="text"
+                                            value={branding[field] || ''}
+                                            onChange={(e) => setBranding(b => ({ ...b, [field]: e.target.value }))}
+                                            placeholder={placeholder}
+                                            className="w-full px-3 py-2 border border-gray-200 rounded-lg text-sm bg-white text-gray-900 focus:ring-2 focus:ring-purple-500/20"
+                                        />
+                                    </div>
+                                ))}
+                            </div>
+
                             {/* Couleurs + Police */}
                             <div>
                                 <label className="block text-sm font-medium text-gray-700  mb-3 flex items-center gap-2">
@@ -237,11 +284,11 @@ const BrandingPage = () => {
                                         <div className="flex items-center gap-2">
                                             <input
                                                 type="color"
-                                                value={branding.primary_color || '#2563eb'}
-                                                onChange={(e) => setBranding(b => ({ ...b, primary_color: e.target.value }))}
+                                                value={branding.background_color || '#ffffff'}
+                                                onChange={(e) => setBranding(b => ({ ...b, background_color: e.target.value }))}
                                                 className="w-10 h-10 rounded-lg border border-gray-200  cursor-pointer p-0.5"
                                             />
-                                            <span className="text-xs font-mono text-gray-500 ">{branding.primary_color}</span>
+                                            <span className="text-xs font-mono text-gray-500">Fond vidéo: {branding.background_color}</span>
                                         </div>
                                     </div>
                                     <div>
@@ -249,11 +296,11 @@ const BrandingPage = () => {
                                         <div className="flex items-center gap-2">
                                             <input
                                                 type="color"
-                                                value={branding.secondary_color || '#ffffff'}
-                                                onChange={(e) => setBranding(b => ({ ...b, secondary_color: e.target.value }))}
+                                                value={branding.text_color || '#000000'}
+                                                onChange={(e) => setBranding(b => ({ ...b, text_color: e.target.value }))}
                                                 className="w-10 h-10 rounded-lg border border-gray-200  cursor-pointer p-0.5"
                                             />
-                                            <span className="text-xs font-mono text-gray-500 ">{branding.secondary_color}</span>
+                                            <span className="text-xs font-mono text-gray-500">Texte vidéo: {branding.text_color}</span>
                                         </div>
                                     </div>
                                     <div>
@@ -271,7 +318,7 @@ const BrandingPage = () => {
                                 {/* Aperçu branding */}
                                 <div
                                     className="mt-4 rounded-xl p-4 flex items-center justify-between"
-                                    style={{ backgroundColor: branding.primary_color || '#2563eb' }}
+                                    style={{ backgroundColor: branding.background_color || '#ffffff' }}
                                 >
                                     {branding.logo_url && (
                                         <img src={branding.logo_url} alt="logo" className="h-10 max-w-[80px] object-contain" />
@@ -279,18 +326,21 @@ const BrandingPage = () => {
                                     <div className="text-center flex-1 px-4">
                                         <p
                                             className="font-bold text-base"
-                                            style={{ color: branding.secondary_color || '#ffffff', fontFamily: branding.font_family || 'Roboto' }}
+                                            style={{ color: branding.text_color || '#000000', fontFamily: branding.font_family || 'Roboto' }}
                                         >
                                             {branding.company_name || 'Nom de l\'entreprise'}
                                         </p>
                                         {branding.tagline && (
                                             <p
                                                 className="text-xs opacity-80 mt-0.5"
-                                                style={{ color: branding.secondary_color || '#ffffff', fontFamily: branding.font_family || 'Roboto' }}
+                                                style={{ color: branding.text_color || '#000000', fontFamily: branding.font_family || 'Roboto' }}
                                             >
                                                 {branding.tagline}
                                             </p>
                                         )}
+                                        <p className="text-[10px] mt-1" style={{ color: branding.text_color || '#000000' }}>
+                                            {[branding.email, branding.phone, branding.secondary_phone, branding.address].filter(Boolean).join(' · ')}
+                                        </p>
                                     </div>
                                 </div>
                             </div>

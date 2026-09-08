@@ -38,7 +38,19 @@ from app.models.base import Base
 from app.models.pipeline import PipelineBatch, PipelineRow, PipelineStatus
 from app.models.user import User
 from app.services.excel_importer import ExcelRowV2
-from app.services.pipeline_orchestrator import PipelineOrchestrator
+from app.services.pipeline_orchestrator import PipelineOrchestrator, extract_narration_text
+
+
+def test_extract_narration_text_uses_validated_scene_narrations_only():
+    """Le TTS ne doit jamais recevoir les descriptions visuelles du script."""
+    content = '[{"index": 1, "narration": "Texte validé un.", "visual_description": "Ancien script généré."}, {"index": 2, "narration": "Texte validé deux.", "visual_description": "Autre visuel."}]'
+
+    assert extract_narration_text(content) == "Texte validé un. Texte validé deux."
+
+
+def test_extract_narration_text_keeps_legacy_plain_text():
+    """Les anciennes versions stockées en texte brut restent compatibles."""
+    assert extract_narration_text("Script validé historique.") == "Script validé historique."
 
 
 # ─── Data classes locaux pour éviter les imports transitifs lourds ────────────

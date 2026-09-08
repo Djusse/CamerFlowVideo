@@ -21,12 +21,18 @@ class BrandingBase(BaseModel):
     secondary_color (Optional[str]): Couleur secondaire de l'entreprise.
     font_family (Optional[str]): Famille de polices de l'entreprise.
     """
-    company_name: Optional[str] = None
-    tagline: Optional[str] = None
-    website: Optional[str] = None
+    company_name: Optional[str] = "Megasoft"
+    tagline: Optional[str] = "amour, justice et intégrité"
+    website: Optional[str] = "www.megasoftcm.com"
+    email: Optional[str] = "megasoft@megasoftcm.com"
+    phone: Optional[str] = "(+237) 222 318 123"
+    secondary_phone: Optional[str] = "657 355 858"
+    address: Optional[str] = "YAOUNDE - PO BOX: 7136"
     logo_url: Optional[str] = None
-    primary_color: Optional[str] = "#2563eb"
-    secondary_color: Optional[str] = "#ffffff"
+    primary_color: Optional[str] = "#ffffff"
+    secondary_color: Optional[str] = "#000000"
+    text_color: Optional[str] = "#000000"
+    background_color: Optional[str] = "#ffffff"
     font_family: Optional[str] = "Roboto"
 
 

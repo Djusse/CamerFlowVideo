@@ -56,6 +56,7 @@ function snapDuration(raw: number): 15 | 30 | 60 {
 
 const VideoPreview = ({
     projectId,
+    scriptVersionId,
     initialPlatform,
     initialDuration,
     initialCategory,
@@ -223,6 +224,7 @@ const VideoPreview = ({
             const token = localStorage.getItem('token') ?? '';
             const form = new FormData();
             form.append('file', file);
+            if (scriptVersionId) form.append('script_version_id', scriptVersionId);
             
             const res = await fetch('/api/v1/pipeline/run', {
                 method: 'POST',

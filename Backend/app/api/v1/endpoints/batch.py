@@ -319,9 +319,15 @@ def generate_batch_video_bg(
                     "company_name":   branding_obj.company_name,
                     "tagline":        branding_obj.tagline,
                     "website":        branding_obj.website,
+                    "email":          branding_obj.email,
+                    "phone":          branding_obj.phone,
+                    "secondary_phone": branding_obj.secondary_phone,
+                    "address":        branding_obj.address,
                     "logo_url":       branding_obj.logo_url,
-                    "primary_color":  branding_obj.primary_color or "#2563eb",
-                    "secondary_color": branding_obj.secondary_color or "#ffffff",
+                    "primary_color":  branding_obj.primary_color or "#ffffff",
+                    "secondary_color": branding_obj.secondary_color or "#000000",
+                    "text_color":      branding_obj.text_color or "#000000",
+                    "background_color": branding_obj.background_color or "#ffffff",
                     "font_family":    branding_obj.font_family or "Roboto",
                 }
 

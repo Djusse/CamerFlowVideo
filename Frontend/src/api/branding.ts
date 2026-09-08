@@ -35,9 +35,15 @@ export interface BrandingData {
     company_name?: string;      // Nom de l'entreprise
     tagline?: string;           // Slogan ou description
     website?: string;           // Site web de l'entreprise
+    email?: string;
+    phone?: string;
+    secondary_phone?: string;
+    address?: string;
     logo_url?: string;          // URL du logo uploadé
     primary_color?: string;     // Couleur principale du thème
     secondary_color?: string;   // Couleur secondaire du thème
+    text_color?: string;
+    background_color?: string;
     font_family?: string;      // Police de caractères
 }
 
