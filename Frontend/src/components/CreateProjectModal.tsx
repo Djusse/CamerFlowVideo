@@ -62,6 +62,7 @@ const CreateProjectModal = ({ isOpen, onClose, onSubmit }: CreateProjectModalPro
         { id: 'TIKTOK', label: t('projects.platforms.tiktok.title'), icon: FolderPlus },
         { id: 'YOUTUBE', label: t('projects.platforms.youtube.title'), icon: FolderPlus },
         { id: 'LINKEDIN', label: t('projects.platforms.linkedin.title'), icon: FolderPlus },
+        { id: 'FACEBOOK', label: 'Facebook', icon: FolderPlus },
     ];
 
     /**
@@ -136,19 +137,19 @@ const CreateProjectModal = ({ isOpen, onClose, onSubmit }: CreateProjectModalPro
             />
 
             {/* Modal */}
-            <div className="relative bg-white dark:bg-gray-900 rounded-2xl shadow-2xl w-full max-w-md animate-slideUp border dark:border-gray-800">
+            <div className="relative bg-white  rounded-2xl shadow-2xl w-full max-w-md animate-slideUp border ">
                 {/* Header */}
-                <div className="flex items-center justify-between p-6 border-b border-gray-100 dark:border-gray-800">
+                <div className="flex items-center justify-between p-6 border-b border-gray-100 ">
                     <div className="flex items-center gap-3">
-                        <div className="w-10 h-10 rounded-xl bg-blue-50 dark:bg-blue-900/30 flex items-center justify-center">
+                        <div className="w-10 h-10 rounded-xl bg-blue-50  flex items-center justify-center">
                             <FolderPlus className="w-5 h-5 text-primary" />
                         </div>
-                        <h2 className="text-xl font-bold text-gray-900 dark:text-white">{t('projects.modal.create.title')}</h2>
+                        <h2 className="text-xl font-bold text-gray-900 ">{t('projects.modal.create.title')}</h2>
                     </div>
                     <button
                         onClick={handleClose}
                         disabled={isSubmitting}
-                        className="p-2 text-gray-400 hover:text-gray-600 dark:hover:text-gray-200 hover:bg-gray-100 dark:hover:bg-gray-800 rounded-lg transition-all duration-200 disabled:opacity-50"
+                        className="p-2 text-gray-400 hover:text-gray-600  hover:bg-gray-100  rounded-lg transition-all duration-200 disabled:opacity-50"
                     >
                         <X className="w-5 h-5" />
                     </button>
@@ -158,7 +159,7 @@ const CreateProjectModal = ({ isOpen, onClose, onSubmit }: CreateProjectModalPro
                 <form onSubmit={handleSubmit} className="p-6 space-y-5">
                     {/* Project Name */}
                     <div>
-                        <label htmlFor="project-name" className="block text-sm font-semibold text-gray-700 dark:text-gray-300 mb-2">
+                        <label htmlFor="project-name" className="block text-sm font-semibold text-gray-700  mb-2">
                             {t('projects.modal.create.nameLabel')} <span className="text-red-500">*</span>
                         </label>
                         <input
@@ -168,14 +169,14 @@ const CreateProjectModal = ({ isOpen, onClose, onSubmit }: CreateProjectModalPro
                             onChange={(e) => setName(e.target.value)}
                             placeholder={t('projects.modal.create.namePlaceholder')}
                             disabled={isSubmitting}
-                            className="w-full px-4 py-3 bg-white dark:bg-gray-800 border border-gray-200 dark:border-gray-700 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-primary/20 focus:border-primary dark:text-white transition-all disabled:bg-gray-50 dark:disabled:bg-gray-850 disabled:cursor-not-allowed"
+                            className="w-full px-4 py-3 bg-white  border border-gray-200  rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-primary/20 focus:border-primary  transition-all disabled:bg-gray-50  disabled:cursor-not-allowed"
                             autoFocus
                         />
                     </div>
 
                     {/* Platform Selection */}
                     <div>
-                        <label className="block text-sm font-semibold text-gray-700 dark:text-gray-300 mb-3">
+                        <label className="block text-sm font-semibold text-gray-700  mb-3">
                             {t('projects.create.config.platforms')} <span className="text-red-500">*</span>
                         </label>
                         <div className="flex gap-2">
@@ -189,14 +190,15 @@ const CreateProjectModal = ({ isOpen, onClose, onSubmit }: CreateProjectModalPro
                                         disabled={isSubmitting}
                                         className={`flex-1 flex flex-col items-center justify-center p-3 rounded-xl border-2 transition-all duration-300 ${isSelected
                                             ? 'bg-primary/5 border-primary text-primary'
-                                            : 'bg-white dark:bg-gray-800 border-gray-100 dark:border-gray-700 text-gray-400 hover:border-gray-200 dark:hover:border-gray-600'
+                                            : 'bg-white  border-gray-100  text-gray-400 hover:border-gray-200 '
                                             }`}
                                     >
-                                        <div className={`w-8 h-8 rounded-lg flex items-center justify-center mb-1.5 transition-colors ${isSelected ? 'bg-primary/10' : 'bg-gray-50 dark:bg-gray-700'
+                                        <div className={`w-8 h-8 rounded-lg flex items-center justify-center mb-1.5 transition-colors ${isSelected ? 'bg-primary/10' : 'bg-gray-50 '
                                             }`}>
                                             {p.id === 'TIKTOK' && <FolderPlus className="w-4 h-4" />}
                                             {p.id === 'YOUTUBE' && <FolderPlus className="w-4 h-4" />}
                                             {p.id === 'LINKEDIN' && <FolderPlus className="w-4 h-4" />}
+                                            {p.id === 'FACEBOOK' && <FolderPlus className="w-4 h-4" />}
                                         </div>
                                         <span className="text-[10px] font-bold uppercase tracking-wider">{p.label}</span>
                                     </button>
@@ -207,7 +209,7 @@ const CreateProjectModal = ({ isOpen, onClose, onSubmit }: CreateProjectModalPro
 
                     {/* Project Description (Optional) */}
                     <div>
-                        <label htmlFor="project-description" className="block text-sm font-semibold text-gray-700 dark:text-gray-300 mb-2">
+                        <label htmlFor="project-description" className="block text-sm font-semibold text-gray-700  mb-2">
                             {t('projects.modal.create.descLabel')} <span className="text-gray-400 font-normal">{t('projects.modal.create.descOptional')}</span>
                         </label>
                         <textarea
@@ -217,13 +219,13 @@ const CreateProjectModal = ({ isOpen, onClose, onSubmit }: CreateProjectModalPro
                             placeholder={t('projects.modal.create.descPlaceholder')}
                             rows={3}
                             disabled={isSubmitting}
-                            className="w-full px-4 py-3 bg-white dark:bg-gray-800 border border-gray-200 dark:border-gray-700 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-primary/20 focus:border-primary dark:text-white transition-all resize-none disabled:bg-gray-50 dark:disabled:bg-gray-850 disabled:cursor-not-allowed"
+                            className="w-full px-4 py-3 bg-white  border border-gray-200  rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-primary/20 focus:border-primary  transition-all resize-none disabled:bg-gray-50  disabled:cursor-not-allowed"
                         />
                     </div>
 
                     {/* Error Message */}
                     {error && (
-                        <div className="bg-red-50 dark:bg-red-900/20 border border-red-200 dark:border-red-800/30 text-red-600 dark:text-red-400 px-4 py-3 rounded-lg text-sm animate-shake">
+                        <div className="bg-red-50  border border-red-200  text-red-600  px-4 py-3 rounded-lg text-sm animate-shake">
                             {error}
                         </div>
                     )}
@@ -234,7 +236,7 @@ const CreateProjectModal = ({ isOpen, onClose, onSubmit }: CreateProjectModalPro
                             type="button"
                             onClick={handleClose}
                             disabled={isSubmitting}
-                            className="flex-1 px-4 py-3 border border-gray-200 dark:border-gray-700 text-gray-700 dark:text-gray-400 font-semibold rounded-xl hover:bg-gray-50 dark:hover:bg-gray-800 transition-all duration-200 disabled:opacity-50 disabled:cursor-not-allowed"
+                            className="flex-1 px-4 py-3 border border-gray-200  text-gray-700  font-semibold rounded-xl hover:bg-gray-50  transition-all duration-200 disabled:opacity-50 disabled:cursor-not-allowed"
                         >
                             {t('common.cancel')}
                         </button>

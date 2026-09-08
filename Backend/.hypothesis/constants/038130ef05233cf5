@@ -1,0 +1,4 @@
+# file: /home/delta/Stage/projet/CamerFlow/CamerFlowVideo/Backend/app/core/config.py
+# hypothesis_version: 6.167.1
+
+['.env', '/api/v1', '1.0.0', 'Africa/Douala', 'CamerFlowVideo API', 'HS256', 'OPENAI', 'ignore', 'mistral', 'utf-8']

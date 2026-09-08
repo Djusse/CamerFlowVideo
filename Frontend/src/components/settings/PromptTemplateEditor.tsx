@@ -62,7 +62,7 @@ function HighlightedPreview({ text }: { text: string }) {
     parts.push(
       <mark
         key={match.index}
-        className="bg-yellow-200 dark:bg-yellow-700/50 text-yellow-900 dark:text-yellow-200 rounded px-0.5 font-mono text-sm"
+        className="bg-yellow-200  text-yellow-900  rounded px-0.5 font-mono text-sm"
         aria-label={`Variable: ${match[1]}`}
       >
         {match[0]}
@@ -224,16 +224,16 @@ export default function PromptTemplateEditor() {
   const isModified = selected && editBody !== selected.body;
 
   return (
-    <div className="bg-white dark:bg-gray-900 rounded-xl border border-gray-200 dark:border-gray-800 shadow-sm">
+    <div className="bg-white  rounded-xl border border-gray-200  shadow-sm">
       {/* Header */}
-      <div className="p-6 border-b border-gray-100 dark:border-gray-800">
+      <div className="p-6 border-b border-gray-100 ">
         <div className="flex items-center gap-3">
-          <div className="w-10 h-10 bg-indigo-100 dark:bg-indigo-900/30 rounded-lg flex items-center justify-center">
-            <FileText className="w-5 h-5 text-indigo-600 dark:text-indigo-400" />
+          <div className="w-10 h-10 bg-indigo-100  rounded-lg flex items-center justify-center">
+            <FileText className="w-5 h-5 text-indigo-600 " />
           </div>
           <div>
-            <h2 className="text-lg font-semibold text-gray-900 dark:text-white">Templates de prompts</h2>
-            <p className="text-sm text-gray-500 dark:text-gray-400">Personnalisez les prompts envoyés à l'IA pour chaque type de contenu</p>
+            <h2 className="text-lg font-semibold text-gray-900 ">Templates de prompts</h2>
+            <p className="text-sm text-gray-500 ">Personnalisez les prompts envoyés à l'IA pour chaque type de contenu</p>
           </div>
         </div>
       </div>
@@ -245,7 +245,7 @@ export default function PromptTemplateEditor() {
             <span className="ml-2 text-sm text-gray-500">Chargement des templates...</span>
           </div>
         ) : error ? (
-          <div className="text-center py-8 text-red-600 dark:text-red-400" role="alert">{error}</div>
+          <div className="text-center py-8 text-red-600 " role="alert">{error}</div>
         ) : (
           <div className="flex flex-col lg:flex-row gap-6">
 
@@ -259,7 +259,7 @@ export default function PromptTemplateEditor() {
                     id="filter-category"
                     value={filterCategory}
                     onChange={e => setFilterCategory(e.target.value)}
-                    className="text-xs px-2 py-1.5 border border-gray-200 dark:border-gray-700 rounded-lg bg-white dark:bg-gray-800 text-gray-700 dark:text-gray-300 focus:ring-2 focus:ring-indigo-500/20"
+                    className="text-xs px-2 py-1.5 border border-gray-200  rounded-lg bg-white  text-gray-700  focus:ring-2 focus:ring-indigo-500/20"
                     aria-label="Filtrer par catégorie"
                   >
                     <option value="all">Toutes catégories</option>
@@ -274,7 +274,7 @@ export default function PromptTemplateEditor() {
                     id="filter-platform"
                     value={filterPlatform}
                     onChange={e => setFilterPlatform(e.target.value)}
-                    className="text-xs px-2 py-1.5 border border-gray-200 dark:border-gray-700 rounded-lg bg-white dark:bg-gray-800 text-gray-700 dark:text-gray-300 focus:ring-2 focus:ring-indigo-500/20"
+                    className="text-xs px-2 py-1.5 border border-gray-200  rounded-lg bg-white  text-gray-700  focus:ring-2 focus:ring-indigo-500/20"
                     aria-label="Filtrer par plateforme"
                   >
                     <option value="all">Toutes plateformes</option>
@@ -289,7 +289,7 @@ export default function PromptTemplateEditor() {
                     id="filter-content-type"
                     value={filterContentType}
                     onChange={e => setFilterContentType(e.target.value)}
-                    className="text-xs px-2 py-1.5 border border-gray-200 dark:border-gray-700 rounded-lg bg-white dark:bg-gray-800 text-gray-700 dark:text-gray-300 focus:ring-2 focus:ring-indigo-500/20"
+                    className="text-xs px-2 py-1.5 border border-gray-200  rounded-lg bg-white  text-gray-700  focus:ring-2 focus:ring-indigo-500/20"
                     aria-label="Filtrer par type de contenu"
                   >
                     <option value="all">Tous types contenu</option>
@@ -304,7 +304,7 @@ export default function PromptTemplateEditor() {
                     id="filter-publication-type"
                     value={filterPublicationType}
                     onChange={e => setFilterPublicationType(e.target.value)}
-                    className="text-xs px-2 py-1.5 border border-gray-200 dark:border-gray-700 rounded-lg bg-white dark:bg-gray-800 text-gray-700 dark:text-gray-300 focus:ring-2 focus:ring-indigo-500/20"
+                    className="text-xs px-2 py-1.5 border border-gray-200  rounded-lg bg-white  text-gray-700  focus:ring-2 focus:ring-indigo-500/20"
                     aria-label="Filtrer par type de publication"
                   >
                     <option value="all">Tous types publication</option>
@@ -327,8 +327,8 @@ export default function PromptTemplateEditor() {
                         onClick={() => handleSelect(t.id)}
                         className={`w-full text-left px-3 py-2.5 rounded-lg flex items-center gap-2 transition-colors text-sm group ${
                           selectedId === t.id
-                            ? 'bg-indigo-50 dark:bg-indigo-900/20 text-indigo-700 dark:text-indigo-300 font-medium'
-                            : 'hover:bg-gray-50 dark:hover:bg-gray-800 text-gray-700 dark:text-gray-300'
+                            ? 'bg-indigo-50  text-indigo-700  font-medium'
+                            : 'hover:bg-gray-50  text-gray-700 '
                         }`}
                         aria-pressed={selectedId === t.id}
                         aria-label={`Sélectionner le template: ${t.name}`}
@@ -349,8 +349,8 @@ export default function PromptTemplateEditor() {
             {selected ? (
               <div className="flex-1 space-y-4">
                 {/* Template info */}
-                <div className="flex items-center gap-2 text-sm text-gray-500 dark:text-gray-400 flex-wrap">
-                  <span className="font-medium text-gray-700 dark:text-gray-200">{selected.name}</span>
+                <div className="flex items-center gap-2 text-sm text-gray-500  flex-wrap">
+                  <span className="font-medium text-gray-700 ">{selected.name}</span>
                   <span>·</span>
                   <span>{CATEGORY_LABELS[selected.category] ?? selected.category}</span>
                   <span>·</span>
@@ -362,7 +362,7 @@ export default function PromptTemplateEditor() {
 
                 {/* Textarea */}
                 <div>
-                  <label htmlFor="template-body" className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1.5">
+                  <label htmlFor="template-body" className="block text-sm font-medium text-gray-700  mb-1.5">
                     Corps du template
                   </label>
                   <textarea
@@ -370,7 +370,7 @@ export default function PromptTemplateEditor() {
                     value={editBody}
                     onChange={e => setEditBody(e.target.value)}
                     rows={14}
-                    className="w-full px-3 py-2.5 border border-gray-200 dark:border-gray-700 rounded-lg font-mono text-sm bg-white dark:bg-gray-800 text-gray-900 dark:text-white focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-400 resize-y"
+                    className="w-full px-3 py-2.5 border border-gray-200  rounded-lg font-mono text-sm bg-white  text-gray-900  focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-400 resize-y"
                     aria-label="Corps du template de prompt"
                     aria-describedby="template-vars-hint"
                     spellCheck={false}
@@ -379,9 +379,9 @@ export default function PromptTemplateEditor() {
 
                 {/* Variable preview */}
                 {editBody && (
-                  <div className="border border-gray-100 dark:border-gray-700 rounded-lg p-3 bg-gray-50 dark:bg-gray-800/50">
-                    <p className="text-xs font-medium text-gray-500 dark:text-gray-400 mb-2">Aperçu avec variables mises en évidence :</p>
-                    <p className="text-sm whitespace-pre-wrap font-mono leading-relaxed text-gray-700 dark:text-gray-300">
+                  <div className="border border-gray-100  rounded-lg p-3 bg-gray-50 ">
+                    <p className="text-xs font-medium text-gray-500  mb-2">Aperçu avec variables mises en évidence :</p>
+                    <p className="text-sm whitespace-pre-wrap font-mono leading-relaxed text-gray-700 ">
                       <HighlightedPreview text={editBody} />
                     </p>
                   </div>
@@ -392,8 +392,8 @@ export default function PromptTemplateEditor() {
                   <div
                     role="alert"
                     className={`px-3 py-2 rounded-lg text-sm ${message.ok
-                      ? 'bg-green-50 dark:bg-green-900/20 text-green-700 dark:text-green-400 border border-green-200 dark:border-green-800/30'
-                      : 'bg-red-50 dark:bg-red-900/20 text-red-700 dark:text-red-400 border border-red-200 dark:border-red-800/30'}`}
+                      ? 'bg-green-50  text-green-700  border border-green-200 '
+                      : 'bg-red-50  text-red-700  border border-red-200 '}`}
                   >
                     {message.text}
                   </div>
@@ -404,7 +404,7 @@ export default function PromptTemplateEditor() {
                   <button
                     onClick={handleSave}
                     disabled={isSaving || isResetting}
-                    className="flex items-center gap-2 px-4 py-2 bg-indigo-600 hover:bg-indigo-700 disabled:bg-indigo-300 dark:disabled:bg-indigo-800 text-white rounded-lg text-sm font-medium transition-colors focus:ring-2 focus:ring-indigo-500 focus:ring-offset-2"
+                    className="flex items-center gap-2 px-4 py-2 bg-indigo-600 hover:bg-indigo-700 disabled:bg-indigo-300  text-white rounded-lg text-sm font-medium transition-colors focus:ring-2 focus:ring-indigo-500 focus:ring-offset-2"
                     aria-label="Sauvegarder le template"
                     aria-disabled={isSaving || isResetting}
                   >
@@ -414,7 +414,7 @@ export default function PromptTemplateEditor() {
                   <button
                     onClick={handleReset}
                     disabled={isSaving || isResetting}
-                    className="flex items-center gap-2 px-4 py-2 bg-gray-100 hover:bg-gray-200 dark:bg-gray-700 dark:hover:bg-gray-600 disabled:opacity-50 text-gray-700 dark:text-gray-200 rounded-lg text-sm font-medium transition-colors focus:ring-2 focus:ring-gray-400 focus:ring-offset-2"
+                    className="flex items-center gap-2 px-4 py-2 bg-gray-100 hover:bg-gray-200   disabled:opacity-50 text-gray-700  rounded-lg text-sm font-medium transition-colors focus:ring-2 focus:ring-gray-400 focus:ring-offset-2"
                     aria-label="Réinitialiser le template à sa valeur par défaut"
                     aria-disabled={isSaving || isResetting}
                   >
@@ -424,22 +424,22 @@ export default function PromptTemplateEditor() {
                 </div>
               </div>
             ) : (
-              <div className="flex-1 flex items-center justify-center text-gray-400 dark:text-gray-600 text-sm py-12">
+              <div className="flex-1 flex items-center justify-center text-gray-400  text-sm py-12">
                 Sélectionnez un template dans la liste pour l'éditer
               </div>
             )}
 
             {/* Variables reference panel */}
             <aside className="lg:w-56 flex-shrink-0" aria-label="Variables disponibles">
-              <div className="bg-gray-50 dark:bg-gray-800 rounded-lg p-3 space-y-2">
-                <p id="template-vars-hint" className="text-xs font-semibold text-gray-600 dark:text-gray-300 uppercase tracking-wide">Variables disponibles</p>
+              <div className="bg-gray-50  rounded-lg p-3 space-y-2">
+                <p id="template-vars-hint" className="text-xs font-semibold text-gray-600  uppercase tracking-wide">Variables disponibles</p>
                 <ul className="space-y-1.5">
                   {AVAILABLE_VARS.map(v => (
                     <li key={v.name} className="group">
-                      <code className="text-xs font-mono text-indigo-600 dark:text-indigo-400 bg-indigo-50 dark:bg-indigo-900/20 px-1 py-0.5 rounded">
+                      <code className="text-xs font-mono text-indigo-600  bg-indigo-50  px-1 py-0.5 rounded">
                         {`{{${v.name}}}`}
                       </code>
-                      <p className="text-xs text-gray-400 dark:text-gray-500 mt-0.5 ml-1">{v.desc}</p>
+                      <p className="text-xs text-gray-400  mt-0.5 ml-1">{v.desc}</p>
                     </li>
                   ))}
                 </ul>

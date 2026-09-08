@@ -1,0 +1,4 @@
+# file: /home/delta/Stage/projet/CamerFlow/CamerFlowVideo/Backend/app/api/v1/endpoints/projects.py
+# hypothesis_version: 6.167.1
+
+[100, 400, 404, 422, '/', '/{project_id}', '/{project_id}/', 'LOGICIEL', 'PORTRAIT_HD', 'Projet non trouvé', 'TIKTOK', 'category', 'script', 'script_id', 'status', 'success', 'terms', 'version', 'video_url']

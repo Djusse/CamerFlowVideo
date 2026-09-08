@@ -125,7 +125,7 @@ const UnifiedComposer = ({ projectId, onUploadSuccess, onSubmitSuccess }: Unifie
     };
 
     return (
-        <div id="thread-bottom-container" className="sticky bottom-0 group/thread-bottom-container relative isolate z-10 w-full basis-auto md:border-transparent md:pt-0 dark:border-white/20 md:dark:border-transparent print:hidden flex flex-col pt-4">
+        <div id="thread-bottom-container" className="sticky bottom-0 group/thread-bottom-container relative isolate z-10 w-full basis-auto md:border-transparent md:pt-0 print:hidden flex flex-col pt-4">
             <div id="thread-bottom">
                 <div className="text-base mx-auto px-4 sm:px-6 max-w-4xl flex-1 mb-4">
                     <form onSubmit={handleSubmit} className="group/composer w-full relative">
@@ -138,13 +138,13 @@ const UnifiedComposer = ({ projectId, onUploadSuccess, onSubmitSuccess }: Unifie
                             accept=".pdf,.docx,.txt"
                         />
 
-                        <div className="bg-white dark:bg-gray-900 rounded-[28px] border border-gray-200 dark:border-gray-800 shadow-[0_10px_40px_-10px_rgba(0,0,0,0.1)] dark:shadow-[0_10px_40px_-10px_rgba(0,0,0,0.3)] p-2.5 transition-all focus-within:ring-2 focus-within:ring-blue-500/10">
+                        <div className="bg-white  rounded-[28px] border border-gray-200  shadow-[0_10px_40px_-10px_rgba(0,0,0,0.1)]  p-2.5 transition-all focus-within:ring-2 focus-within:ring-blue-500/10">
                             <div className="flex items-end gap-2 px-1">
                                 <button
                                     type="button"
                                     onClick={() => fileInputRef.current?.click()}
                                     disabled={isUploading}
-                                    className="p-2.5 rounded-full text-gray-500 hover:bg-gray-100 dark:hover:bg-gray-800 transition-colors disabled:opacity-50"
+                                    className="p-2.5 rounded-full text-gray-500 hover:bg-gray-100  transition-colors disabled:opacity-50"
                                     title={t('composer.addFiles')}
                                 >
                                     {isUploading ? <Loader2 className="w-5 h-5 animate-spin" /> : <Plus className="w-5 h-5" />}
@@ -156,7 +156,7 @@ const UnifiedComposer = ({ projectId, onUploadSuccess, onSubmitSuccess }: Unifie
                                         value={text}
                                         onChange={(e) => setText(e.target.value)}
                                         placeholder={t('projects.create.source.idea.placeholder')}
-                                        className="w-full bg-transparent border-none focus:ring-0 text-gray-900 dark:text-white placeholder-gray-400 py-2 px-2 resize-none max-h-52 overflow-y-auto text-base leading-relaxed"
+                                        className="w-full bg-transparent border-none focus:ring-0 text-gray-900  placeholder-gray-400 py-2 px-2 resize-none max-h-52 overflow-y-auto text-base leading-relaxed"
                                         rows={1}
                                         onKeyDown={(e) => {
                                             if (e.key === 'Enter' && !e.shiftKey) {
@@ -168,7 +168,7 @@ const UnifiedComposer = ({ projectId, onUploadSuccess, onSubmitSuccess }: Unifie
                                 </div>
 
                                 <div className="flex items-center gap-1.5 pb-1 pr-1">
-                                    <div className="flex items-center gap-1 px-2 py-1 text-[10px] font-bold text-gray-400 border border-gray-100 dark:border-gray-800 rounded-lg">
+                                    <div className="flex items-center gap-1 px-2 py-1 text-[10px] font-bold text-gray-400 border border-gray-100  rounded-lg">
                                         {text.length > 0 ? (
                                             /^(http|https):\/\/[^\s]+$/.test(text.trim()) ? (
                                                 <><Globe className="w-3 h-3 text-blue-500" /> URL</>
@@ -184,7 +184,7 @@ const UnifiedComposer = ({ projectId, onUploadSuccess, onSubmitSuccess }: Unifie
                                         type="submit"
                                         disabled={(!text.trim() || isSubmitting)}
                                         className={`h-10 w-10 flex items-center justify-center rounded-full transition-all active:scale-95 shadow-sm ${!text.trim()
-                                            ? 'bg-gray-100 dark:bg-gray-800 text-gray-300 cursor-not-allowed'
+                                            ? 'bg-gray-100  text-gray-300 cursor-not-allowed'
                                             : 'bg-blue-600 text-white hover:bg-blue-700 hover:shadow-md'
                                             }`}
                                     >

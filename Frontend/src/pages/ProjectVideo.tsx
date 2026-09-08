@@ -24,7 +24,10 @@ const ProjectVideo = () => {
     const { state: projectState, refresh: refreshProjectState } = useProjectState(projectId || '');
     
     const [projectName, setProjectName] = useState('');
+    const [projectPlatform, setProjectPlatform] = useState<string | undefined>(undefined);
     const [localActiveVersionId, setLocalActiveVersionId] = useState<string | null>(versionId);
+
+    const isLinkedInProject = projectPlatform?.toUpperCase() === 'LINKEDIN';
 
     // Navigation intelligente - accepter READY ou PUBLISHED
     const videoIsReady = projectState.videoStatus === VideoStatus.READY || 
@@ -45,6 +48,7 @@ const ProjectVideo = () => {
         try {
             const project = await getProject(projectId || '');
             setProjectName(project.name);
+            setProjectPlatform(project.platforms?.[0]);
         } catch (error) {
             console.error('Erreur chargement projet:', error);
         }
@@ -68,7 +72,7 @@ const ProjectVideo = () => {
     };
 
     return (
-        <div className="flex min-h-screen bg-[#F8F9FC] dark:bg-gray-950 transition-colors duration-300">
+        <div className="flex min-h-screen bg-[#F8F9FC]  transition-colors duration-300">
             <Sidebar isCollapsed={isSidebarCollapsed} setIsCollapsed={setIsSidebarCollapsed} />
             
             <main className={`flex-1 p-4 sm:p-8 overflow-y-auto h-screen transition-all duration-300 ease-in-out ${isSidebarCollapsed ? 'ml-16 sm:ml-20' : 'ml-64'}`}>
@@ -77,7 +81,7 @@ const ProjectVideo = () => {
                     <div className="mb-6">
                         <button
                             onClick={() => navigate(`/projects/${projectId}/script`)}
-                            className="flex items-center gap-2 text-gray-600 dark:text-gray-400 hover:text-gray-900 dark:hover:text-white mb-4 transition-colors"
+                            className="flex items-center gap-2 text-gray-600  hover:text-gray-900  mb-4 transition-colors"
                         >
                             <ArrowLeft className="w-4 h-4" />
                             Retour au script
@@ -85,19 +89,21 @@ const ProjectVideo = () => {
                         
                         <div className="flex items-center justify-between">
                             <div>
-                                <h1 className="text-3xl font-bold text-gray-900 dark:text-white">
+                                <h1 className="text-3xl font-bold text-gray-900 ">
                                     {projectName || 'Chargement...'}
                                 </h1>
-                                <p className="text-gray-500 dark:text-gray-400">
-                                    Étape 4/5 : Génération vidéo
+                                <p className="text-gray-500 ">
+                                    {isLinkedInProject
+                                        ? 'Étape 3/3 : Génération du message LinkedIn'
+                                        : 'Étape 4/5 : Génération vidéo'}
                                 </p>
                             </div>
                             <div className="flex items-center gap-2">
                                 {/* Indicateur d'état */}
                                 {projectState.hasVideo && projectState.videoStatus === VideoStatus.READY && (
-                                    <div className="flex items-center gap-2 px-3 py-2 bg-green-50 dark:bg-green-900/20 border border-green-200 dark:border-green-700 rounded-lg">
-                                        <CheckCircle2 className="w-4 h-4 text-green-600 dark:text-green-400" />
-                                        <span className="text-xs font-medium text-green-700 dark:text-green-400">
+                                    <div className="flex items-center gap-2 px-3 py-2 bg-green-50  border border-green-200  rounded-lg">
+                                        <CheckCircle2 className="w-4 h-4 text-green-600 " />
+                                        <span className="text-xs font-medium text-green-700 ">
                                             Vidéo prête
                                         </span>
                                     </div>
@@ -105,7 +111,7 @@ const ProjectVideo = () => {
                                 
                                 <button
                                     onClick={() => navigate(`/projects/${projectId}/script`)}
-                                    className="flex items-center gap-2 px-4 py-2 border border-gray-200 dark:border-gray-700 text-gray-700 dark:text-gray-300 rounded-lg hover:bg-gray-50 dark:hover:bg-gray-800 transition-colors"
+                                    className="flex items-center gap-2 px-4 py-2 border border-gray-200  text-gray-700  rounded-lg hover:bg-gray-50  transition-colors"
                                 >
                                     <ArrowLeft className="w-4 h-4" />
                                     Précédent
@@ -124,38 +130,40 @@ const ProjectVideo = () => {
                     </div>
 
                     {/* Progress Indicator */}
-                    <div className="bg-white dark:bg-gray-900 rounded-2xl border border-gray-100 dark:border-gray-800 p-4 mb-6">
+                    <div className="bg-white  rounded-2xl border border-gray-100  p-4 mb-6">
                         <div className="flex items-center gap-4">
                             <div className="flex items-center gap-2">
-                                <div className="w-8 h-8 bg-green-100 dark:bg-green-900/30 rounded-full flex items-center justify-center">
-                                    <FileText className="w-4 h-4 text-green-600 dark:text-green-400" />
+                                <div className="w-8 h-8 bg-green-100  rounded-full flex items-center justify-center">
+                                    <FileText className="w-4 h-4 text-green-600 " />
                                 </div>
-                                <span className="text-sm font-medium text-gray-900 dark:text-white">Ingestion</span>
+                                <span className="text-sm font-medium text-gray-900 ">Ingestion</span>
                             </div>
-                            <div className="h-px flex-1 bg-gray-200 dark:bg-gray-700"></div>
+                            <div className="h-px flex-1 bg-gray-200 "></div>
                             <div className="flex items-center gap-2">
-                                <div className="w-8 h-8 bg-green-100 dark:bg-green-900/30 rounded-full flex items-center justify-center">
-                                    <CheckCircle2 className="w-4 h-4 text-green-600 dark:text-green-400" />
+                                <div className="w-8 h-8 bg-green-100  rounded-full flex items-center justify-center">
+                                    <CheckCircle2 className="w-4 h-4 text-green-600 " />
                                 </div>
-                                <span className="text-sm font-medium text-gray-900 dark:text-white">Termes</span>
+                                <span className="text-sm font-medium text-gray-900 ">Termes</span>
                             </div>
-                            <div className="h-px flex-1 bg-gray-200 dark:bg-gray-700"></div>
+                            <div className="h-px flex-1 bg-gray-200 "></div>
                             <div className="flex items-center gap-2">
-                                <div className="w-8 h-8 bg-green-100 dark:bg-green-900/30 rounded-full flex items-center justify-center">
-                                    <Sparkles className="w-4 h-4 text-green-600 dark:text-green-400" />
+                                <div className="w-8 h-8 bg-green-100  rounded-full flex items-center justify-center">
+                                    <Sparkles className="w-4 h-4 text-green-600 " />
                                 </div>
-                                <span className="text-sm font-medium text-gray-900 dark:text-white">Script</span>
+                                <span className="text-sm font-medium text-gray-900 ">Script</span>
                             </div>
-                            <div className="h-px flex-1 bg-gray-200 dark:bg-gray-700"></div>
+                            <div className="h-px flex-1 bg-gray-200 "></div>
                             <div className="flex items-center gap-2">
-                                <div className="w-8 h-8 bg-blue-100 dark:bg-blue-900/30 rounded-full flex items-center justify-center">
-                                    <Video className="w-4 h-4 text-blue-600 dark:text-blue-400" />
+                                <div className="w-8 h-8 bg-blue-100  rounded-full flex items-center justify-center">
+                                    <Video className="w-4 h-4 text-blue-600 " />
                                 </div>
-                                <span className="text-sm font-medium text-gray-900 dark:text-white">Vidéo</span>
+                                        <span className="text-sm font-medium text-gray-900 ">
+                                            {isLinkedInProject ? 'Message' : 'Vidéo'}
+                                        </span>
                             </div>
-                            <div className="h-px flex-1 bg-gray-200 dark:bg-gray-700"></div>
+                            <div className="h-px flex-1 bg-gray-200 "></div>
                             <div className="flex items-center gap-2 opacity-50">
-                                <div className="w-8 h-8 bg-gray-100 dark:bg-gray-800 rounded-full flex items-center justify-center">
+                                <div className="w-8 h-8 bg-gray-100  rounded-full flex items-center justify-center">
                                     <span className="text-xs text-gray-500">5</span>
                                 </div>
                                 <span className="text-sm text-gray-500">Publication</span>
@@ -164,11 +172,12 @@ const ProjectVideo = () => {
                     </div>
 
                     {/* Video Preview */}
-                    <div className="bg-white dark:bg-gray-900 rounded-2xl border border-gray-100 dark:border-gray-800">
+                    <div className="bg-white  rounded-2xl border border-gray-100 ">
                         <VideoPreview
                             projectId={projectId || ''}
                             scriptVersionId={localActiveVersionId || undefined}
                             isSidebarCollapsed={isSidebarCollapsed}
+                            initialPlatform={projectPlatform}
                             onNext={handleNext}
                         />
                     </div>

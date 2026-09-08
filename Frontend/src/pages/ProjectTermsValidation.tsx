@@ -209,6 +209,13 @@ const ProjectTermsValidation = () => {
                 category: category,
                 terms: validatedTerms
             });
+
+            // LinkedIn est un message texte dans le Pipeline V2. Ne pas appeler
+            // l'endpoint classique de génération vidéo pour cette plateforme.
+            if (platform.toUpperCase() === 'LINKEDIN') {
+                navigate(`/projects/${projectId}/video`);
+                return;
+            }
             
             // Générer le script
             const res = await generateProjectScript(projectId || '', {
@@ -236,7 +243,7 @@ const ProjectTermsValidation = () => {
     };
 
     return (
-        <div className="flex min-h-screen bg-gradient-to-br from-blue-50 via-white to-purple-50 dark:from-gray-950 dark:via-gray-900 dark:to-gray-950">
+        <div className="flex min-h-screen bg-gradient-to-br from-blue-50 via-white to-purple-50   ">
             <Sidebar isCollapsed={isSidebarCollapsed} setIsCollapsed={setIsSidebarCollapsed} />
             
             <main className={`flex-1 p-4 sm:p-8 overflow-y-auto transition-all duration-300 ${isSidebarCollapsed ? 'ml-16 sm:ml-20' : 'ml-64'}`}>
@@ -245,7 +252,7 @@ const ProjectTermsValidation = () => {
                     <div className="mb-6">
                         <button
                             onClick={() => navigate(`/projects/${projectId}`)}
-                            className="flex items-center gap-2 text-gray-600 dark:text-gray-400 hover:text-gray-900 dark:hover:text-white mb-4 transition-colors"
+                            className="flex items-center gap-2 text-gray-600  hover:text-gray-900  mb-4 transition-colors"
                         >
                             <ArrowLeft className="w-4 h-4" />
                             Retour à l'ingestion
@@ -253,17 +260,17 @@ const ProjectTermsValidation = () => {
                         
                         <div className="flex items-center justify-between">
                             <div>
-                                <h1 className="text-3xl font-bold text-gray-900 dark:text-white">
+                                <h1 className="text-3xl font-bold text-gray-900 ">
                                     {projectName}
                                 </h1>
-                                <p className="text-gray-500 dark:text-gray-400">
+                                <p className="text-gray-500 ">
                                     Étape 2/5 : Validation des termes marketing
                                 </p>
                             </div>
                             <div className="flex items-center gap-2">
                                 <button
                                     onClick={() => navigate(`/projects/${projectId}`)}
-                                    className="flex items-center gap-2 px-4 py-2 border border-gray-200 dark:border-gray-700 text-gray-700 dark:text-gray-300 rounded-lg hover:bg-gray-50 dark:hover:bg-gray-800 transition-colors"
+                                    className="flex items-center gap-2 px-4 py-2 border border-gray-200  text-gray-700  rounded-lg hover:bg-gray-50  transition-colors"
                                 >
                                     <ArrowLeft className="w-4 h-4" />
                                     Précédent
@@ -282,38 +289,38 @@ const ProjectTermsValidation = () => {
                     </div>
 
                     {/* Progress Indicator */}
-                    <div className="bg-white dark:bg-gray-900 rounded-2xl border border-gray-100 dark:border-gray-800 p-4 mb-6">
+                    <div className="bg-white  rounded-2xl border border-gray-100  p-4 mb-6">
                         <div className="flex items-center gap-4">
                             <div className="flex items-center gap-2">
-                                <div className="w-8 h-8 bg-green-100 dark:bg-green-900/30 rounded-full flex items-center justify-center">
-                                    <CheckCircle2 className="w-4 h-4 text-green-600 dark:text-green-400" />
+                                <div className="w-8 h-8 bg-green-100  rounded-full flex items-center justify-center">
+                                    <CheckCircle2 className="w-4 h-4 text-green-600 " />
                                 </div>
-                                <span className="text-sm font-medium text-gray-900 dark:text-white">Ingestion</span>
+                                <span className="text-sm font-medium text-gray-900 ">Ingestion</span>
                             </div>
-                            <div className="h-px flex-1 bg-gray-200 dark:bg-gray-700"></div>
+                            <div className="h-px flex-1 bg-gray-200 "></div>
                             <div className="flex items-center gap-2">
-                                <div className="w-8 h-8 bg-blue-100 dark:bg-blue-900/30 rounded-full flex items-center justify-center">
-                                    <Sparkles className="w-4 h-4 text-blue-600 dark:text-blue-400" />
+                                <div className="w-8 h-8 bg-blue-100  rounded-full flex items-center justify-center">
+                                    <Sparkles className="w-4 h-4 text-blue-600 " />
                                 </div>
-                                <span className="text-sm font-medium text-gray-900 dark:text-white">Termes</span>
+                                <span className="text-sm font-medium text-gray-900 ">Termes</span>
                             </div>
-                            <div className="h-px flex-1 bg-gray-200 dark:bg-gray-700"></div>
+                            <div className="h-px flex-1 bg-gray-200 "></div>
                             <div className="flex items-center gap-2 opacity-50">
-                                <div className="w-8 h-8 bg-gray-100 dark:bg-gray-800 rounded-full flex items-center justify-center">
+                                <div className="w-8 h-8 bg-gray-100  rounded-full flex items-center justify-center">
                                     <span className="text-xs text-gray-500">3</span>
                                 </div>
                                 <span className="text-sm text-gray-500">Script</span>
                             </div>
-                            <div className="h-px flex-1 bg-gray-200 dark:bg-gray-700"></div>
+                            <div className="h-px flex-1 bg-gray-200 "></div>
                             <div className="flex items-center gap-2 opacity-50">
-                                <div className="w-8 h-8 bg-gray-100 dark:bg-gray-800 rounded-full flex items-center justify-center">
+                                <div className="w-8 h-8 bg-gray-100  rounded-full flex items-center justify-center">
                                     <span className="text-xs text-gray-500">4</span>
                                 </div>
                                 <span className="text-sm text-gray-500">Vidéo</span>
                             </div>
-                            <div className="h-px flex-1 bg-gray-200 dark:bg-gray-700"></div>
+                            <div className="h-px flex-1 bg-gray-200 "></div>
                             <div className="flex items-center gap-2 opacity-50">
-                                <div className="w-8 h-8 bg-gray-100 dark:bg-gray-800 rounded-full flex items-center justify-center">
+                                <div className="w-8 h-8 bg-gray-100  rounded-full flex items-center justify-center">
                                     <span className="text-xs text-gray-500">5</span>
                                 </div>
                                 <span className="text-sm text-gray-500">Publication</span>
@@ -325,7 +332,7 @@ const ProjectTermsValidation = () => {
                     {isExtracting && (
                         <div className="text-center py-20">
                             <Loader2 className="w-16 h-16 text-blue-600 animate-spin mx-auto mb-4" />
-                            <p className="text-xl font-semibold text-gray-700 dark:text-gray-300">
+                            <p className="text-xl font-semibold text-gray-700 ">
                                 Extraction des termes marketing par l'IA...
                             </p>
                         </div>
@@ -333,12 +340,12 @@ const ProjectTermsValidation = () => {
 
                     {/* Error */}
                     {error && (
-                        <div className="bg-red-50 dark:bg-red-900/20 border-2 border-red-200 dark:border-red-700 rounded-2xl p-6 mb-8">
+                        <div className="bg-red-50  border-2 border-red-200  rounded-2xl p-6 mb-8">
                             <div className="flex items-start gap-4">
-                                <AlertCircle className="w-6 h-6 text-red-600 dark:text-red-400 flex-shrink-0 mt-1" />
+                                <AlertCircle className="w-6 h-6 text-red-600  flex-shrink-0 mt-1" />
                                 <div>
-                                    <p className="font-semibold text-red-900 dark:text-red-100">Attention</p>
-                                    <p className="text-sm text-red-700 dark:text-red-300">{error}</p>
+                                    <p className="font-semibold text-red-900 ">Attention</p>
+                                    <p className="text-sm text-red-700 ">{error}</p>
                                 </div>
                             </div>
                         </div>
@@ -351,7 +358,7 @@ const ProjectTermsValidation = () => {
                             <div className="mb-8">
                                 <div className="flex items-center gap-3 mb-6">
                                     <div className="w-2 h-2 rounded-full bg-red-500"></div>
-                                    <h2 className="text-2xl font-bold text-gray-900 dark:text-white">
+                                    <h2 className="text-2xl font-bold text-gray-900 ">
                                         Termes Obligatoires
                                     </h2>
                                     <span className="text-xs text-gray-500">(Requis pour la structure du script)</span>
@@ -360,7 +367,7 @@ const ProjectTermsValidation = () => {
                                 <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
                                     {mandatory.map((term, idx) => (
                                         <div key={term.key} className="space-y-2">
-                                            <label className="block text-sm font-bold text-gray-700 dark:text-gray-300">
+                                            <label className="block text-sm font-bold text-gray-700 ">
                                                 {term.label} <span className="text-red-500">*</span>
                                             </label>
                                             <textarea
@@ -368,7 +375,7 @@ const ProjectTermsValidation = () => {
                                                 value={term.value}
                                                 onChange={(e) => handleMandatoryChange(idx, e.target.value)}
                                                 placeholder={term.placeholder}
-                                                className="w-full px-4 py-3 bg-white dark:bg-gray-800 border-2 border-gray-200 dark:border-gray-700 rounded-xl text-gray-900 dark:text-white focus:ring-4 focus:ring-blue-500/20 focus:border-blue-500 outline-none transition-all resize-y"
+                                                className="w-full px-4 py-3 bg-white  border-2 border-gray-200  rounded-xl text-gray-900  focus:ring-4 focus:ring-blue-500/20 focus:border-blue-500 outline-none transition-all resize-y"
                                             />
                                         </div>
                                     ))}
@@ -380,7 +387,7 @@ const ProjectTermsValidation = () => {
                                 <div className="mb-8">
                                     <div className="flex items-center gap-3 mb-6">
                                         <div className="w-2 h-2 rounded-full bg-amber-400"></div>
-                                        <h2 className="text-2xl font-bold text-gray-900 dark:text-white">
+                                        <h2 className="text-2xl font-bold text-gray-900 ">
                                             Termes Optionnels
                                         </h2>
                                         <span className="text-xs text-gray-500">(Enrichissent le script)</span>
@@ -389,7 +396,7 @@ const ProjectTermsValidation = () => {
                                     <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
                                         {optional.map((term, idx) => (
                                             <div key={term.key} className="space-y-2">
-                                                <label className="block text-sm font-bold text-gray-700 dark:text-gray-300">
+                                                <label className="block text-sm font-bold text-gray-700 ">
                                                     {term.label}
                                                 </label>
                                                 <textarea
@@ -397,7 +404,7 @@ const ProjectTermsValidation = () => {
                                                     value={term.value}
                                                     onChange={(e) => handleOptionalChange(idx, e.target.value)}
                                                     placeholder={term.placeholder}
-                                                    className="w-full px-4 py-3 bg-white dark:bg-gray-800 border border-gray-200 dark:border-gray-700 rounded-xl text-gray-900 dark:text-white focus:ring-2 focus:ring-amber-500/20 focus:border-amber-500 outline-none transition-all resize-y"
+                                                    className="w-full px-4 py-3 bg-white  border border-gray-200  rounded-xl text-gray-900  focus:ring-2 focus:ring-amber-500/20 focus:border-amber-500 outline-none transition-all resize-y"
                                                 />
                                             </div>
                                         ))}
@@ -406,9 +413,9 @@ const ProjectTermsValidation = () => {
                             )}
 
                             {/* Actions */}
-                            <div className="bg-white dark:bg-gray-900 rounded-2xl border-2 border-gray-200 dark:border-gray-800 p-6 shadow-xl mt-8">
+                            <div className="bg-white  rounded-2xl border-2 border-gray-200  p-6 shadow-xl mt-8">
                                 <div className="flex items-center justify-between">
-                                    <p className="text-sm text-gray-600 dark:text-gray-400">
+                                    <p className="text-sm text-gray-600 ">
                                         Vérifiez et modifiez les termes avant de générer le script
                                     </p>
                                     

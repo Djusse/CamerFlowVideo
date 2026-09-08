@@ -224,7 +224,7 @@ const ProjectTerms = () => {
     };
 
     return (
-        <div className="flex min-h-screen bg-gradient-to-br from-blue-50 via-white to-purple-50 dark:from-gray-950 dark:via-gray-900 dark:to-gray-950 transition-colors duration-300">
+        <div className="flex min-h-screen bg-gradient-to-br from-blue-50 via-white to-purple-50    transition-colors duration-300">
             <Sidebar isCollapsed={isSidebarCollapsed} setIsCollapsed={setIsSidebarCollapsed} />
             
             <main className={`flex-1 p-4 sm:p-8 overflow-y-auto h-screen transition-all duration-300 ease-in-out ${isSidebarCollapsed ? 'ml-16 sm:ml-20' : 'ml-64'}`}>
@@ -236,13 +236,13 @@ const ProjectTerms = () => {
                                 <Loader2 className="w-20 h-20 text-blue-600 animate-spin" />
                                 <Sparkles className="w-8 h-8 text-purple-600 absolute top-0 right-0 animate-pulse" />
                             </div>
-                            <h2 className="text-3xl font-black text-gray-900 dark:text-white mb-3">
+                            <h2 className="text-3xl font-black text-gray-900  mb-3">
                                 {projectName}
                             </h2>
-                            <p className="text-xl font-semibold text-gray-600 dark:text-gray-400 mb-2">
+                            <p className="text-xl font-semibold text-gray-600  mb-2">
                                 Extraction des termes marketing
                             </p>
-                            <p className="text-gray-500 dark:text-gray-500">
+                            <p className="text-gray-500 ">
                                 L'IA analyse vos documents...
                             </p>
                         </div>

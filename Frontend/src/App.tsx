@@ -2,7 +2,7 @@
  * Composant principal App - Gestion du routage et des providers globaux
  * 
  * Ce fichier est le cœur de l'application React qui :
- * 1. Configure les providers globaux (Auth, Language, Theme)
+ * 1. Configure les providers globaux (Auth, Language)
  * 2. Définit toutes les routes de l'application avec leur protection
  * 3. Implémente la logique de navigation et de sécurité
  * 
@@ -28,7 +28,6 @@ import PublicRoute from './components/PublicRoute';
 // Import des providers globaux
 import { AuthProvider } from './context/AuthContext';
 import { LanguageProvider } from './context/LanguageContext';
-import { ThemeProvider } from './context/ThemeContext';
 
 import './App.css';
 
@@ -68,18 +67,16 @@ import PrivacyPolicy from './pages/PrivacyPolicy';
  * Composant App principal
  * 
  * Structure des providers (du plus externe au plus interne) :
- * 1. ThemeProvider : Gestion du thème clair/sombre
- * 2. LanguageProvider : Gestion de l'internationalisation (FR/EN)
- * 3. AuthProvider : Gestion de l'authentification et de l'état utilisateur
- * 4. Router : Gestion de la navigation et des routes
+ * 1. LanguageProvider : Gestion de l'internationalisation (FR/EN)
+ * 2. AuthProvider : Gestion de l'authentification et de l'état utilisateur
+ * 3. Router : Gestion de la navigation et des routes
  */
 function App() {
   return (
-    <ThemeProvider>
-      <LanguageProvider>
-        <AuthProvider>
-          <Router>
-            <Routes>
+    <LanguageProvider>
+      <AuthProvider>
+        <Router>
+          <Routes>
               {/* 
                 Routes publiques conditionnelles
                 Accessibles UNIQUEMENT si l'utilisateur n'est PAS connecté
@@ -141,11 +138,10 @@ function App() {
                 Redirige vers le dashboard (puis vers login si non authentifié)
               */}
               <Route path="/" element={<Navigate to="/dashboard" replace />} />
-            </Routes>
-          </Router>
-        </AuthProvider>
-      </LanguageProvider>
-    </ThemeProvider>
+          </Routes>
+        </Router>
+      </AuthProvider>
+    </LanguageProvider>
   );
 }
 

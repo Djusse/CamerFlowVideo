@@ -239,10 +239,10 @@ const ScriptEditor: React.FC<ScriptEditorProps> = ({
         return (
             <div className="flex flex-col items-center justify-center min-h-[400px] gap-4">
                 <div className="relative">
-                    <div className="w-12 h-12 border-4 border-blue-100 dark:border-blue-900 rounded-full" />
+                    <div className="w-12 h-12 border-4 border-blue-100  rounded-full" />
                     <div className="absolute top-0 left-0 w-12 h-12 border-4 border-blue-500 border-t-transparent rounded-full animate-spin" />
                 </div>
-                <p className="text-gray-500 dark:text-gray-400 font-medium animate-pulse">Chargement du script...</p>
+                <p className="text-gray-500  font-medium animate-pulse">Chargement du script...</p>
             </div>
         );
     }
@@ -275,29 +275,29 @@ const ScriptEditor: React.FC<ScriptEditorProps> = ({
                 <header className="flex flex-col sm:flex-row sm:items-end justify-between gap-6">
                     <div className="space-y-1">
                         <div className="flex items-center gap-3">
-                            <h2 className="text-3xl font-extrabold tracking-tight text-gray-900 dark:text-white">Éditeur de Script</h2>
+                            <h2 className="text-3xl font-extrabold tracking-tight text-gray-900 ">Éditeur de Script</h2>
                             <Link
                                 to={`/projects/${projectId}/history`}
-                                className="p-2 text-gray-400 hover:text-blue-500 hover:bg-blue-50 dark:hover:bg-blue-900/20 rounded-xl transition-all duration-300"
+                                className="p-2 text-gray-400 hover:text-blue-500 hover:bg-blue-50  rounded-xl transition-all duration-300"
                                 title="Historique des versions"
                             >
                                 <History className="w-6 h-6" />
                             </Link>
                         </div>
-                        <p className="text-gray-500 dark:text-gray-400 text-sm max-w-md">
+                        <p className="text-gray-500  text-sm max-w-md">
                             Révisez et personnalisez chaque scène de votre script pour un résultat parfait.
                         </p>
                     </div>
 
                     {variants.length > 0 && (
-                        <div className="bg-gray-100/50 dark:bg-gray-800/50 p-1 rounded-2xl border border-gray-200/50 dark:border-gray-700/50 backdrop-blur-sm flex items-center gap-1">
+                        <div className="bg-gray-100/50  p-1 rounded-2xl border border-gray-200/50  backdrop-blur-sm flex items-center gap-1">
                             {variants.map((v, idx) => (
                                 <button
                                     key={v.id}
                                     onClick={() => setCurrentVersionId(v.id)}
                                     className={`px-4 py-2 rounded-xl text-sm font-bold transition-all duration-300 ${currentVersionId === v.id
-                                        ? 'bg-white dark:bg-gray-700 text-blue-600 dark:text-blue-400 shadow-md shadow-blue-500/10'
-                                        : 'text-gray-500 hover:text-gray-700 dark:hover:text-gray-200'
+                                        ? 'bg-white  text-blue-600  shadow-md shadow-blue-500/10'
+                                        : 'text-gray-500 hover:text-gray-700 '
                                         }`}
                                 >
                                     Concept {idx + 1}
@@ -309,12 +309,12 @@ const ScriptEditor: React.FC<ScriptEditorProps> = ({
 
                 <main className="space-y-8">
                     {scenes.length === 0 ? (
-                        <div className="text-center py-24 bg-white dark:bg-gray-900 rounded-[2.5rem] border border-dashed border-gray-200 dark:border-gray-800 shadow-sm">
-                            <div className="bg-blue-50 dark:bg-blue-900/20 w-16 h-16 rounded-2xl flex items-center justify-center mx-auto mb-6">
-                                <Sparkles className="w-8 h-8 text-blue-600 dark:text-blue-400" />
+                        <div className="text-center py-24 bg-white  rounded-[2.5rem] border border-dashed border-gray-200  shadow-sm">
+                            <div className="bg-blue-50  w-16 h-16 rounded-2xl flex items-center justify-center mx-auto mb-6">
+                                <Sparkles className="w-8 h-8 text-blue-600 " />
                             </div>
-                            <h3 className="text-xl font-bold text-gray-900 dark:text-white mb-2">Aucun script disponible</h3>
-                            <p className="text-gray-500 dark:text-gray-400 mb-8 max-w-xs mx-auto">
+                            <h3 className="text-xl font-bold text-gray-900  mb-2">Aucun script disponible</h3>
+                            <p className="text-gray-500  mb-8 max-w-xs mx-auto">
                                 Donnez vie à vos idées en générant une proposition de script détaillée.
                             </p>
                             <button
@@ -331,8 +331,8 @@ const ScriptEditor: React.FC<ScriptEditorProps> = ({
                             {scenes.map((scene, idx) => (
                                 <div key={scene.id} className="relative group">
                                     <div className="absolute -left-12 top-8 hidden xl:flex flex-col items-center gap-2 opacity-20 group-hover:opacity-100 transition-opacity">
-                                        <span className="text-2xl font-black text-blue-600 dark:text-blue-400">0{idx + 1}</span>
-                                        <div className="w-0.5 h-16 bg-gradient-to-b from-blue-600 dark:from-blue-400 to-transparent" />
+                                        <span className="text-2xl font-black text-blue-600 ">0{idx + 1}</span>
+                                        <div className="w-0.5 h-16 bg-gradient-to-b from-blue-600  to-transparent" />
                                     </div>
                                     <SceneCard
                                         scene={scene}

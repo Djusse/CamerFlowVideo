@@ -1,0 +1,4 @@
+# file: /home/delta/Stage/projet/CamerFlow/CamerFlowVideo/Backend/app/core/minio_client.py
+# hypothesis_version: 6.167.1
+
+[3600, '://', 'MINIO_ACCESS_KEY', 'MINIO_BUCKET', 'MINIO_ENDPOINT', 'MINIO_REGION', 'MINIO_SECRET_KEY', 'MINIO_SECURE', 'false', 'http', 'https', 'localhost:9000', 'minioadmin', 'minioadmin123', 'true', 'us-east-1', 'videos']

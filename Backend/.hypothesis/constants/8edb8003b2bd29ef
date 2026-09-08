@@ -1,0 +1,4 @@
+# file: /home/delta/Stage/projet/CamerFlow/CamerFlowVideo/Backend/app/models/user.py
+# hypothesis_version: 6.167.1
+
+[255, 'Project', 'RefreshToken', 'VideoSettings', 'all, delete-orphan', 'owner', 'user', 'users']

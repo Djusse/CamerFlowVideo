@@ -1,0 +1,4 @@
+# file: /home/delta/Stage/projet/CamerFlow/CamerFlowVideo/Backend/app/models/video_settings.py
+# hypothesis_version: 6.167.1
+
+['User', 'medium', 'users.id', 'video_settings']

@@ -73,7 +73,7 @@ const SocialConnections: React.FC = () => {
     return (
       <div className="flex items-center justify-center py-12">
         <RefreshCw className="w-6 h-6 animate-spin text-blue-500 mr-2" />
-        <span className="text-gray-600 dark:text-gray-400">Chargement des connexions...</span>
+        <span className="text-gray-600 ">Chargement des connexions...</span>
       </div>
     );
   }
@@ -86,10 +86,10 @@ const SocialConnections: React.FC = () => {
     return (
       <div className="flex flex-col items-center justify-center py-12 text-center">
         <XCircle className="w-12 h-12 text-red-500 mb-4" />
-        <h3 className="text-lg font-semibold text-gray-900 dark:text-white mb-2">
+        <h3 className="text-lg font-semibold text-gray-900  mb-2">
           Erreur de chargement
         </h3>
-        <p className="text-gray-600 dark:text-gray-400 mb-4">{error}</p>
+        <p className="text-gray-600  mb-4">{error}</p>
         <Button onClick={loadConnections} variant="secondary">
           Réessayer
         </Button>
@@ -208,10 +208,10 @@ const SocialConnections: React.FC = () => {
     <div className="space-y-6">
       <div className="flex items-center justify-between">
         <div>
-          <h3 className="text-lg font-semibold text-gray-900 dark:text-white">
+          <h3 className="text-lg font-semibold text-gray-900 ">
             Connexions Sociales
           </h3>
-          <p className="text-sm text-gray-500 dark:text-gray-400">
+          <p className="text-sm text-gray-500 ">
             Connectez vos comptes pour publier directement vos vidéos
           </p>
         </div>
@@ -227,10 +227,10 @@ const SocialConnections: React.FC = () => {
       </div>
 
       {error && (
-        <div className="bg-red-50 dark:bg-red-900/20 border border-red-200 dark:border-red-800 rounded-lg p-4">
+        <div className="bg-red-50  border border-red-200  rounded-lg p-4">
           <div className="flex items-center gap-2">
             <XCircle className="w-5 h-5 text-red-500" />
-            <span className="text-sm text-red-700 dark:text-red-300">{error}</span>
+            <span className="text-sm text-red-700 ">{error}</span>
           </div>
         </div>
       )}
@@ -244,7 +244,7 @@ const SocialConnections: React.FC = () => {
           return (
             <div
               key={provider}
-              className="border border-gray-200 dark:border-gray-700 rounded-lg p-6 hover:shadow-lg transition-shadow"
+              className="border border-gray-200  rounded-lg p-6 hover:shadow-lg transition-shadow"
             >
               <div className="flex items-start justify-between">
                 <div className="flex items-start gap-4">
@@ -253,28 +253,28 @@ const SocialConnections: React.FC = () => {
                   </div>
                   <div className="flex-1">
                     <div className="flex items-center gap-2 mb-1">
-                      <h4 className="font-semibold text-gray-900 dark:text-white">
+                      <h4 className="font-semibold text-gray-900 ">
                         {providerInfo.name}
                       </h4>
                       {isConnected ? (
-                        <span className="inline-flex items-center px-2 py-1 text-xs font-medium rounded-full bg-green-100 dark:bg-green-900/20 text-green-600 dark:text-green-400">
+                        <span className="inline-flex items-center px-2 py-1 text-xs font-medium rounded-full bg-green-100  text-green-600 ">
                           <CheckCircle className="w-3 h-3 mr-1" />
                           Connecté
                         </span>
                       ) : (
-                        <span className="inline-flex items-center px-2 py-1 text-xs font-medium rounded-full bg-gray-100 dark:bg-gray-800 text-gray-600 dark:text-gray-300">
+                        <span className="inline-flex items-center px-2 py-1 text-xs font-medium rounded-full bg-gray-100  text-gray-600 ">
                           Non connecté
                         </span>
                       )}
                     </div>
-                    <p className="text-sm text-gray-600 dark:text-gray-400 mb-2">
+                    <p className="text-sm text-gray-600  mb-2">
                       {providerInfo.description}
                     </p>
                     <div className="flex flex-wrap gap-1">
                       {providerInfo.features.map((feature, index) => (
                         <span
                           key={index}
-                          className="inline-flex items-center px-2 py-1 text-xs bg-gray-50 dark:bg-gray-800 text-gray-600 dark:text-gray-300 rounded"
+                          className="inline-flex items-center px-2 py-1 text-xs bg-gray-50  text-gray-600  rounded"
                         >
                           {feature}
                         </span>
@@ -288,7 +288,7 @@ const SocialConnections: React.FC = () => {
                     <Button
                       onClick={() => handleDisconnect(provider)}
                       variant="secondary"
-                      className="text-red-600 border-red-200 hover:bg-red-50 dark:text-red-400 dark:border-red-800 dark:hover:bg-red-900/20 w-auto mt-0"
+                      className="text-red-600 border-red-200 hover:bg-red-50    w-auto mt-0"
                     >
                       <XCircle className="w-4 h-4 mr-1" />
                       Déconnecter
@@ -306,8 +306,8 @@ const SocialConnections: React.FC = () => {
               </div>
 
               {isConnected && (
-                <div className="mt-4 pt-4 border-t border-gray-200 dark:border-gray-700">
-                  <div className="text-xs text-gray-500 dark:text-gray-400">
+                <div className="mt-4 pt-4 border-t border-gray-200 ">
+                  <div className="text-xs text-gray-500 ">
                     <div className="flex items-center justify-between">
                       <span>Statut: {connections.find(c => c.provider === provider)?.connection_status}</span>
                       <span>Connecté le: {new Date(connections.find(c => c.provider === provider)?.created_at || '').toLocaleDateString()}</span>
@@ -320,14 +320,14 @@ const SocialConnections: React.FC = () => {
         })}
       </div>
 
-      <div className="bg-blue-50 dark:bg-blue-900/20 border border-blue-200 dark:border-blue-800 rounded-lg p-4">
+      <div className="bg-blue-50  border border-blue-200  rounded-lg p-4">
         <div className="flex items-start gap-3">
-          <Shield className="w-5 h-5 text-blue-600 dark:text-blue-400 mt-0.5" />
+          <Shield className="w-5 h-5 text-blue-600  mt-0.5" />
           <div className="flex-1">
-            <h4 className="text-sm font-medium text-blue-900 dark:text-blue-100 mb-1">
+            <h4 className="text-sm font-medium text-blue-900  mb-1">
               Sécurité OAuth 2.0
             </h4>
-            <p className="text-xs text-blue-700 dark:text-blue-300">
+            <p className="text-xs text-blue-700 ">
               Vos identifiants sont chiffrés et stockés de manière sécurisée.
               Nous utilisons le protocole OAuth 2.0 avec PKCE pour garantir la sécurité de vos connexions.
             </p>
@@ -338,27 +338,27 @@ const SocialConnections: React.FC = () => {
       {/* Modal de confirmation de déconnexion */}
       {disconnectModal && (
         <div className="fixed inset-0 bg-black/50 backdrop-blur-sm z-50 flex items-center justify-center p-4 animate-fadeIn">
-          <div className="bg-white dark:bg-gray-900 rounded-2xl shadow-xl w-full max-w-md p-6 border border-gray-100 dark:border-gray-800">
+          <div className="bg-white  rounded-2xl shadow-xl w-full max-w-md p-6 border border-gray-100 ">
             <div className="flex items-center gap-3 mb-4">
-              <div className="w-10 h-10 bg-red-100 dark:bg-red-900/20 rounded-full flex items-center justify-center">
-                <XCircle className="w-5 h-5 text-red-600 dark:text-red-400" />
+              <div className="w-10 h-10 bg-red-100  rounded-full flex items-center justify-center">
+                <XCircle className="w-5 h-5 text-red-600 " />
               </div>
               <div>
-                <h3 className="text-lg font-bold text-gray-900 dark:text-white">
+                <h3 className="text-lg font-bold text-gray-900 ">
                   Déconnexion de {disconnectModal.providerName}
                 </h3>
-                <p className="text-sm text-gray-500 dark:text-gray-400">
+                <p className="text-sm text-gray-500 ">
                   Cette action révoquera l'accès à votre compte
                 </p>
               </div>
             </div>
 
-            <div className="bg-amber-50 dark:bg-amber-900/20 border border-amber-200 dark:border-amber-800 rounded-lg p-3 mb-6">
+            <div className="bg-amber-50  border border-amber-200  rounded-lg p-3 mb-6">
               <div className="flex items-start gap-2">
-                <div className="w-4 h-4 text-amber-600 dark:text-amber-400 mt-0.5">⚠️</div>
-                <div className="text-sm text-amber-800 dark:text-amber-200">
+                <div className="w-4 h-4 text-amber-600  mt-0.5">⚠️</div>
+                <div className="text-sm text-amber-800 ">
                   <p className="font-medium mb-1">Conséquences de la déconnexion :</p>
-                  <ul className="list-disc list-inside space-y-1 text-amber-700 dark:text-amber-300">
+                  <ul className="list-disc list-inside space-y-1 text-amber-700 ">
                     <li>Plus de publication directe depuis CamerFlowVideo</li>
                     <li>Les publications planifiées pourraient être affectées</li>
                     <li>Vous devrez reconnecter votre compte pour republier</li>
@@ -370,7 +370,7 @@ const SocialConnections: React.FC = () => {
             <div className="flex justify-end gap-3">
               <button
                 onClick={() => setDisconnectModal(null)}
-                className="px-4 py-2 text-sm font-bold text-gray-600 dark:text-gray-400 hover:bg-gray-50 dark:hover:bg-gray-800 rounded-xl transition-all"
+                className="px-4 py-2 text-sm font-bold text-gray-600  hover:bg-gray-50  rounded-xl transition-all"
                 disabled={disconnecting}
               >
                 Annuler

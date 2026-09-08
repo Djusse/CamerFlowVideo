@@ -79,13 +79,13 @@ export default function VideoPlayer({
       aria-modal="true"
       aria-label={`Lecteur vidéo — ${idVideo}`}
     >
-      <div className="relative bg-white dark:bg-gray-900 rounded-2xl shadow-2xl w-full max-w-4xl overflow-hidden">
+      <div className="relative bg-white  rounded-2xl shadow-2xl w-full max-w-4xl overflow-hidden">
         {/* Header */}
-        <div className="flex items-center justify-between p-4 border-b border-gray-100 dark:border-gray-800">
+        <div className="flex items-center justify-between p-4 border-b border-gray-100 ">
           <div className="flex items-center gap-3">
             <Film className="w-5 h-5 text-indigo-500" />
             <div>
-              <h2 className="font-bold text-gray-900 dark:text-white">{idVideo}</h2>
+              <h2 className="font-bold text-gray-900 ">{idVideo}</h2>
               {platFormeCible && (
                 <p className="text-xs text-gray-400">{platFormeCible}</p>
               )}
@@ -104,7 +104,7 @@ export default function VideoPlayer({
             )}
             <button
               onClick={onClose}
-              className="p-2 rounded-lg hover:bg-gray-100 dark:hover:bg-gray-800 text-gray-400 hover:text-gray-600 dark:hover:text-gray-200 transition-colors"
+              className="p-2 rounded-lg hover:bg-gray-100  text-gray-400 hover:text-gray-600  transition-colors"
               aria-label="Fermer le lecteur vidéo"
             >
               <X className="w-5 h-5" />

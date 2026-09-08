@@ -38,7 +38,7 @@ const ScriptHistory = () => {
     const [isSidebarCollapsed, setIsSidebarCollapsed] = useState(false);
 
     return (
-        <div className="flex min-h-screen bg-[#F8F9FC] dark:bg-gray-950 transition-colors duration-300">
+        <div className="flex min-h-screen bg-[#F8F9FC]  transition-colors duration-300">
             {/* Sidebar */}
             <Sidebar
                 isCollapsed={isSidebarCollapsed}
@@ -59,14 +59,14 @@ const ScriptHistory = () => {
                             {projectId && (
                                 <button
                                     onClick={() => window.history.back()}
-                                    className="mt-1 p-2 text-gray-400 hover:text-gray-900 dark:text-gray-500 dark:hover:text-white hover:bg-gray-100 dark:hover:bg-gray-800 rounded-lg transition-all"
+                                    className="mt-1 p-2 text-gray-400 hover:text-gray-900   hover:bg-gray-100  rounded-lg transition-all"
                                 >
                                     <ArrowLeft className="w-5 h-5" />
                                 </button>
                             )}
                             <div>
                                 <div className="flex items-center gap-3 mb-1">
-                                    <h1 className="text-2xl font-bold text-gray-900 dark:text-white tracking-tight">
+                                    <h1 className="text-2xl font-bold text-gray-900  tracking-tight">
                                         {t('history.title')}
                                     </h1>
                                     <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-semibold bg-primary/5 text-primary border border-primary/10">
@@ -74,7 +74,7 @@ const ScriptHistory = () => {
                                         Beta
                                     </span>
                                 </div>
-                                <p className="text-sm text-gray-500 dark:text-gray-400 font-medium whitespace-nowrap">
+                                <p className="text-sm text-gray-500  font-medium whitespace-nowrap">
                                     {t('history.empty.noResults').replace('Aucun', 'Gérez vos')}...
                                 </p>
                             </div>

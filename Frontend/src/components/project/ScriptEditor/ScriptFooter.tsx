@@ -61,13 +61,13 @@ const ScriptFooter: React.FC<ScriptFooterProps> = ({
             className={`fixed bottom-6 right-0 z-50 transition-all duration-300 pointer-events-none flex justify-center ${isSidebarCollapsed ? 'left-16 sm:left-20' : 'left-0 sm:left-64'
                 }`}
         >
-            <div className="bg-white/80 dark:bg-gray-900/80 backdrop-blur-2xl border border-white/20 dark:border-gray-800/50 shadow-[0_20px_50px_rgba(0,0,0,0.1)] dark:shadow-[0_20px_50px_rgba(0,0,0,0.3)] rounded-[2.5rem] px-8 py-4 flex flex-col sm:flex-row items-center justify-between gap-6 transition-all duration-500 hover:shadow-[0_20px_60px_rgba(0,0,0,0.15)] pointer-events-auto w-[min(90vw,1200px)]">
+            <div className="bg-white/80  backdrop-blur-2xl border border-white/20  shadow-[0_20px_50px_rgba(0,0,0,0.1)]  rounded-[2.5rem] px-8 py-4 flex flex-col sm:flex-row items-center justify-between gap-6 transition-all duration-500 hover:shadow-[0_20px_60px_rgba(0,0,0,0.15)] pointer-events-auto w-[min(90vw,1200px)]">
 
                 {/* Status / Steps */}
                 <div className="flex items-center gap-4">
                     <div className={`w-12 h-12 rounded-2xl flex items-center justify-center transition-all duration-500 group ${isValidated
-                        ? 'bg-green-100 dark:bg-green-950/50 text-green-600 dark:text-green-400 rotate-0'
-                        : 'bg-amber-50 dark:bg-amber-900/20 text-amber-500'
+                        ? 'bg-green-100  text-green-600  rotate-0'
+                        : 'bg-amber-50  text-amber-500'
                         }`}>
                         {isValidated ? (
                             <CheckCircle className="w-6 h-6 animate-in zoom-in duration-500" />
@@ -76,10 +76,10 @@ const ScriptFooter: React.FC<ScriptFooterProps> = ({
                         )}
                     </div>
                     <div className="flex flex-col">
-                        <span className="text-xs font-bold text-gray-400 dark:text-gray-500 uppercase tracking-widest leading-none mb-1">
+                        <span className="text-xs font-bold text-gray-400  uppercase tracking-widest leading-none mb-1">
                             {isValidated ? "Prêt pour la suite" : "En cours de révision"}
                         </span>
-                        <span className="text-sm font-semibold text-gray-900 dark:text-white leading-tight">
+                        <span className="text-sm font-semibold text-gray-900  leading-tight">
                             {isValidated
                                 ? "Script validé avec succès."
                                 : "Validez le script pour continuer."
@@ -90,13 +90,13 @@ const ScriptFooter: React.FC<ScriptFooterProps> = ({
 
                 {/* Main Actions Area */}
                 <div className="flex items-center gap-3">
-                    <div className="hidden md:flex items-center gap-2 mr-2 border-r border-gray-100 dark:border-gray-800 pr-4">
+                    <div className="hidden md:flex items-center gap-2 mr-2 border-r border-gray-100  pr-4">
                         <button
                             onClick={onRegenerate}
                             disabled={isRegenerating || isValidating}
                             className={`p-3 rounded-2xl transition-all duration-300 group ${isRegenerating
-                                ? 'bg-blue-50 dark:bg-blue-900/20 text-blue-600'
-                                : 'text-gray-400 hover:text-indigo-500 hover:bg-indigo-50 dark:hover:bg-indigo-900/20'
+                                ? 'bg-blue-50  text-blue-600'
+                                : 'text-gray-400 hover:text-indigo-500 hover:bg-indigo-50 '
                                 }`}
                             title="Régénérer via l'IA"
                         >
@@ -109,7 +109,7 @@ const ScriptFooter: React.FC<ScriptFooterProps> = ({
                             <button
                                 onClick={onValidate}
                                 disabled={isValidating || isRegenerating}
-                                className="relative flex items-center justify-center gap-3 px-8 py-4 bg-gray-900 dark:bg-white text-white dark:text-gray-900 rounded-[1.5rem] font-bold transition-all duration-300 hover:scale-[1.05] active:scale-95 disabled:opacity-50 disabled:hover:scale-100 group overflow-hidden"
+                                className="relative flex items-center justify-center gap-3 px-8 py-4 bg-gray-900  text-white  rounded-[1.5rem] font-bold transition-all duration-300 hover:scale-[1.05] active:scale-95 disabled:opacity-50 disabled:hover:scale-100 group overflow-hidden"
                             >
                                 <div className="absolute inset-0 bg-gradient-to-r from-blue-600 to-indigo-600 opacity-0 group-hover:opacity-100 transition-opacity duration-300" />
                                 <span className="relative z-10 flex items-center gap-2 text-sm sm:text-base">

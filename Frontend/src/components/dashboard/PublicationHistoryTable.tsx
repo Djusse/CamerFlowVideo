@@ -54,9 +54,9 @@ const platformIcons: Record<string, any> = {
  * Définit l'apparence visuelle selon l'état de publication
  */
 const statusStyles: Record<string, string> = {
-    SCHEDULED: 'bg-blue-50 dark:bg-blue-900/20 text-blue-600 dark:text-blue-400 border-blue-100 dark:border-blue-800/30',    // Programmé - Bleu
-    PUBLISHED: 'bg-green-50 dark:bg-green-900/20 text-green-600 dark:text-green-400 border-green-100 dark:border-green-800/30',   // Publié - Vert
-    FAILED: 'bg-red-50 dark:bg-red-900/20 text-red-600 dark:text-red-400 border-red-100 dark:border-red-800/30'        // Échec - Rouge
+    SCHEDULED: 'bg-blue-50  text-blue-600  border-blue-100 ',    // Programmé - Bleu
+    PUBLISHED: 'bg-green-50  text-green-600  border-green-100 ',   // Publié - Vert
+    FAILED: 'bg-red-50  text-red-600  border-red-100 '        // Échec - Rouge
 };
 
 /**
@@ -152,30 +152,30 @@ const PublicationHistoryTable = () => {
     const totalPages = Math.ceil(total / limit);
 
     return (
-        <div className="bg-white dark:bg-gray-900 rounded-3xl shadow-sm border border-gray-100 dark:border-gray-800 overflow-hidden animate-fadeIn">
+        <div className="bg-white  rounded-3xl shadow-sm border border-gray-100  overflow-hidden animate-fadeIn">
             {/* Action Bar */}
-            <div className="p-6 border-b border-gray-50 dark:border-gray-800 space-y-4">
+            <div className="p-6 border-b border-gray-50  space-y-4">
                 <div className="flex flex-col sm:flex-row gap-4 justify-between">
                     <div className="relative flex-1 max-w-md">
                         <Search className="absolute left-4 top-1/2 -translate-y-1/2 w-5 h-5 text-gray-400" />
                         <input
                             type="text"
                             placeholder={t('pubHistory.searchPlaceholder')}
-                            className="w-full pl-12 pr-4 py-3 bg-gray-50 dark:bg-gray-800/50 border-none rounded-2xl focus:ring-2 focus:ring-blue-500/20 dark:text-white transition-all outline-none"
+                            className="w-full pl-12 pr-4 py-3 bg-gray-50  border-none rounded-2xl focus:ring-2 focus:ring-blue-500/20  transition-all outline-none"
                             value={searchQuery}
                             onChange={(e) => setSearchQuery(e.target.value)}
                         />
                     </div>
 
                     <div className="flex items-center gap-2 overflow-x-auto pb-2 sm:pb-0 no-scrollbar">
-                        <div className="flex p-1 bg-gray-50 dark:bg-gray-800 rounded-xl">
+                        <div className="flex p-1 bg-gray-50  rounded-xl">
                             {['ALL', 'PUBLISHED', 'SCHEDULED', 'FAILED'].map((s) => (
                                 <button
                                     key={s}
                                     onClick={() => { setStatusFilter(s); setCurrentPage(1); }}
                                     className={`px-4 py-2 rounded-lg text-sm font-bold transition-all ${statusFilter === s
-                                        ? 'bg-white dark:bg-gray-700 text-blue-600 dark:text-blue-400 shadow-sm'
-                                        : 'text-gray-500 dark:text-gray-400 hover:text-gray-700 dark:hover:text-gray-200'
+                                        ? 'bg-white  text-blue-600  shadow-sm'
+                                        : 'text-gray-500  hover:text-gray-700 '
                                         }`}
                                 >
                                     {s === 'ALL' ? t('pubHistory.filter.all') : t(statusLabels[s] as any)}
@@ -196,8 +196,8 @@ const PublicationHistoryTable = () => {
                                         key={p}
                                         onClick={() => { setPlatformFilter(p); setCurrentPage(1); }}
                                         className={`w-10 h-10 rounded-xl flex items-center justify-center border-2 transition-all ${platformFilter === p
-                                            ? 'border-blue-500 bg-blue-50 dark:bg-blue-900/20 text-blue-600'
-                                            : 'border-transparent text-gray-400 hover:text-gray-600 dark:hover:text-gray-200 hover:bg-gray-50 dark:hover:bg-gray-800'
+                                            ? 'border-blue-500 bg-blue-50  text-blue-600'
+                                            : 'border-transparent text-gray-400 hover:text-gray-600  hover:bg-gray-50 '
                                             }`}
                                     >
                                         {p === 'ALL' ? <span className="text-xs font-bold">ALL</span> : Icon && <Icon className="w-5 h-5" />}
@@ -213,7 +213,7 @@ const PublicationHistoryTable = () => {
             <div className="overflow-x-auto">
                 <table className="w-full">
                     <thead>
-                        <tr className="bg-gray-50/50 dark:bg-gray-800/30">
+                        <tr className="bg-gray-50/50 ">
                             <th className="px-6 py-4 text-left text-xs font-bold text-gray-400 uppercase tracking-wider">{t('pubHistory.table.project')}</th>
                             <th className="px-6 py-4 text-left text-xs font-bold text-gray-400 uppercase tracking-wider">{t('pubHistory.table.platforms')}</th>
                             <th className="px-6 py-4 text-left text-xs font-bold text-gray-400 uppercase tracking-wider">{t('pubHistory.table.status')}</th>
@@ -221,12 +221,12 @@ const PublicationHistoryTable = () => {
                             <th className="px-6 py-4 text-left text-xs font-bold text-gray-400 uppercase tracking-wider">{t('pubHistory.table.engagement')}</th>
                         </tr>
                     </thead>
-                    <tbody className="divide-y divide-gray-50 dark:divide-gray-800">
+                    <tbody className="divide-y divide-gray-50 ">
                         {loading ? (
                             Array.from({ length: 5 }).map((_, i) => (
                                 <tr key={i} className="animate-pulse">
                                     <td colSpan={5} className="px-6 py-8">
-                                        <div className="h-4 bg-gray-100 dark:bg-gray-800 rounded-lg w-1/3"></div>
+                                        <div className="h-4 bg-gray-100  rounded-lg w-1/3"></div>
                                     </td>
                                 </tr>
                             ))
@@ -234,30 +234,30 @@ const PublicationHistoryTable = () => {
                             <tr>
                                 <td colSpan={5} className="px-6 py-20 text-center">
                                     <div className="flex flex-col items-center gap-4">
-                                        <div className="w-16 h-16 rounded-full bg-gray-50 dark:bg-gray-800 flex items-center justify-center text-gray-300">
+                                        <div className="w-16 h-16 rounded-full bg-gray-50  flex items-center justify-center text-gray-300">
                                             <Share2 className="w-8 h-8" />
                                         </div>
-                                        <div className="text-gray-500 dark:text-gray-400 font-medium">{t('pubHistory.empty.noResults')}</div>
+                                        <div className="text-gray-500  font-medium">{t('pubHistory.empty.noResults')}</div>
                                     </div>
                                 </td>
                             </tr>
                         ) : (
                             publications.map((item) => (
-                                <tr key={item.id} className="hover:bg-gray-50/50 dark:hover:bg-gray-800/20 transition-colors">
+                                <tr key={item.id} className="hover:bg-gray-50/50  transition-colors">
                                     <td className="px-6 py-5">
                                         <div className="flex items-center gap-4">
-                                            <div className="w-12 h-12 rounded-xl bg-gray-100 dark:bg-gray-800 flex items-center justify-center flex-shrink-0 text-gray-400">
+                                            <div className="w-12 h-12 rounded-xl bg-gray-100  flex items-center justify-center flex-shrink-0 text-gray-400">
                                                 <Youtube className="w-6 h-6" />
                                             </div>
                                             <div className="min-w-0">
-                                                <div className="font-bold text-gray-900 dark:text-white truncate">{item.project_name || t('pubHistory.project.untitled')}</div>
-                                                <div className="text-sm text-gray-500 dark:text-gray-400 truncate">{item.project_description || t('pubHistory.project.noDescription')}</div>
+                                                <div className="font-bold text-gray-900  truncate">{item.project_name || t('pubHistory.project.untitled')}</div>
+                                                <div className="text-sm text-gray-500  truncate">{item.project_description || t('pubHistory.project.noDescription')}</div>
                                             </div>
                                         </div>
                                     </td>
                                     <td className="px-6 py-5">
                                         <div className="flex items-center gap-2">
-                                            <div className="w-8 h-8 rounded-lg bg-gray-100 dark:bg-gray-800 flex items-center justify-center text-gray-600 dark:text-gray-400">
+                                            <div className="w-8 h-8 rounded-lg bg-gray-100  flex items-center justify-center text-gray-600 ">
                                                 {platformIcons[item.platform] ? (
                                                     <div className="p-1.5 flex items-center justify-center bg-black rounded-full text-white">
                                                         {(() => {
@@ -277,14 +277,14 @@ const PublicationHistoryTable = () => {
                                     </td>
                                     <td className="px-6 py-5">
                                         <div className="flex flex-col">
-                                            <span className="text-sm font-bold text-gray-900 dark:text-white">
+                                            <span className="text-sm font-bold text-gray-900 ">
                                                 {item.status === 'SCHEDULED' ? t('pubHistory.date.tomorrow') : t('pubHistory.date.today')}
                                             </span>
-                                            <span className="text-xs text-gray-500 dark:text-gray-400">{formatDate(item.scheduled_at)}</span>
+                                            <span className="text-xs text-gray-500 ">{formatDate(item.scheduled_at)}</span>
                                         </div>
                                     </td>
                                     <td className="px-6 py-5">
-                                        <div className="flex items-center gap-4 text-sm text-gray-500 dark:text-gray-400 font-medium">
+                                        <div className="flex items-center gap-4 text-sm text-gray-500  font-medium">
                                             <span className="flex items-center gap-1.5">
                                                 <Eye className="w-4 h-4" />
                                                 {item.views > 0 ? `${(item.views / 1000).toFixed(1)}k` : '--'}
@@ -303,8 +303,8 @@ const PublicationHistoryTable = () => {
             </div>
 
             {/* Pagination */}
-            <div className="p-6 border-t border-gray-50 dark:border-gray-800 flex flex-col sm:flex-row items-center justify-between gap-4">
-                <span className="text-sm text-gray-500 dark:text-gray-400 font-medium">
+            <div className="p-6 border-t border-gray-50  flex flex-col sm:flex-row items-center justify-between gap-4">
+                <span className="text-sm text-gray-500  font-medium">
                     Affichage de {publications.length > 0 ? (currentPage - 1) * limit + 1 : 0} à {Math.min(currentPage * limit, total)} sur {total} résultats
                 </span>
 
@@ -312,7 +312,7 @@ const PublicationHistoryTable = () => {
                     <button
                         onClick={() => setCurrentPage(prev => Math.max(1, prev - 1))}
                         disabled={currentPage === 1 || loading}
-                        className="p-2 text-gray-600 dark:text-gray-400 bg-white dark:bg-gray-900 border border-gray-200 dark:border-gray-700 rounded-xl hover:bg-gray-50 dark:hover:bg-gray-800 disabled:opacity-50 disabled:cursor-not-allowed transition-all shadow-sm"
+                        className="p-2 text-gray-600  bg-white  border border-gray-200  rounded-xl hover:bg-gray-50  disabled:opacity-50 disabled:cursor-not-allowed transition-all shadow-sm"
                     >
                         <ChevronLeft className="w-5 h-5" />
                     </button>
@@ -324,7 +324,7 @@ const PublicationHistoryTable = () => {
                                 onClick={() => setCurrentPage(i + 1)}
                                 className={`w-10 h-10 rounded-xl text-sm font-bold transition-all ${currentPage === i + 1
                                     ? 'bg-blue-600 text-white shadow-lg shadow-blue-500/20'
-                                    : 'text-gray-600 dark:text-gray-400 hover:bg-gray-100 dark:hover:bg-gray-800'
+                                    : 'text-gray-600  hover:bg-gray-100 '
                                     }`}
                             >
                                 {i + 1}
@@ -335,7 +335,7 @@ const PublicationHistoryTable = () => {
                     <button
                         onClick={() => setCurrentPage(prev => Math.min(totalPages, prev + 1))}
                         disabled={currentPage === totalPages || total === 0 || loading}
-                        className="p-2 text-gray-600 dark:text-gray-400 bg-white dark:bg-gray-900 border border-gray-200 dark:border-gray-700 rounded-xl hover:bg-gray-50 dark:hover:bg-gray-800 disabled:opacity-50 disabled:cursor-not-allowed transition-all shadow-sm"
+                        className="p-2 text-gray-600  bg-white  border border-gray-200  rounded-xl hover:bg-gray-50  disabled:opacity-50 disabled:cursor-not-allowed transition-all shadow-sm"
                     >
                         <ChevronRight className="w-5 h-5" />
                     </button>

@@ -69,19 +69,19 @@ const MetricCard = ({ label, value, trend, icon, description, progress }: Metric
     };
 
     return (
-        <div className="bg-white dark:bg-gray-900 p-6 rounded-2xl border border-gray-100 dark:border-gray-800 shadow-sm hover:shadow-md transition-shadow">
+        <div className="bg-white  p-6 rounded-2xl border border-gray-100  shadow-sm hover:shadow-md transition-shadow">
             {/* En-tête avec valeur et icône */}
             <div className="flex justify-between items-start mb-4">
                 <div className="flex-1">
                     {/* Libellé de la métrique */}
-                    <p className="text-sm font-medium text-gray-500 dark:text-gray-400 mb-1">{label}</p>
+                    <p className="text-sm font-medium text-gray-500  mb-1">{label}</p>
                     
                     {/* Valeur principale */}
-                    <h3 className="text-3xl font-bold text-gray-900 dark:text-white">{value}</h3>
+                    <h3 className="text-3xl font-bold text-gray-900 ">{value}</h3>
 
                     {/* Indicateur de tendance */}
                     {trend && (
-                        <div className={`flex items-center mt-2 text-sm font-medium ${trend.isPositive ? 'text-green-600 dark:text-green-400' : 'text-red-600 dark:text-red-400'
+                        <div className={`flex items-center mt-2 text-sm font-medium ${trend.isPositive ? 'text-green-600 ' : 'text-red-600 '
                             }`}>
                             {trend.isPositive ? <TrendingUp className="w-4 h-4 mr-1" /> : <TrendingDown className="w-4 h-4 mr-1" />}
                             <span>{trend.value}</span>
@@ -91,7 +91,7 @@ const MetricCard = ({ label, value, trend, icon, description, progress }: Metric
                     {/* Barre de progression */}
                     {progress !== undefined && (
                         <div className="mt-4 w-full pr-4">
-                            <div className="w-full bg-gray-100 dark:bg-gray-800 rounded-full h-2">
+                            <div className="w-full bg-gray-100  rounded-full h-2">
                                 <div
                                     className="bg-primary h-2 rounded-full transition-all duration-500"
                                     style={{ width: `${progress}%` }}
@@ -102,13 +102,13 @@ const MetricCard = ({ label, value, trend, icon, description, progress }: Metric
 
                     {/* Description contextuelle */}
                     {description && (
-                        <p className="text-sm text-gray-500 dark:text-gray-400 mt-2">{description}</p>
+                        <p className="text-sm text-gray-500  mt-2">{description}</p>
                     )}
 
                 </div>
 
                 {/* Icône illustrative dans un badge */}
-                <div className="p-3 bg-blue-50 dark:bg-blue-900/30 rounded-xl flex-shrink-0">
+                <div className="p-3 bg-blue-50  rounded-xl flex-shrink-0">
                     {getIcon()}
                 </div>
             </div>

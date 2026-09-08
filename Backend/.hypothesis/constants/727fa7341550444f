@@ -1,0 +1,4 @@
+# file: /home/delta/Stage/projet/CamerFlow/CamerFlowVideo/Backend/app/api/v1/endpoints/scripts.py
+# hypothesis_version: 6.167.1
+
+[400, 404, 500, '/{project_id}/script', 'Contenu invalide.', 'SCRIPT_VALIDATED', 'Script introuvable.', 'index', 'is_dirty', 'narration', 'regenerated', 'scenes', 'status', 'updated_at', 'user_notes', 'validated', 'version', 'visual_description']

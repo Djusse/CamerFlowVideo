@@ -1,0 +1,4 @@
+# file: /home/delta/Stage/projet/CamerFlow/CamerFlowVideo/Backend/app/connectors/ai/groq_connector.py
+# hypothesis_version: 6.167.1
+
+['content', 'groq', 'groq/compound-mini', 'openai/gpt-oss-120b', 'qwen/qwen3.6-27b', 'role', 'system', 'user']

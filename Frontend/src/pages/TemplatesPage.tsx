@@ -18,7 +18,7 @@ const TemplatesPage = () => {
     const [isSidebarCollapsed, setIsSidebarCollapsed] = useState(false);
 
     return (
-        <div className="flex min-h-screen bg-[#F8F9FC] dark:bg-gray-950 transition-colors duration-300">
+        <div className="flex min-h-screen bg-[#F8F9FC]  transition-colors duration-300">
             <Sidebar isCollapsed={isSidebarCollapsed} setIsCollapsed={setIsSidebarCollapsed} />
 
             <main
@@ -30,18 +30,18 @@ const TemplatesPage = () => {
                     {/* Header */}
                     <div className="flex items-center justify-between mb-8">
                         <div>
-                            <h1 className="text-2xl font-bold text-gray-900 dark:text-white tracking-tight">
+                            <h1 className="text-2xl font-bold text-gray-900  tracking-tight">
                                 Templates de prompts
                             </h1>
-                            <p className="text-sm text-gray-500 dark:text-gray-400 mt-1">
+                            <p className="text-sm text-gray-500  mt-1">
                                 Personnalisez les prompts envoyés à l'IA pour chaque type de contenu
                             </p>
                         </div>
                         <div className="flex items-center gap-2 text-sm text-gray-500">
-                            <span className="font-mono bg-gray-100 dark:bg-gray-800 dark:text-gray-300 px-2 py-1 rounded">
+                            <span className="font-mono bg-gray-100   px-2 py-1 rounded">
                                 {'</>'}
                             </span>
-                            <span className="dark:text-gray-400">prompts</span>
+                            <span>prompts</span>
                         </div>
                     </div>
 
@@ -50,7 +50,7 @@ const TemplatesPage = () => {
                         fallback={
                             <div className="flex items-center justify-center py-16">
                                 <Loader2 className="w-6 h-6 animate-spin text-indigo-500 mr-2" />
-                                <span className="text-sm text-gray-500 dark:text-gray-400">
+                                <span className="text-sm text-gray-500 ">
                                     Chargement de l'éditeur...
                                 </span>
                             </div>

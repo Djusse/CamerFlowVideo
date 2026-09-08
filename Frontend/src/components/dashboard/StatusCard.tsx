@@ -83,9 +83,9 @@ const StatusCard = ({ name, status, last_check, icon: Icon }: StatusCardProps) =
      */
     if (!config) {
         return (
-            <div className="bg-white dark:bg-gray-900 p-5 rounded-2xl border border-gray-100 dark:border-gray-800 shadow-sm">
+            <div className="bg-white  p-5 rounded-2xl border border-gray-100  shadow-sm">
                 <div className="text-center">
-                    <p className="text-gray-500 dark:text-gray-400">
+                    <p className="text-gray-500 ">
                         {t('logs.unknownStatus')}
                     </p>
                 </div>
@@ -94,27 +94,27 @@ const StatusCard = ({ name, status, last_check, icon: Icon }: StatusCardProps) =
     }
 
     return (
-        <div className="bg-white dark:bg-gray-900 p-5 rounded-2xl border border-gray-100 dark:border-gray-800 shadow-sm hover:shadow-md transition-all duration-300">
+        <div className="bg-white  p-5 rounded-2xl border border-gray-100  shadow-sm hover:shadow-md transition-all duration-300">
             {/* En-tête avec icône du service */}
             <div className="flex justify-between items-start mb-4">
-                <div className="p-2.5 bg-gray-50 dark:bg-gray-800 rounded-xl">
-                    <Icon className="w-5 h-5 text-gray-600 dark:text-gray-400" />
+                <div className="p-2.5 bg-gray-50  rounded-xl">
+                    <Icon className="w-5 h-5 text-gray-600 " />
                 </div>
             </div>
 
             {/* Informations du statut */}
             <div>
                 {/* Nom du service */}
-                <h3 className="font-bold text-gray-900 dark:text-white mb-2 truncate">{name}</h3>
+                <h3 className="font-bold text-gray-900  mb-2 truncate">{name}</h3>
                 
                 {/* Indicateur de statut avec couleur et animation */}
                 <div className="flex items-center gap-2 mb-1">
                     <div className={`w-2 h-2 rounded-full ${config.bg} animate-pulse`} />
-                    <span className="text-sm font-bold text-gray-900 dark:text-white">{config.label}</span>
+                    <span className="text-sm font-bold text-gray-900 ">{config.label}</span>
                 </div>
                 
                 {/* Dernière vérification */}
-                <p className="text-xs text-gray-500 dark:text-gray-400">{t('logs.lastCheck')} : {last_check}</p>
+                <p className="text-xs text-gray-500 ">{t('logs.lastCheck')} : {last_check}</p>
             </div>
         </div>
     );

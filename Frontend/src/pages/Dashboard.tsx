@@ -66,7 +66,7 @@ const Dashboard = () => {
     }, []);
 
     return (
-        <div className="flex min-h-screen bg-[#F8F9FC] dark:bg-gray-950 transition-colors duration-300">
+        <div className="flex min-h-screen bg-[#F8F9FC]  transition-colors duration-300">
             {/* Sidebar Fixe */}
             <Sidebar isCollapsed={isSidebarCollapsed} setIsCollapsed={setIsSidebarCollapsed} />
 
@@ -79,13 +79,13 @@ const Dashboard = () => {
                     {/* Header */}
                     <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4">
                         <div>
-                            <p className="text-xs text-gray-400 dark:text-gray-500 font-medium mb-1">
+                            <p className="text-xs text-gray-400  font-medium mb-1">
                                 {(() => { const h = new Date().getHours(); return h < 12 ? 'Bonjour' : h < 18 ? 'Bon après-midi' : 'Bonsoir'; })()}, {user?.name || 'utilisateur'} 👋
                             </p>
-                            <h1 className="text-2xl font-bold text-gray-900 dark:text-white tracking-tight">
+                            <h1 className="text-2xl font-bold text-gray-900  tracking-tight">
                                 Tableau de Bord
                             </h1>
-                            <p className="text-sm text-gray-400 dark:text-gray-500 mt-1">
+                            <p className="text-sm text-gray-400  mt-1">
                                 Choisissez votre mode de création de vidéo
                             </p>
                         </div>
@@ -95,27 +95,27 @@ const Dashboard = () => {
                     <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-5">
 
                         {/* Mode A — Google Sheets */}
-                        <div className="group relative bg-white dark:bg-gray-900 rounded-3xl border border-gray-100 dark:border-gray-800 shadow-sm hover:shadow-xl hover:shadow-blue-500/5 transition-all duration-300 overflow-hidden">
+                        <div className="group relative bg-white  rounded-3xl border border-gray-100  shadow-sm hover:shadow-xl hover:shadow-blue-500/5 transition-all duration-300 overflow-hidden">
                             {/* Gradient accent */}
-                            <div className="absolute inset-0 bg-gradient-to-br from-blue-50/60 via-transparent to-transparent dark:from-blue-950/20 pointer-events-none" />
+                            <div className="absolute inset-0 bg-gradient-to-br from-blue-50/60 via-transparent to-transparent  pointer-events-none" />
 
                             <div className="relative p-7 flex flex-col h-full gap-5">
                                 {/* Badge */}
                                 <div className="flex items-center gap-3">
-                                    <div className="w-12 h-12 bg-blue-100 dark:bg-blue-900/30 rounded-2xl flex items-center justify-center group-hover:scale-110 transition-transform duration-300">
-                                        <FileSpreadsheet className="w-6 h-6 text-blue-600 dark:text-blue-400" />
+                                    <div className="w-12 h-12 bg-blue-100  rounded-2xl flex items-center justify-center group-hover:scale-110 transition-transform duration-300">
+                                        <FileSpreadsheet className="w-6 h-6 text-blue-600 " />
                                     </div>
-                                    <span className="text-[10px] font-black text-blue-600 dark:text-blue-400 bg-blue-100 dark:bg-blue-900/30 px-2.5 py-1 rounded-full uppercase tracking-widest">
+                                    <span className="text-[10px] font-black text-blue-600  bg-blue-100  px-2.5 py-1 rounded-full uppercase tracking-widest">
                                         Mode A — Google Sheets
                                     </span>
                                 </div>
 
                                 <div className="flex-1">
-                                    <h2 className="text-xl font-extrabold text-gray-900 dark:text-white mb-2">
+                                    <h2 className="text-xl font-extrabold text-gray-900  mb-2">
                                         Générer depuis Google Sheets
                                     </h2>
-                                    <p className="text-sm text-gray-500 dark:text-gray-400 leading-relaxed">
-                                        Connectez votre <span className="font-semibold text-gray-700 dark:text-gray-300">Google Sheets</span> au format 32 colonnes. Le Pipeline génère et planifie vos contenus avec suivi en temps réel.
+                                    <p className="text-sm text-gray-500  leading-relaxed">
+                                        Connectez votre <span className="font-semibold text-gray-700 ">Google Sheets</span> au format 32 colonnes. Le Pipeline génère et planifie vos contenus avec suivi en temps réel.
                                     </p>
 
                                     <ul className="mt-4 space-y-2">
@@ -125,7 +125,7 @@ const Dashboard = () => {
                                             'Collaboration en temps réel',
                                             'Zéro saisie manuelle',
                                         ].map(item => (
-                                            <li key={item} className="flex items-center gap-2 text-sm text-gray-500 dark:text-gray-400">
+                                            <li key={item} className="flex items-center gap-2 text-sm text-gray-500 ">
                                                 <span className="w-1.5 h-1.5 rounded-full bg-blue-400 shrink-0" />
                                                 {item}
                                             </li>
@@ -145,26 +145,26 @@ const Dashboard = () => {
                         </div>
 
                         {/* Mode B — Workflow classique */}
-                        <div className="group relative bg-white dark:bg-gray-900 rounded-3xl border border-gray-100 dark:border-gray-800 shadow-sm hover:shadow-xl hover:shadow-blue-500/5 transition-all duration-300 overflow-hidden">
+                        <div className="group relative bg-white  rounded-3xl border border-gray-100  shadow-sm hover:shadow-xl hover:shadow-blue-500/5 transition-all duration-300 overflow-hidden">
                             {/* Gradient accent */}
-                            <div className="absolute inset-0 bg-gradient-to-br from-blue-50/60 via-transparent to-transparent dark:from-blue-950/20 pointer-events-none" />
+                            <div className="absolute inset-0 bg-gradient-to-br from-blue-50/60 via-transparent to-transparent  pointer-events-none" />
 
                             <div className="relative p-7 flex flex-col h-full gap-5">
                                 {/* Badge */}
                                 <div className="flex items-center gap-3">
-                                    <div className="w-12 h-12 bg-blue-100 dark:bg-blue-900/30 rounded-2xl flex items-center justify-center group-hover:scale-110 transition-transform duration-300">
-                                        <Sparkles className="w-6 h-6 text-blue-600 dark:text-blue-400" />
+                                    <div className="w-12 h-12 bg-blue-100  rounded-2xl flex items-center justify-center group-hover:scale-110 transition-transform duration-300">
+                                        <Sparkles className="w-6 h-6 text-blue-600 " />
                                     </div>
-                                    <span className="text-[10px] font-black text-blue-600 dark:text-blue-400 bg-blue-100 dark:bg-blue-900/30 px-2.5 py-1 rounded-full uppercase tracking-widest">
+                                    <span className="text-[10px] font-black text-blue-600  bg-blue-100  px-2.5 py-1 rounded-full uppercase tracking-widest">
                                         Mode B — Classique
                                     </span>
                                 </div>
 
                                 <div className="flex-1">
-                                    <h2 className="text-xl font-extrabold text-gray-900 dark:text-white mb-2">
+                                    <h2 className="text-xl font-extrabold text-gray-900  mb-2">
                                         Workflow guidé étape par étape
                                     </h2>
-                                    <p className="text-sm text-gray-500 dark:text-gray-400 leading-relaxed">
+                                    <p className="text-sm text-gray-500  leading-relaxed">
                                         Créez un projet, uploadez vos sources (PDF, DOCX, URL…), laissez l'IA générer le script, validez-le, puis générez et publiez votre vidéo.
                                     </p>
 
@@ -174,7 +174,7 @@ const Dashboard = () => {
                                             'Édition manuelle du script',
                                             'Publication multi-plateformes',
                                         ].map(item => (
-                                            <li key={item} className="flex items-center gap-2 text-sm text-gray-500 dark:text-gray-400">
+                                            <li key={item} className="flex items-center gap-2 text-sm text-gray-500 ">
                                                 <span className="w-1.5 h-1.5 rounded-full bg-blue-400 shrink-0" />
                                                 {item}
                                             </li>
@@ -194,27 +194,27 @@ const Dashboard = () => {
                         </div>
 
                         {/* Mode C — Pipeline V2 */}
-                        <div className="group relative bg-white dark:bg-gray-900 rounded-3xl border border-gray-100 dark:border-gray-800 shadow-sm hover:shadow-xl hover:shadow-indigo-500/5 transition-all duration-300 overflow-hidden">
+                        <div className="group relative bg-white  rounded-3xl border border-gray-100  shadow-sm hover:shadow-xl hover:shadow-indigo-500/5 transition-all duration-300 overflow-hidden">
                             {/* Gradient accent */}
-                            <div className="absolute inset-0 bg-gradient-to-br from-indigo-50/60 via-transparent to-transparent dark:from-indigo-950/20 pointer-events-none" />
+                            <div className="absolute inset-0 bg-gradient-to-br from-indigo-50/60 via-transparent to-transparent  pointer-events-none" />
 
                             <div className="relative p-7 flex flex-col h-full gap-5">
                                 {/* Badge */}
                                 <div className="flex items-center gap-3">
-                                    <div className="w-12 h-12 bg-indigo-100 dark:bg-indigo-900/30 rounded-2xl flex items-center justify-center group-hover:scale-110 transition-transform duration-300">
-                                        <Zap className="w-6 h-6 text-indigo-600 dark:text-indigo-400" />
+                                    <div className="w-12 h-12 bg-indigo-100  rounded-2xl flex items-center justify-center group-hover:scale-110 transition-transform duration-300">
+                                        <Zap className="w-6 h-6 text-indigo-600 " />
                                     </div>
-                                    <span className="text-[10px] font-black text-indigo-600 dark:text-indigo-400 bg-indigo-100 dark:bg-indigo-900/30 px-2.5 py-1 rounded-full uppercase tracking-widest">
+                                    <span className="text-[10px] font-black text-indigo-600  bg-indigo-100  px-2.5 py-1 rounded-full uppercase tracking-widest">
                                         Mode C — Pipeline V2
                                     </span>
                                 </div>
 
                                 <div className="flex-1">
-                                    <h2 className="text-xl font-extrabold text-gray-900 dark:text-white mb-2">
+                                    <h2 className="text-xl font-extrabold text-gray-900  mb-2">
                                         Pipeline V2 — Importer Excel
                                     </h2>
-                                    <p className="text-sm text-gray-500 dark:text-gray-400 leading-relaxed">
-                                        Uploadez un fichier <span className="font-semibold text-gray-700 dark:text-gray-300">Excel</span> pour lancer le pipeline V2. Génération, TTS, sous-titres, composition et publication automatiques avec suivi en temps réel.
+                                    <p className="text-sm text-gray-500  leading-relaxed">
+                                        Uploadez un fichier <span className="font-semibold text-gray-700 ">Excel</span> pour lancer le pipeline V2. Génération, TTS, sous-titres, composition et publication automatiques avec suivi en temps réel.
                                     </p>
 
                                     <ul className="mt-4 space-y-2">
@@ -224,7 +224,7 @@ const Dashboard = () => {
                                             'Logs structurés et statuts détaillés',
                                             'Publication multi-plateformes',
                                         ].map(item => (
-                                            <li key={item} className="flex items-center gap-2 text-sm text-gray-500 dark:text-gray-400">
+                                            <li key={item} className="flex items-center gap-2 text-sm text-gray-500 ">
                                                 <span className="w-1.5 h-1.5 rounded-full bg-indigo-400 shrink-0" />
                                                 {item}
                                             </li>
@@ -248,7 +248,7 @@ const Dashboard = () => {
                     <div>
                         <div className="flex items-center gap-3 mb-4">
                             <FolderOpen className="w-5 h-5 text-gray-400" />
-                            <h2 className="text-base font-bold text-gray-700 dark:text-gray-300">Projets récents</h2>
+                            <h2 className="text-base font-bold text-gray-700 ">Projets récents</h2>
                         </div>
                         <ProjectsTable />
                     </div>

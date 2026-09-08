@@ -150,22 +150,22 @@ const ProjectIngestion = () => {
     };
 
     return (
-        <div className="flex min-h-screen bg-[#F8F9FC] dark:bg-gray-950 transition-colors duration-300">
+        <div className="flex min-h-screen bg-[#F8F9FC]  transition-colors duration-300">
             <Sidebar isCollapsed={isSidebarCollapsed} setIsCollapsed={setIsSidebarCollapsed} />
             
             {/* Overlay de blocage pendant l'upload */}
             {isUploading && (
                 <div className="fixed inset-0 bg-black/50 backdrop-blur-sm z-50 flex items-center justify-center">
-                    <div className="bg-white dark:bg-gray-900 rounded-2xl p-8 shadow-2xl text-center max-w-md mx-4">
+                    <div className="bg-white  rounded-2xl p-8 shadow-2xl text-center max-w-md mx-4">
                         <Loader2 className="w-12 h-12 text-blue-600 mx-auto mb-4 animate-spin" />
-                        <h3 className="text-xl font-bold text-gray-900 dark:text-white mb-2">
+                        <h3 className="text-xl font-bold text-gray-900  mb-2">
                             Upload en cours...
                         </h3>
-                        <p className="text-gray-500 dark:text-gray-400">
+                        <p className="text-gray-500 ">
                             Veuillez patienter, cela peut prendre quelques secondes.
                         </p>
                         <div className="mt-4">
-                            <div className="w-full bg-gray-200 dark:bg-gray-700 rounded-full h-2">
+                            <div className="w-full bg-gray-200  rounded-full h-2">
                                 <div className="bg-blue-600 h-2 rounded-full animate-pulse" style={{ width: '100%' }}></div>
                             </div>
                         </div>
@@ -179,7 +179,7 @@ const ProjectIngestion = () => {
                     <div className="mb-8">
                         <button
                             onClick={() => navigate('/dashboard')}
-                            className="flex items-center gap-2 text-gray-600 dark:text-gray-400 hover:text-gray-900 dark:hover:text-white mb-4 transition-colors"
+                            className="flex items-center gap-2 text-gray-600  hover:text-gray-900  mb-4 transition-colors"
                         >
                             <ArrowLeft className="w-4 h-4" />
                             Retour au tableau de bord
@@ -187,19 +187,19 @@ const ProjectIngestion = () => {
                         
                         <div className="flex items-center justify-between">
                             <div>
-                                <h1 className="text-3xl font-bold text-gray-900 dark:text-white">
+                                <h1 className="text-3xl font-bold text-gray-900 ">
                                     {projectName || 'Chargement...'}
                                 </h1>
-                                <p className="text-gray-500 dark:text-gray-400">
+                                <p className="text-gray-500 ">
                                     Étape 1/5 : Ingestion des sources
                                 </p>
                             </div>
                             <div className="flex items-center gap-2">
                                 {/* Indicateur d'état */}
                                 {projectState.hasSources && (
-                                    <div className="flex items-center gap-2 px-3 py-2 bg-green-50 dark:bg-green-900/20 border border-green-200 dark:border-green-700 rounded-lg">
+                                    <div className="flex items-center gap-2 px-3 py-2 bg-green-50  border border-green-200  rounded-lg">
                                         <div className="w-2 h-2 bg-green-500 rounded-full"></div>
-                                        <span className="text-xs font-medium text-green-700 dark:text-green-400">
+                                        <span className="text-xs font-medium text-green-700 ">
                                             {projectState.sourcesCount} source(s) ajoutée(s)
                                         </span>
                                     </div>
@@ -220,14 +220,14 @@ const ProjectIngestion = () => {
 
                     {/* Message d'avertissement si aucune source */}
                     {!projectState.hasSources && !isLoadingSources && (
-                        <div className="bg-amber-50 dark:bg-amber-900/20 border border-amber-200 dark:border-amber-800 rounded-xl p-4 mb-6">
+                        <div className="bg-amber-50  border border-amber-200  rounded-xl p-4 mb-6">
                             <div className="flex items-start gap-3">
-                                <AlertCircle className="w-5 h-5 text-amber-600 dark:text-amber-400 flex-shrink-0 mt-0.5" />
+                                <AlertCircle className="w-5 h-5 text-amber-600  flex-shrink-0 mt-0.5" />
                                 <div>
-                                    <p className="font-semibold text-amber-800 dark:text-amber-300 text-sm">
+                                    <p className="font-semibold text-amber-800  text-sm">
                                         Aucune source ajoutée
                                     </p>
-                                    <p className="text-xs text-amber-600 dark:text-amber-400 mt-1">
+                                    <p className="text-xs text-amber-600  mt-1">
                                         Veuillez uploader au moins un document (PDF, DOCX, PPTX) pour continuer vers l'étape Script.
                                     </p>
                                 </div>
@@ -236,18 +236,18 @@ const ProjectIngestion = () => {
                     )}
 
                     {/* Configuration */}
-                    <div className="bg-white dark:bg-gray-900 rounded-2xl border border-gray-100 dark:border-gray-800 p-6 mb-6">
-                        <h2 className="text-lg font-bold text-gray-900 dark:text-white mb-4">Configuration</h2>
+                    <div className="bg-white  rounded-2xl border border-gray-100  p-6 mb-6">
+                        <h2 className="text-lg font-bold text-gray-900  mb-4">Configuration</h2>
                         
                         <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
                             <div>
-                                <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">
+                                <label className="block text-sm font-medium text-gray-700  mb-2">
                                     Type d'offre
                                 </label>
                                 <select
                                     value={category}
                                     onChange={(e) => setCategory(e.target.value)}
-                                    className="w-full px-4 py-2 border border-gray-200 dark:border-gray-700 rounded-lg bg-white dark:bg-gray-800 text-gray-900 dark:text-white"
+                                    className="w-full px-4 py-2 border border-gray-200  rounded-lg bg-white  text-gray-900 "
                                 >
                                     <option value="Logiciel/SaaS">Logiciel/SaaS</option>
                                     <option value="Formation">Formation</option>
@@ -257,7 +257,7 @@ const ProjectIngestion = () => {
                             </div>
                             
                             <div>
-                                <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">
+                                <label className="block text-sm font-medium text-gray-700  mb-2">
                                     Durée cible : {duration} sec
                                 </label>
                                 <input
@@ -273,15 +273,15 @@ const ProjectIngestion = () => {
                     </div>
 
                     {/* Sources Upload */}
-                    <div className="bg-white dark:bg-gray-900 rounded-2xl border border-gray-100 dark:border-gray-800 p-6 mb-6">
-                        <h2 className="text-lg font-bold text-gray-900 dark:text-white mb-4">Sources</h2>
+                    <div className="bg-white  rounded-2xl border border-gray-100  p-6 mb-6">
+                        <h2 className="text-lg font-bold text-gray-900  mb-4">Sources</h2>
                         
-                        <div className="border-2 border-dashed border-gray-200 dark:border-gray-700 rounded-xl p-8 text-center mb-4">
+                        <div className="border-2 border-dashed border-gray-200  rounded-xl p-8 text-center mb-4">
                             <Upload className="w-12 h-12 text-gray-400 mx-auto mb-4" />
-                            <p className="text-gray-600 dark:text-gray-400 mb-2">
+                            <p className="text-gray-600  mb-2">
                                 Glissez vos fichiers ici ou cliquez pour uploader
                             </p>
-                            <p className="text-sm text-gray-500 dark:text-gray-500 mb-4">
+                            <p className="text-sm text-gray-500  mb-4">
                                 PDF, DOCX, PPTX, URL acceptés
                             </p>
                             <input
@@ -308,21 +308,21 @@ const ProjectIngestion = () => {
                                 <Loader2 className="w-6 h-6 animate-spin text-gray-400" />
                             </div>
                         ) : sources.length === 0 ? (
-                            <div className="text-center py-8 text-gray-500 dark:text-gray-400">
+                            <div className="text-center py-8 text-gray-500 ">
                                 <FileText className="w-12 h-12 mx-auto mb-2 opacity-50" />
                                 <p>Aucune source ajoutée</p>
                             </div>
                         ) : (
                             <div className="space-y-2">
                                 {sources.map((source) => (
-                                    <div key={source.id} className="flex items-center justify-between p-3 bg-gray-50 dark:bg-gray-800 rounded-lg">
+                                    <div key={source.id} className="flex items-center justify-between p-3 bg-gray-50  rounded-lg">
                                         <div className="flex items-center gap-3">
                                             <FileText className="w-5 h-5 text-gray-400" />
-                                            <span className="text-gray-900 dark:text-white">{source.filename}</span>
+                                            <span className="text-gray-900 ">{source.filename}</span>
                                         </div>
                                         <button
                                             onClick={() => handleDeleteSource(source.id)}
-                                            className="p-2 text-red-500 hover:bg-red-50 dark:hover:bg-red-900/20 rounded-lg transition-colors"
+                                            className="p-2 text-red-500 hover:bg-red-50  rounded-lg transition-colors"
                                         >
                                             <Trash2 className="w-4 h-4" />
                                         </button>
@@ -333,13 +333,13 @@ const ProjectIngestion = () => {
                     </div>
 
                     {/* Extract Terms Button - Remplacé par info sur prochaine étape */}
-                    <div className="bg-blue-50 dark:from-blue-950/20 rounded-2xl p-6 border border-blue-100 dark:border-blue-900/30">
+                    <div className="bg-blue-50  rounded-2xl p-6 border border-blue-100 ">
                         <div className="flex items-center justify-between">
                             <div>
-                                <h3 className="text-lg font-bold text-gray-900 dark:text-white mb-1">
+                                <h3 className="text-lg font-bold text-gray-900  mb-1">
                                     Prêt pour l'étape suivante ?
                                 </h3>
-                                <p className="text-sm text-gray-500 dark:text-gray-400">
+                                <p className="text-sm text-gray-500 ">
                                     À l'étape Script, l'IA générera automatiquement votre script vidéo basé sur vos sources.
                                 </p>
                             </div>

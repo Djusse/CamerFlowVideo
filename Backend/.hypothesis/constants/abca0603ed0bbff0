@@ -1,0 +1,4 @@
+# file: /home/delta/Stage/projet/CamerFlow/CamerFlowVideo/Backend/app/models/enums.py
+# hypothesis_version: 6.167.1
+
+['DOCX', 'DRAFT', 'FACEBOOK', 'FAILED', 'GENERATING', 'IDEA', 'LANDSCAPE_16_9', 'LANDSCAPE_FHD', 'LANDSCAPE_HD', 'LINKEDIN', 'PDF', 'PENDING', 'PORTRAIT_FHD', 'PORTRAIT_HD', 'PPTX', 'PROCESSING', 'PUBLISHED', 'READY', 'SCHEDULED', 'SCRIPT_VALIDATED', 'TIKTOK', 'URL', 'VERTICAL_9_16', 'VIDEO_GENERATING', 'VIDEO_READY', 'YOUTUBE']

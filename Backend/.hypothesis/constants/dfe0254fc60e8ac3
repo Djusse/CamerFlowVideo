@@ -1,0 +1,4 @@
+# file: /home/delta/Stage/projet/CamerFlow/CamerFlowVideo/Backend/app/models/pipeline.py
+# hypothesis_version: 6.167.1
+
+[255, 1024, 'COMPOSING', 'FAILED', 'GENERATING', 'PENDING', 'PUBLISHED', 'PUBLISHING', 'PipelineBatch', 'PipelineRow', 'ROUTING', 'RUNNING', 'SCHEDULED', 'SRT', 'TTS', 'User', 'all, delete-orphan', 'batch', 'pipeline_batches', 'pipeline_batches.id', 'pipeline_rows', 'projects.id', 'rows', 'users.id']

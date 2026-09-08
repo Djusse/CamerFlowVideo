@@ -1,0 +1,4 @@
+# file: /home/delta/Stage/projet/CamerFlow/CamerFlowVideo/Backend/app/api/v1/endpoints/pipeline.py
+# hypothesis_version: 6.167.1
+
+[404, 3600, '.xls', '.xlsx', '/logs/{batch_id}', '/published', '/run', '/status/{batch_id}', 'Cache-Control', 'Connection', 'FAILED', 'Ligne introuvable.', 'PUBLISHED', 'X-Accel-Buffering', 'Z', 'expires_at', 'keep-alive', 'no', 'no-cache', 'text/event-stream', 'url', 'value']

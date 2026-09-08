@@ -88,7 +88,7 @@ const Logs = () => {
     const isSystemOperational = Array.isArray(services) && services.length > 0 && services.every(s => s.status === 'OPERATIONAL');
 
     return (
-        <div className="flex min-h-screen bg-[#F8F9FC] dark:bg-gray-950 transition-colors duration-300">
+        <div className="flex min-h-screen bg-[#F8F9FC]  transition-colors duration-300">
             {/* Sidebar */}
             <Sidebar isCollapsed={isSidebarCollapsed} setIsCollapsed={setIsSidebarCollapsed} />
 
@@ -103,24 +103,24 @@ const Logs = () => {
                     <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4">
                         <div>
                             <div className="flex items-center gap-3 mb-1">
-                                <h1 className="text-2xl font-bold text-gray-900 dark:text-white tracking-tight">{t('logs.title')}</h1>
+                                <h1 className="text-2xl font-bold text-gray-900  tracking-tight">{t('logs.title')}</h1>
                                 {!loading && !error && (
                                     <span className={`inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-semibold ${isSystemOperational
-                                        ? 'bg-green-50 dark:bg-green-900/20 text-green-700 dark:text-green-400 border border-green-100 dark:border-green-800/30'
-                                        : 'bg-orange-50 dark:bg-orange-900/20 text-orange-700 dark:text-orange-400 border border-orange-100 dark:border-orange-800/30'
+                                        ? 'bg-green-50  text-green-700  border border-green-100 '
+                                        : 'bg-orange-50  text-orange-700  border border-orange-100 '
                                         }`}>
                                         <div className={`w-1.5 h-1.5 rounded-full mr-1.5 ${isSystemOperational ? 'bg-green-500' : 'bg-orange-500'}`} />
                                         {isSystemOperational ? t('logs.operational') : t('logs.incidents')}
                                     </span>
                                 )}
                             </div>
-                            <p className="text-sm text-gray-500 dark:text-gray-400 font-medium">{t('logs.subtitle')}</p>
+                            <p className="text-sm text-gray-500  font-medium">{t('logs.subtitle')}</p>
                         </div>
 
                         <button
                             onClick={fetchStatus}
                             disabled={loading}
-                            className="flex items-center gap-2 px-4 py-2.5 bg-white dark:bg-gray-900 border border-gray-200 dark:border-gray-800 rounded-xl text-sm font-bold text-gray-700 dark:text-gray-200 hover:bg-gray-50 dark:hover:bg-gray-800 transition-all shadow-sm disabled:opacity-50"
+                            className="flex items-center gap-2 px-4 py-2.5 bg-white  border border-gray-200  rounded-xl text-sm font-bold text-gray-700  hover:bg-gray-50  transition-all shadow-sm disabled:opacity-50"
                         >
                             <RefreshCcw className={`w-4 h-4 ${loading ? 'animate-spin' : ''}`} />
                             <span>{t('logs.refresh')}</span>
@@ -134,13 +134,13 @@ const Logs = () => {
                                 <Loader2 className="w-8 h-8 text-primary animate-spin" />
                             </div>
                         ) : error ? (
-                            <div className="col-span-full bg-red-50 dark:bg-red-900/20 border border-red-100 dark:border-red-800/30 rounded-2xl p-6 flex items-center gap-4 text-red-600 dark:text-red-400">
+                            <div className="col-span-full bg-red-50  border border-red-100  rounded-2xl p-6 flex items-center gap-4 text-red-600 ">
                                 <AlertCircle className="w-6 h-6" />
                                 <p className="font-semibold">{t('logs.errorFetching')}</p>
                             </div>
                         ) : services.length === 0 ? (
-                            <div className="col-span-full bg-gray-50 dark:bg-gray-900 border border-gray-200 dark:border-gray-800 rounded-2xl p-6 text-center">
-                                <div className="text-gray-500 dark:text-gray-400">
+                            <div className="col-span-full bg-gray-50  border border-gray-200  rounded-2xl p-6 text-center">
+                                <div className="text-gray-500 ">
                                     <p className="font-semibold mb-2">{t('logs.noServices')}</p>
                                 </div>
                             </div>
@@ -159,7 +159,7 @@ const Logs = () => {
 
                     {/* Logs Table */}
                     <div className="space-y-4">
-                        <div className="flex items-center gap-2 text-gray-900 dark:text-white">
+                        <div className="flex items-center gap-2 text-gray-900 ">
                             <Cpu className="w-5 h-5 text-primary" />
                             <h2 className="text-xl font-bold">{t('logs.incidents')}</h2>
                         </div>

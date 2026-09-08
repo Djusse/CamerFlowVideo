@@ -368,7 +368,7 @@ const ProjectWorkspace = () => {
     const mainPlatform = selectedPlatforms[0] || 'LINKEDIN';
 
     return (
-        <div className="flex min-h-screen bg-[#F8F9FC] dark:bg-gray-950 transition-colors duration-300">
+        <div className="flex min-h-screen bg-[#F8F9FC]  transition-colors duration-300">
             <Sidebar
                 isCollapsed={isSidebarCollapsed}
                 setIsCollapsed={setIsSidebarCollapsed}
@@ -383,9 +383,9 @@ const ProjectWorkspace = () => {
             >
                 <div className="max-w-6xl mx-auto space-y-6 pb-32">
                     {/* Header with project name + Stepper */}
-                    <div className="bg-white dark:bg-gray-900 rounded-2xl shadow-sm border border-gray-100 dark:border-gray-800 overflow-hidden animate-fadeIn z-30 relative">
+                    <div className="bg-white  rounded-2xl shadow-sm border border-gray-100  overflow-hidden animate-fadeIn z-30 relative">
                         {/* Bandeau nom du projet */}
-                        <div className="flex items-center justify-between px-6 py-3 border-b border-gray-100 dark:border-gray-800 bg-gray-50/50 dark:bg-gray-950/50">
+                        <div className="flex items-center justify-between px-6 py-3 border-b border-gray-100  bg-gray-50/50 ">
                             <div className="flex items-center gap-2 text-sm min-w-0">
                                 <a
                                     href="/projects"
@@ -393,18 +393,18 @@ const ProjectWorkspace = () => {
                                 >
                                     Projets
                                 </a>
-                                <span className="text-gray-300 dark:text-gray-600">/</span>
-                                <span className="font-bold text-gray-800 dark:text-white truncate max-w-[280px]">
+                                <span className="text-gray-300 ">/</span>
+                                <span className="font-bold text-gray-800  truncate max-w-[280px]">
                                     {projectName || '…'}
                                 </span>
                             </div>
                             <span className={`shrink-0 inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-[10px] font-bold border ${projectStatus === 'VIDEO_READY'
-                                ? 'bg-green-100 dark:bg-green-900/30 text-green-700 dark:text-green-400 border-green-200 dark:border-green-800/30'
+                                ? 'bg-green-100  text-green-700  border-green-200 '
                                 : projectStatus === 'FAILED'
-                                    ? 'bg-red-100 dark:bg-red-900/30 text-red-600 border-red-200 dark:border-red-800/30'
+                                    ? 'bg-red-100  text-red-600 border-red-200 '
                                     : projectStatus === 'DRAFT'
-                                        ? 'bg-gray-100 dark:bg-gray-800 text-gray-500 border-gray-200 dark:border-gray-700'
-                                        : 'bg-blue-100 dark:bg-blue-900/30 text-blue-700 dark:text-blue-400 border-blue-200 dark:border-blue-800/30'
+                                        ? 'bg-gray-100  text-gray-500 border-gray-200 '
+                                        : 'bg-blue-100  text-blue-700  border-blue-200 '
                                 }`}>
                                 <span className={`w-1.5 h-1.5 rounded-full ${projectStatus === 'VIDEO_READY' ? 'bg-green-500' :
                                     projectStatus === 'FAILED' ? 'bg-red-500' :
@@ -437,13 +437,13 @@ const ProjectWorkspace = () => {
                             {/* Si projet PUBLISHED avec video_url pipeline, afficher lecteur vidéo */}
                             {projectStatus === 'PUBLISHED' && pipelineVideoUrl ? (
                                 <div className="max-w-4xl mx-auto p-8">
-                                    <div className="bg-white dark:bg-gray-800 rounded-xl shadow-xl p-8">
+                                    <div className="bg-white  rounded-xl shadow-xl p-8">
                                         <div className="flex items-center justify-between mb-6">
-                                            <h2 className="text-2xl font-bold text-gray-900 dark:text-white flex items-center gap-3">
+                                            <h2 className="text-2xl font-bold text-gray-900  flex items-center gap-3">
                                                 <Music2 className="w-7 h-7 text-green-600" />
                                                 Vidéo Publiée
                                             </h2>
-                                            <span className="px-4 py-2 bg-green-100 dark:bg-green-900/30 text-green-700 dark:text-green-300 rounded-full text-sm font-medium">
+                                            <span className="px-4 py-2 bg-green-100  text-green-700  rounded-full text-sm font-medium">
                                                 ✓ Publié
                                             </span>
                                         </div>
@@ -454,9 +454,9 @@ const ProjectWorkspace = () => {
                                         </div>
                                         {pipelineScript && (
                                             <div className="mt-6">
-                                                <h3 className="text-lg font-semibold text-gray-900 dark:text-white mb-3">Script</h3>
-                                                <div className="bg-gray-50 dark:bg-gray-900 rounded-lg p-4 border border-gray-200 dark:border-gray-700">
-                                                    <p className="text-gray-700 dark:text-gray-300 whitespace-pre-wrap">{pipelineScript}</p>
+                                                <h3 className="text-lg font-semibold text-gray-900  mb-3">Script</h3>
+                                                <div className="bg-gray-50  rounded-lg p-4 border border-gray-200 ">
+                                                    <p className="text-gray-700  whitespace-pre-wrap">{pipelineScript}</p>
                                                 </div>
                                             </div>
                                         )}
@@ -503,26 +503,26 @@ const ProjectWorkspace = () => {
                         <div className="relative space-y-5 max-w-2xl mx-auto">
                             {/* Overlay de blocage pendant l'analyse IA */}
                             {(isExtractingTerms || isGenerating) && (
-                                <div className="absolute inset-0 z-50 rounded-3xl bg-white/70 dark:bg-gray-900/70 backdrop-blur-sm flex flex-col items-center justify-center gap-3 pointer-events-auto cursor-not-allowed select-none">
+                                <div className="absolute inset-0 z-50 rounded-3xl bg-white/70  backdrop-blur-sm flex flex-col items-center justify-center gap-3 pointer-events-auto cursor-not-allowed select-none">
                                     <Loader2 className="w-8 h-8 text-blue-500 animate-spin" />
-                                    <p className="text-sm font-bold text-gray-700 dark:text-gray-300">Analyse IA en cours…</p>
+                                    <p className="text-sm font-bold text-gray-700 ">Analyse IA en cours…</p>
                                     <p className="text-xs text-gray-400">Merci de patienter</p>
                                 </div>
                             )}
 
                             {/* Configuration — en haut, centré */}
-                            <div className="bg-white dark:bg-gray-900 rounded-3xl shadow-sm border border-gray-100 dark:border-gray-800 p-6 animate-slideUp" style={{ animationDelay: '0.05s' }}>
+                            <div className="bg-white  rounded-3xl shadow-sm border border-gray-100  p-6 animate-slideUp" style={{ animationDelay: '0.05s' }}>
                                 <div className="flex items-center gap-3 mb-5">
-                                    <div className="w-9 h-9 bg-purple-50 dark:bg-purple-900/20 rounded-xl flex items-center justify-center">
+                                    <div className="w-9 h-9 bg-purple-50  rounded-xl flex items-center justify-center">
                                         <Layout className="w-4 h-4 text-purple-600" />
                                     </div>
-                                    <h2 className="text-base font-bold text-gray-900 dark:text-white">Configuration</h2>
+                                    <h2 className="text-base font-bold text-gray-900 ">Configuration</h2>
                                 </div>
 
                                 <div className="space-y-5">
                                     {/* Catégorie de l'offre */}
                                     <div>
-                                        <label className="block text-[10px] font-bold text-gray-400 dark:text-gray-500 uppercase tracking-widest mb-2">
+                                        <label className="block text-[10px] font-bold text-gray-400  uppercase tracking-widest mb-2">
                                             Type d'Offre
                                         </label>
                                         <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
@@ -537,12 +537,12 @@ const ProjectWorkspace = () => {
                                                     onClick={() => setCategory(cat.id)}
                                                     className={`p-2.5 rounded-xl border-2 text-left transition-all ${
                                                         category === cat.id
-                                                            ? 'border-blue-500 bg-blue-50/40 dark:bg-blue-900/20'
-                                                            : 'border-gray-100 dark:border-gray-800 hover:border-gray-300 dark:hover:border-gray-600'
+                                                            ? 'border-blue-500 bg-blue-50/40 '
+                                                            : 'border-gray-100  hover:border-gray-300 '
                                                     }`}
                                                 >
                                                     <div className={`text-xs font-black ${
-                                                        category === cat.id ? 'text-blue-600 dark:text-blue-400' : 'text-gray-700 dark:text-gray-300'
+                                                        category === cat.id ? 'text-blue-600 ' : 'text-gray-700 '
                                                     }`}>{cat.label}</div>
                                                     <div className="text-[9px] text-gray-400 mt-0.5">{cat.sub}</div>
                                                 </button>
@@ -553,17 +553,17 @@ const ProjectWorkspace = () => {
                                     {/* Durée cible uniquement (plateforme déjà choisie à la création du projet) */}
                                     <div>
                                         <div className="flex justify-between items-center mb-2">
-                                            <label className="block text-[10px] font-bold text-gray-400 dark:text-gray-500 uppercase tracking-widest">
+                                            <label className="block text-[10px] font-bold text-gray-400  uppercase tracking-widest">
                                                 {t('projects.create.config.duration')}
                                             </label>
-                                            <span className="text-[10px] font-bold text-blue-600 bg-blue-50 dark:bg-blue-900/30 px-2 py-0.5 rounded-full border border-blue-200 dark:border-blue-800">
+                                            <span className="text-[10px] font-bold text-blue-600 bg-blue-50  px-2 py-0.5 rounded-full border border-blue-200 ">
                                                 {duration}s
                                             </span>
                                         </div>
                                         <div className="flex items-center justify-center mb-2">
-                                            <div className="relative flex items-baseline gap-1 bg-gradient-to-br from-blue-50 to-indigo-50 dark:from-blue-900/20 dark:to-indigo-900/20 border-2 border-blue-200 dark:border-blue-800 rounded-2xl px-4 py-2 shadow-sm">
-                                                <span className="text-2xl font-black text-blue-600 dark:text-blue-400 tabular-nums">{duration}</span>
-                                                <span className="text-sm font-bold text-blue-400 dark:text-blue-500">sec</span>
+                                            <div className="relative flex items-baseline gap-1 bg-gradient-to-br from-blue-50 to-indigo-50   border-2 border-blue-200  rounded-2xl px-4 py-2 shadow-sm">
+                                                <span className="text-2xl font-black text-blue-600  tabular-nums">{duration}</span>
+                                                <span className="text-sm font-bold text-blue-400 ">sec</span>
                                             </div>
                                         </div>
                                         <div className="relative px-1">
@@ -574,7 +574,7 @@ const ProjectWorkspace = () => {
                                                 step={1}
                                                 value={duration}
                                                 onChange={(e) => setDuration(Number(e.target.value))}
-                                                className="w-full h-2 rounded-full appearance-none cursor-pointer bg-gray-200 dark:bg-gray-700 accent-blue-600"
+                                                className="w-full h-2 rounded-full appearance-none cursor-pointer bg-gray-200  accent-blue-600"
                                                 style={{
                                                     background: `linear-gradient(to right, #2563eb ${((duration - 4) / 56) * 100}%, #e5e7eb ${((duration - 4) / 56) * 100}%)`
                                                 }}
@@ -585,8 +585,8 @@ const ProjectWorkspace = () => {
                                                         key={mark}
                                                         onClick={() => setDuration(mark)}
                                                         className={`text-[9px] font-bold transition-all px-1.5 py-0.5 rounded-md ${duration === mark
-                                                            ? 'text-blue-600 dark:text-blue-400 bg-blue-50 dark:bg-blue-900/30'
-                                                            : 'text-gray-400 dark:text-gray-600 hover:text-gray-600 dark:hover:text-gray-400'
+                                                            ? 'text-blue-600  bg-blue-50 '
+                                                            : 'text-gray-400  hover:text-gray-600 '
                                                             }`}
                                                     >
                                                         {mark}s
@@ -594,7 +594,7 @@ const ProjectWorkspace = () => {
                                                 ))}
                                             </div>
                                         </div>
-                                        <p className="text-[10px] text-gray-400 dark:text-gray-600 mt-1.5">
+                                        <p className="text-[10px] text-gray-400  mt-1.5">
                                             Durées recommandées : 15s, 30s ou 60s
                                         </p>
                                     </div>
@@ -613,9 +613,9 @@ const ProjectWorkspace = () => {
                                     onChange={handleFileInputChange}
                                 />
                                 <div
-                                    className={`relative bg-white dark:bg-gray-900 rounded-3xl shadow-sm border-2 border-dashed p-8 flex flex-col min-h-[500px] animate-slideUp transition-all ${isDragOver
-                                        ? 'border-blue-400 bg-blue-50/50 dark:bg-blue-900/10 shadow-lg shadow-blue-500/10'
-                                        : 'border-gray-200 dark:border-gray-800'
+                                    className={`relative bg-white  rounded-3xl shadow-sm border-2 border-dashed p-8 flex flex-col min-h-[500px] animate-slideUp transition-all ${isDragOver
+                                        ? 'border-blue-400 bg-blue-50/50  shadow-lg shadow-blue-500/10'
+                                        : 'border-gray-200 '
                                         }`}
                                     onDragEnter={handleDragEnter}
                                     onDragLeave={handleDragLeave}
@@ -624,19 +624,19 @@ const ProjectWorkspace = () => {
                                 >
                                     {/* Drag overlay */}
                                     {isDragOver && (
-                                        <div className="absolute inset-0 z-20 flex flex-col items-center justify-center bg-blue-50/80 dark:bg-blue-900/40 rounded-3xl backdrop-blur-sm pointer-events-none">
-                                            <div className="w-16 h-16 bg-blue-100 dark:bg-blue-800/50 rounded-2xl flex items-center justify-center mb-4 animate-bounce">
+                                        <div className="absolute inset-0 z-20 flex flex-col items-center justify-center bg-blue-50/80  rounded-3xl backdrop-blur-sm pointer-events-none">
+                                            <div className="w-16 h-16 bg-blue-100  rounded-2xl flex items-center justify-center mb-4 animate-bounce">
                                                 <Upload className="w-8 h-8 text-blue-500" />
                                             </div>
-                                            <p className="text-lg font-bold text-blue-600 dark:text-blue-400">Déposez vos fichiers ici</p>
-                                            <p className="text-xs text-blue-400 dark:text-blue-500 mt-1">PDF, DOCX, TXT</p>
+                                            <p className="text-lg font-bold text-blue-600 ">Déposez vos fichiers ici</p>
+                                            <p className="text-xs text-blue-400  mt-1">PDF, DOCX, TXT</p>
                                         </div>
                                     )}
                                     <div className="flex items-center justify-between mb-8">
                                         <div className="flex items-center gap-4">
-                                            <div className={`w-10 h-10 rounded-xl flex items-center justify-center transition-all duration-300 ${mainPlatform === 'YOUTUBE' ? 'bg-red-50 dark:bg-red-900/20 text-red-600' :
-                                                mainPlatform === 'LINKEDIN' ? 'bg-blue-50 dark:bg-blue-900/20 text-blue-600' :
-                                                    'bg-pink-50 dark:bg-pink-900/20 text-pink-600'
+                                            <div className={`w-10 h-10 rounded-xl flex items-center justify-center transition-all duration-300 ${mainPlatform === 'YOUTUBE' ? 'bg-red-50  text-red-600' :
+                                                mainPlatform === 'LINKEDIN' ? 'bg-blue-50  text-blue-600' :
+                                                    'bg-pink-50  text-pink-600'
                                                 }`}>
                                                 {mainPlatform === 'YOUTUBE' ? <Youtube className="w-5 h-5" /> :
                                                     mainPlatform === 'LINKEDIN' ? <Linkedin className="w-5 h-5" /> :
@@ -644,12 +644,12 @@ const ProjectWorkspace = () => {
                                             </div>
                                             <div>
                                                 <div className="flex items-center gap-2">
-                                                    <h2 className="text-xl font-bold text-gray-900 dark:text-white">
+                                                    <h2 className="text-xl font-bold text-gray-900 ">
                                                         {projectName || t('projects.create.source.title')}
                                                     </h2>
                                                     <div className="flex items-center gap-1.5">
                                                         {selectedPlatforms.map((p) => (
-                                                            <div key={p} className="p-1.5 bg-gray-50 dark:bg-gray-800 rounded-md border border-gray-100 dark:border-gray-700 shadow-sm transition-all animate-fadeIn">
+                                                            <div key={p} className="p-1.5 bg-gray-50  rounded-md border border-gray-100  shadow-sm transition-all animate-fadeIn">
                                                                 {p === 'YOUTUBE' ? <Youtube className="w-4 h-4 text-red-500" /> :
                                                                     p === 'LINKEDIN' ? <Linkedin className="w-4 h-4 text-blue-600" /> :
                                                                         <Music2 className="w-4 h-4 text-pink-500" />}
@@ -659,10 +659,10 @@ const ProjectWorkspace = () => {
                                                 </div>
                                                 <div className="flex items-center gap-2 mt-1">
                                                     <p className="text-xs text-gray-400 font-mono">ID: {projectId}</p>
-                                                    <span className={`inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-bold border ${projectStatus === 'DRAFT' ? 'bg-gray-100 dark:bg-gray-800 text-gray-600 dark:text-gray-400 border-gray-200 dark:border-gray-700' :
-                                                        projectStatus === 'VIDEO_READY' ? 'bg-green-100 dark:bg-green-900/30 text-green-700 dark:text-green-400 border-green-200 dark:border-green-800/30' :
-                                                            projectStatus === 'FAILED' ? 'bg-red-100 dark:bg-red-900/30 text-red-700 dark:text-red-400 border-red-200 dark:border-red-800/30' :
-                                                                'bg-blue-100 dark:bg-blue-900/30 text-blue-700 dark:text-blue-400 border-blue-200 dark:border-blue-800/30'
+                                                    <span className={`inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-bold border ${projectStatus === 'DRAFT' ? 'bg-gray-100  text-gray-600  border-gray-200 ' :
+                                                        projectStatus === 'VIDEO_READY' ? 'bg-green-100  text-green-700  border-green-200 ' :
+                                                            projectStatus === 'FAILED' ? 'bg-red-100  text-red-700  border-red-200 ' :
+                                                                'bg-blue-100  text-blue-700  border-blue-200 '
                                                         }`}>
                                                         <div className={`w-1 h-1 rounded-full mr-1.5 ${projectStatus === 'VIDEO_READY' ? 'bg-green-500' :
                                                             projectStatus === 'FAILED' ? 'bg-red-500' :
@@ -687,10 +687,10 @@ const ProjectWorkspace = () => {
                                             </div>
                                         ) : sources.length === 0 ? (
                                             <div className="h-full flex flex-col items-center justify-center py-20 text-center">
-                                                <div className="w-16 h-16 bg-gray-50 dark:bg-gray-800 rounded-2xl flex items-center justify-center mb-4">
+                                                <div className="w-16 h-16 bg-gray-50  rounded-2xl flex items-center justify-center mb-4">
                                                     <Upload className="w-8 h-8 text-gray-300" />
                                                 </div>
-                                                <h3 className="text-sm font-semibold text-gray-900 dark:text-white mb-1">Aucune source ajoutée</h3>
+                                                <h3 className="text-sm font-semibold text-gray-900  mb-1">Aucune source ajoutée</h3>
                                                 <p className="text-xs text-gray-500 max-w-[250px] mb-4">Glissez-déposez vos fichiers ici ou cliquez pour parcourir.</p>
                                                 <button
                                                     type="button"
@@ -703,18 +703,18 @@ const ProjectWorkspace = () => {
                                             </div>
                                         ) : (
                                             sources.map((source) => (
-                                                <div key={source.id} className="group flex items-center justify-between p-4 bg-gray-50/50 dark:bg-gray-800/30 border border-gray-100 dark:border-gray-800 rounded-2xl hover:border-blue-200 dark:hover:border-blue-900/30 transition-all animate-fadeIn">
+                                                <div key={source.id} className="group flex items-center justify-between p-4 bg-gray-50/50  border border-gray-100  rounded-2xl hover:border-blue-200  transition-all animate-fadeIn">
                                                     <div className="flex items-center gap-4">
-                                                        <div className={`w-10 h-10 rounded-xl flex items-center justify-center ${source.type === 'URL' ? 'bg-green-100 dark:bg-green-900/40 text-green-600' :
-                                                            source.type === 'IDEA' ? 'bg-yellow-100 dark:bg-yellow-900/40 text-yellow-600' :
-                                                                'bg-blue-100 dark:bg-blue-900/40 text-blue-600'
+                                                        <div className={`w-10 h-10 rounded-xl flex items-center justify-center ${source.type === 'URL' ? 'bg-green-100  text-green-600' :
+                                                            source.type === 'IDEA' ? 'bg-yellow-100  text-yellow-600' :
+                                                                'bg-blue-100  text-blue-600'
                                                             }`}>
                                                             {source.type === 'URL' ? <Globe className="w-5 h-5" /> :
                                                                 source.type === 'IDEA' ? <Lightbulb className="w-5 h-5" /> :
                                                                     <FileText className="w-5 h-5" />}
                                                         </div>
                                                         <div className="flex-1 min-w-0">
-                                                            <h4 className="text-sm font-bold text-gray-900 dark:text-white truncate max-w-[400px]">
+                                                            <h4 className="text-sm font-bold text-gray-900  truncate max-w-[400px]">
                                                                 {source.type === 'IDEA' || source.type === 'URL' ? source.url : source.filename}
                                                             </h4>
                                                             <div className="flex items-center gap-2 text-[10px] font-bold text-gray-400 mt-0.5">
@@ -730,7 +730,7 @@ const ProjectWorkspace = () => {
                                                     </div>
                                                     <button
                                                         onClick={() => removeSource(source.id)}
-                                                        className="p-2 opacity-0 group-hover:opacity-100 text-gray-400 hover:text-red-500 hover:bg-red-50 dark:hover:bg-red-900/20 rounded-lg transition-all"
+                                                        className="p-2 opacity-0 group-hover:opacity-100 text-gray-400 hover:text-red-500 hover:bg-red-50  rounded-lg transition-all"
                                                     >
                                                         <Trash2 className="w-4 h-4" />
                                                     </button>
@@ -746,7 +746,7 @@ const ProjectWorkspace = () => {
                                                 type="button"
                                                 onClick={() => fileInputRef.current?.click()}
                                                 disabled={isUploading}
-                                                className="inline-flex items-center gap-2 px-4 py-2 text-xs font-bold text-gray-500 dark:text-gray-400 bg-gray-50 dark:bg-gray-800/50 hover:bg-gray-100 dark:hover:bg-gray-800 border border-gray-200 dark:border-gray-700 rounded-xl transition-all disabled:opacity-50"
+                                                className="inline-flex items-center gap-2 px-4 py-2 text-xs font-bold text-gray-500  bg-gray-50  hover:bg-gray-100  border border-gray-200  rounded-xl transition-all disabled:opacity-50"
                                             >
                                                 {isUploading ? (
                                                     <Loader2 className="w-4 h-4 animate-spin" />

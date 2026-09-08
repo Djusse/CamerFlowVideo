@@ -373,11 +373,11 @@ const VideoPublisher: React.FC<VideoPublisherProps> = ({
   if (connections.length === 0) {
     return (
       <div className="text-center py-8">
-        <div className="bg-gray-100 dark:bg-gray-800 rounded-lg p-6">
-          <h3 className="text-lg font-semibold text-gray-900 dark:text-white mb-2">
+        <div className="bg-gray-100  rounded-lg p-6">
+          <h3 className="text-lg font-semibold text-gray-900  mb-2">
             Aucune connexion sociale
           </h3>
-          <p className="text-gray-600 dark:text-gray-400 mb-4">
+          <p className="text-gray-600  mb-4">
             Connectez vos comptes TikTok, LinkedIn ou YouTube pour publier vos vidéos
           </p>
           <Button variant="secondary">
@@ -392,10 +392,10 @@ const VideoPublisher: React.FC<VideoPublisherProps> = ({
     <div className="space-y-6">
       {/* Message de succès */}
       {successMessage && (
-        <div className="bg-green-50 dark:bg-green-900/20 border border-green-200 dark:border-green-800 rounded-lg p-4">
+        <div className="bg-green-50  border border-green-200  rounded-lg p-4">
           <div className="flex items-center gap-2">
             <CheckCircle className="w-5 h-5 text-green-500" />
-            <span className="text-sm text-green-700 dark:text-green-300">{successMessage}</span>
+            <span className="text-sm text-green-700 ">{successMessage}</span>
           </div>
         </div>
       )}
@@ -404,11 +404,11 @@ const VideoPublisher: React.FC<VideoPublisherProps> = ({
       {publishedPosts.length > 0 && (
         <div>
           <div className="flex items-center justify-between mb-4">
-            <h3 className="text-lg font-semibold text-gray-900 dark:text-white">
+            <h3 className="text-lg font-semibold text-gray-900 ">
               Publications existantes
             </h3>
             {pollingActive && (
-              <div className="flex items-center gap-2 text-sm text-yellow-600 dark:text-yellow-400">
+              <div className="flex items-center gap-2 text-sm text-yellow-600 ">
                 <RefreshCw className="w-4 h-4 animate-spin" />
                 Suivi en cours...
               </div>
@@ -422,10 +422,10 @@ const VideoPublisher: React.FC<VideoPublisherProps> = ({
 
               return (
                 <div key={post.post_id} className={`border rounded-lg p-4 transition-all ${isProcessing
-                  ? 'border-yellow-300 dark:border-yellow-700 bg-yellow-50/30 dark:bg-yellow-900/10'
+                  ? 'border-yellow-300  bg-yellow-50/30 '
                   : post.status === 'published'
-                    ? 'border-green-300 dark:border-green-700 bg-green-50/30 dark:bg-green-900/10'
-                    : 'border-gray-200 dark:border-gray-700'
+                    ? 'border-green-300  bg-green-50/30 '
+                    : 'border-gray-200 '
                   }`}>
                   <div className="flex items-center justify-between">
                     <div className="flex items-center gap-3">
@@ -434,11 +434,11 @@ const VideoPublisher: React.FC<VideoPublisherProps> = ({
                       </div>
                       <div>
                         <div className="flex items-center gap-2">
-                          <span className="font-medium text-gray-900 dark:text-white">
+                          <span className="font-medium text-gray-900 ">
                             {platformInfo.name}
                           </span>
                           {getStatusIcon(post.status)}
-                          <span className="text-sm text-gray-500 dark:text-gray-400">
+                          <span className="text-sm text-gray-500 ">
                             {getStatusText(post.status)}
                           </span>
                         </div>
@@ -455,18 +455,18 @@ const VideoPublisher: React.FC<VideoPublisherProps> = ({
                         )}
                         {/* Statut YouTube spécifique */}
                         {post.platform === 'youtube' && post.youtube_processing_status && post.youtube_processing_status !== 'succeeded' && (
-                          <p className="text-xs text-yellow-600 dark:text-yellow-400 flex items-center gap-1">
+                          <p className="text-xs text-yellow-600  flex items-center gap-1">
                             <RefreshCw className="w-3 h-3 animate-spin" />
                             YouTube traite la vidéo ({post.youtube_processing_status})...
                           </p>
                         )}
                         {post.platform === 'youtube' && post.youtube_privacy_status && (
-                          <p className="text-xs text-gray-500 dark:text-gray-400">
+                          <p className="text-xs text-gray-500 ">
                             Visibilité : {post.youtube_privacy_status === 'public' ? '🌍 Public' : post.youtube_privacy_status === 'unlisted' ? '🔗 Non répertorié' : '🔒 Privé'}
                           </p>
                         )}
                         {post.error && (
-                          <p className="text-sm text-red-600 dark:text-red-400">
+                          <p className="text-sm text-red-600 ">
                             Erreur: {post.error}
                           </p>
                         )}
@@ -476,13 +476,13 @@ const VideoPublisher: React.FC<VideoPublisherProps> = ({
                       {isProcessing && (
                         <button
                           onClick={() => handleRefreshStatus(post.post_id)}
-                          className="p-1 text-gray-400 hover:text-gray-600 dark:hover:text-gray-300"
+                          className="p-1 text-gray-400 hover:text-gray-600 "
                           title="Vérifier le statut"
                         >
                           <RefreshCw className="w-4 h-4" />
                         </button>
                       )}
-                      <div className="text-xs text-gray-500 dark:text-gray-400">
+                      <div className="text-xs text-gray-500 ">
                         {post.published_at && `Publié le ${new Date(post.published_at).toLocaleDateString()}`}
                       </div>
                     </div>
@@ -496,14 +496,14 @@ const VideoPublisher: React.FC<VideoPublisherProps> = ({
 
       {/* Formulaire de publication */}
       <div>
-        <h3 className="text-lg font-semibold text-gray-900 dark:text-white mb-4">
+        <h3 className="text-lg font-semibold text-gray-900  mb-4">
           Nouvelle publication
         </h3>
 
         <div className="space-y-4">
           {/* Sélection des plateformes */}
           <div>
-            <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">
+            <label className="block text-sm font-medium text-gray-700  mb-2">
               Plateformes de publication
             </label>
             <div className="grid grid-cols-3 gap-3">
@@ -517,15 +517,15 @@ const VideoPublisher: React.FC<VideoPublisherProps> = ({
                     key={platform}
                     onClick={() => handlePlatformToggle(platform)}
                     className={`p-3 rounded-lg border-2 transition-all flex flex-col items-center gap-2 ${isSelected
-                      ? 'border-blue-500 bg-blue-50 dark:bg-blue-900/20 shadow-md'
-                      : 'border-gray-200 dark:border-gray-700 hover:border-gray-300 dark:hover:border-gray-600'
+                      ? 'border-blue-500 bg-blue-50  shadow-md'
+                      : 'border-gray-200  hover:border-gray-300 '
                       }`}
                   >
                     <div className={`w-10 h-10 ${platformInfo.color} rounded-lg flex items-center justify-center shadow-sm`}>
                       <Icon className="w-5 h-5 text-white" />
                     </div>
-                    <span className="text-sm font-medium text-gray-900 dark:text-white">{platformInfo.name}</span>
-                    <span className="text-xs text-gray-500 dark:text-gray-400 text-center">{platformInfo.description}</span>
+                    <span className="text-sm font-medium text-gray-900 ">{platformInfo.name}</span>
+                    <span className="text-xs text-gray-500  text-center">{platformInfo.description}</span>
                   </button>
                 );
               })}
@@ -534,9 +534,9 @@ const VideoPublisher: React.FC<VideoPublisherProps> = ({
 
           {/* TikTok Creator Info Banner */}
           {selectedPlatforms.includes('tiktok') && (
-            <div className="bg-gradient-to-r from-pink-50 to-rose-50 dark:from-pink-900/20 dark:to-rose-900/20 border border-pink-200 dark:border-pink-800 rounded-lg p-4">
+            <div className="bg-gradient-to-r from-pink-50 to-rose-50   border border-pink-200  rounded-lg p-4">
               {loadingCreatorInfo ? (
-                <div className="flex items-center gap-2 text-pink-600 dark:text-pink-400">
+                <div className="flex items-center gap-2 text-pink-600 ">
                   <RefreshCw className="w-4 h-4 animate-spin" />
                   <span className="text-sm">Chargement des infos du créateur TikTok...</span>
                 </div>
@@ -551,35 +551,35 @@ const VideoPublisher: React.FC<VideoPublisherProps> = ({
                       />
                     )}
                     <div>
-                      <p className="font-medium text-gray-900 dark:text-white">
+                      <p className="font-medium text-gray-900 ">
                         @{tiktokCreatorInfo.username}
                         {tiktokCreatorInfo.nickname && ` (${tiktokCreatorInfo.nickname})`}
                       </p>
-                      <p className="text-xs text-gray-500 dark:text-gray-400">
+                      <p className="text-xs text-gray-500 ">
                         Durée max: {tiktokCreatorInfo.max_video_post_duration_sec}s
                       </p>
                     </div>
                   </div>
                   <div className="flex flex-wrap gap-2 text-xs">
                     {tiktokCreatorInfo.duet_disabled && (
-                      <span className="px-2 py-1 bg-gray-200 dark:bg-gray-700 rounded text-gray-600 dark:text-gray-300">
+                      <span className="px-2 py-1 bg-gray-200  rounded text-gray-600 ">
                         Duets désactivés
                       </span>
                     )}
                     {tiktokCreatorInfo.stitch_disabled && (
-                      <span className="px-2 py-1 bg-gray-200 dark:bg-gray-700 rounded text-gray-600 dark:text-gray-300">
+                      <span className="px-2 py-1 bg-gray-200  rounded text-gray-600 ">
                         Stitchs désactivés
                       </span>
                     )}
                     {tiktokCreatorInfo.comment_disabled && (
-                      <span className="px-2 py-1 bg-gray-200 dark:bg-gray-700 rounded text-gray-600 dark:text-gray-300">
+                      <span className="px-2 py-1 bg-gray-200  rounded text-gray-600 ">
                         Commentaires désactivés
                       </span>
                     )}
                   </div>
                 </div>
               ) : (
-                <div className="flex items-center gap-2 text-pink-600 dark:text-pink-400">
+                <div className="flex items-center gap-2 text-pink-600 ">
                   <Info className="w-4 h-4" />
                   <span className="text-sm">Connexion TikTok requise pour récupérer les infos du créateur</span>
                 </div>
@@ -589,9 +589,9 @@ const VideoPublisher: React.FC<VideoPublisherProps> = ({
 
           {/* YouTube Channel Info Banner */}
           {selectedPlatforms.includes('youtube') && (
-            <div className="bg-gradient-to-r from-red-50 to-rose-50 dark:from-red-900/20 dark:to-rose-900/20 border border-red-200 dark:border-red-800 rounded-lg p-4">
+            <div className="bg-gradient-to-r from-red-50 to-rose-50   border border-red-200  rounded-lg p-4">
               {loadingYoutubeInfo ? (
-                <div className="flex items-center gap-2 text-red-600 dark:text-red-400">
+                <div className="flex items-center gap-2 text-red-600 ">
                   <RefreshCw className="w-4 h-4 animate-spin" />
                   <span className="text-sm">Chargement des infos de la chaîne YouTube...</span>
                 </div>
@@ -606,27 +606,27 @@ const VideoPublisher: React.FC<VideoPublisherProps> = ({
                       />
                     )}
                     <div>
-                      <p className="font-medium text-gray-900 dark:text-white">
+                      <p className="font-medium text-gray-900 ">
                         {youtubeChannelInfo.title}
                         {youtubeChannelInfo.custom_url && (
-                          <span className="text-gray-500 dark:text-gray-400 font-normal ml-1">
+                          <span className="text-gray-500  font-normal ml-1">
                             ({youtubeChannelInfo.custom_url})
                           </span>
                         )}
                       </p>
-                      <p className="text-xs text-gray-500 dark:text-gray-400">
+                      <p className="text-xs text-gray-500 ">
                         {parseInt(youtubeChannelInfo.subscriber_count).toLocaleString()} abonnés
                         · {youtubeChannelInfo.video_count} vidéos
                       </p>
                     </div>
                   </div>
-                  <div className="flex items-center gap-1 text-xs text-amber-600 dark:text-amber-400">
+                  <div className="flex items-center gap-1 text-xs text-amber-600 ">
                     <AlertCircle className="w-3 h-3" />
                     App non-auditée : la vidéo sera publiée en <strong className="mx-1">privé</strong>, même si vous choisissez "Public"
                   </div>
                 </div>
               ) : (
-                <div className="flex items-center gap-2 text-red-600 dark:text-red-400">
+                <div className="flex items-center gap-2 text-red-600 ">
                   <Info className="w-4 h-4" />
                   <span className="text-sm">Connexion YouTube requise — connectez votre compte dans l'onglet Connexions</span>
                 </div>
@@ -636,7 +636,7 @@ const VideoPublisher: React.FC<VideoPublisherProps> = ({
 
           {/* Titre */}
           <div>
-            <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">
+            <label className="block text-sm font-medium text-gray-700  mb-2">
               Titre / Caption *
             </label>
             <textarea
@@ -647,10 +647,10 @@ const VideoPublisher: React.FC<VideoPublisherProps> = ({
                 : "Entrez un titre attrayant..."
               }
               rows={2}
-              className="w-full px-3 py-2 border border-gray-300 dark:border-gray-600 rounded-lg bg-white dark:bg-gray-800 text-gray-900 dark:text-white focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
+              className="w-full px-3 py-2 border border-gray-300  rounded-lg bg-white  text-gray-900  focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
               maxLength={selectedPlatforms.includes('tiktok') ? 2200 : 500}
             />
-            <div className="flex justify-between text-xs text-gray-500 dark:text-gray-400 mt-1">
+            <div className="flex justify-between text-xs text-gray-500  mt-1">
               <span>
                 {title.length}/{selectedPlatforms.includes('tiktok') ? '2200' : '500'} caractères
               </span>
@@ -663,7 +663,7 @@ const VideoPublisher: React.FC<VideoPublisherProps> = ({
           {/* Description (non-TikTok only) */}
           {!selectedPlatforms.every(p => p === 'tiktok') && (
             <div>
-              <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">
+              <label className="block text-sm font-medium text-gray-700  mb-2">
                 Description
               </label>
               <textarea
@@ -671,10 +671,10 @@ const VideoPublisher: React.FC<VideoPublisherProps> = ({
                 onChange={(e) => setDescription(e.target.value)}
                 placeholder="Décrivez votre vidéo..."
                 rows={3}
-                className="w-full px-3 py-2 border border-gray-300 dark:border-gray-600 rounded-lg bg-white dark:bg-gray-800 text-gray-900 dark:text-white focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
+                className="w-full px-3 py-2 border border-gray-300  rounded-lg bg-white  text-gray-900  focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
                 maxLength={5000}
               />
-              <div className="text-xs text-gray-500 dark:text-gray-400 mt-1">
+              <div className="text-xs text-gray-500  mt-1">
                 {description.length}/5000 caractères
               </div>
             </div>
@@ -684,14 +684,14 @@ const VideoPublisher: React.FC<VideoPublisherProps> = ({
           <div className="grid grid-cols-2 gap-4">
             {/* Niveau de confidentialité */}
             <div>
-              <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">
+              <label className="block text-sm font-medium text-gray-700  mb-2">
                 <Shield className="w-4 h-4 inline mr-1" />
                 Confidentialité
               </label>
               <select
                 value={privacyLevel}
                 onChange={(e) => setPrivacyLevel(e.target.value)}
-                className="w-full px-3 py-2 border border-gray-300 dark:border-gray-600 rounded-lg bg-white dark:bg-gray-800 text-gray-900 dark:text-white focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
+                className="w-full px-3 py-2 border border-gray-300  rounded-lg bg-white  text-gray-900  focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
               >
                 {selectedPlatforms.length === 1 &&
                   getPlatformInfo(selectedPlatforms[0]).privacyOptions.map(option => (
@@ -708,7 +708,7 @@ const VideoPublisher: React.FC<VideoPublisherProps> = ({
                 )}
               </select>
               {selectedPlatforms.includes('tiktok') && (
-                <p className="text-xs text-amber-600 dark:text-amber-400 mt-1 flex items-center gap-1">
+                <p className="text-xs text-amber-600  mt-1 flex items-center gap-1">
                   <AlertCircle className="w-3 h-3" />
                   Apps non-auditées : publications forcées en mode privé
                 </p>
@@ -717,7 +717,7 @@ const VideoPublisher: React.FC<VideoPublisherProps> = ({
 
             {/* Planification */}
             <div>
-              <label className="flex items-center gap-2 text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">
+              <label className="flex items-center gap-2 text-sm font-medium text-gray-700  mb-2">
                 <input
                   type="checkbox"
                   checked={isScheduled}
@@ -733,7 +733,7 @@ const VideoPublisher: React.FC<VideoPublisherProps> = ({
                   value={scheduledAt}
                   onChange={(e) => setScheduledAt(e.target.value)}
                   min={new Date().toISOString().slice(0, 16)}
-                  className="w-full px-3 py-2 border border-gray-300 dark:border-gray-600 rounded-lg bg-white dark:bg-gray-800 text-gray-900 dark:text-white focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
+                  className="w-full px-3 py-2 border border-gray-300  rounded-lg bg-white  text-gray-900  focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
                 />
               )}
             </div>
@@ -741,7 +741,7 @@ const VideoPublisher: React.FC<VideoPublisherProps> = ({
 
           {/* Contenu généré par IA */}
           {selectedPlatforms.includes('tiktok') && (
-            <div className="flex items-center gap-3 p-3 bg-purple-50 dark:bg-purple-900/20 border border-purple-200 dark:border-purple-800 rounded-lg">
+            <div className="flex items-center gap-3 p-3 bg-purple-50  border border-purple-200  rounded-lg">
               <label className="flex items-center gap-2 cursor-pointer">
                 <input
                   type="checkbox"
@@ -749,12 +749,12 @@ const VideoPublisher: React.FC<VideoPublisherProps> = ({
                   onChange={(e) => setIsAigc(e.target.checked)}
                   className="rounded border-purple-300 text-purple-600 focus:ring-purple-500"
                 />
-                <Sparkles className="w-4 h-4 text-purple-600 dark:text-purple-400" />
-                <span className="text-sm font-medium text-purple-800 dark:text-purple-300">
+                <Sparkles className="w-4 h-4 text-purple-600 " />
+                <span className="text-sm font-medium text-purple-800 ">
                   Contenu généré par IA
                 </span>
               </label>
-              <span className="text-xs text-purple-600 dark:text-purple-400">
+              <span className="text-xs text-purple-600 ">
                 Les vidéos IA seront marquées avec le label "Creator labeled as AI-generated" sur TikTok
               </span>
             </div>
@@ -762,10 +762,10 @@ const VideoPublisher: React.FC<VideoPublisherProps> = ({
 
           {/* Erreur */}
           {error && (
-            <div className="bg-red-50 dark:bg-red-900/20 border border-red-200 dark:border-red-800 rounded-lg p-4">
+            <div className="bg-red-50  border border-red-200  rounded-lg p-4">
               <div className="flex items-center gap-2">
                 <XCircle className="w-5 h-5 text-red-500 flex-shrink-0" />
-                <span className="text-sm text-red-700 dark:text-red-300">{error}</span>
+                <span className="text-sm text-red-700 ">{error}</span>
               </div>
             </div>
           )}

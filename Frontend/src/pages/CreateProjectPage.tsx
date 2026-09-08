@@ -24,7 +24,7 @@ const CreateProjectPage = () => {
     };
 
     return (
-        <div className="flex min-h-screen bg-[#F8F9FC] dark:bg-gray-950 transition-colors duration-300">
+        <div className="flex min-h-screen bg-[#F8F9FC]  transition-colors duration-300">
             <Sidebar isCollapsed={isSidebarCollapsed} setIsCollapsed={setIsSidebarCollapsed} />
             
             <main className={`flex-1 p-4 sm:p-8 overflow-y-auto h-screen transition-all duration-300 ease-in-out ${isSidebarCollapsed ? 'ml-16 sm:ml-20' : 'ml-64'}`}>
@@ -33,21 +33,21 @@ const CreateProjectPage = () => {
                     <div className="mb-8">
                         <button
                             onClick={() => navigate('/dashboard')}
-                            className="flex items-center gap-2 text-gray-600 dark:text-gray-400 hover:text-gray-900 dark:hover:text-white mb-4 transition-colors"
+                            className="flex items-center gap-2 text-gray-600  hover:text-gray-900  mb-4 transition-colors"
                         >
                             <ArrowLeft className="w-4 h-4" />
                             Retour au tableau de bord
                         </button>
                         
                         <div className="flex items-center gap-4 mb-4">
-                            <div className="w-16 h-16 bg-blue-100 dark:bg-blue-900/30 rounded-2xl flex items-center justify-center">
-                                <Sparkles className="w-8 h-8 text-blue-600 dark:text-blue-400" />
+                            <div className="w-16 h-16 bg-blue-100  rounded-2xl flex items-center justify-center">
+                                <Sparkles className="w-8 h-8 text-blue-600 " />
                             </div>
                             <div>
-                                <h1 className="text-3xl font-bold text-gray-900 dark:text-white">
+                                <h1 className="text-3xl font-bold text-gray-900 ">
                                     Créer un nouveau projet
                                 </h1>
-                                <p className="text-gray-500 dark:text-gray-400">
+                                <p className="text-gray-500 ">
                                     Workflow guidé étape par étape
                                 </p>
                             </div>
@@ -55,8 +55,8 @@ const CreateProjectPage = () => {
                     </div>
 
                     {/* Workflow Steps */}
-                    <div className="bg-white dark:bg-gray-900 rounded-2xl border border-gray-100 dark:border-gray-800 p-6 mb-6">
-                        <h2 className="text-lg font-bold text-gray-900 dark:text-white mb-6">
+                    <div className="bg-white  rounded-2xl border border-gray-100  p-6 mb-6">
+                        <h2 className="text-lg font-bold text-gray-900  mb-6">
                             Étapes du workflow
                         </h2>
                         <div className="grid grid-cols-1 md:grid-cols-4 gap-4">
@@ -82,20 +82,20 @@ const CreateProjectPage = () => {
                                     desc: "Multi-plateformes"
                                 }
                             ].map((step, index) => (
-                                <div key={index} className="bg-gray-50 dark:bg-gray-800 rounded-xl p-4 text-center">
-                                    <div className="w-12 h-12 bg-blue-100 dark:bg-blue-900/30 rounded-xl flex items-center justify-center mx-auto mb-3">
-                                        <div className="text-blue-600 dark:text-blue-400">{step.icon}</div>
+                                <div key={index} className="bg-gray-50  rounded-xl p-4 text-center">
+                                    <div className="w-12 h-12 bg-blue-100  rounded-xl flex items-center justify-center mx-auto mb-3">
+                                        <div className="text-blue-600 ">{step.icon}</div>
                                     </div>
-                                    <h3 className="font-semibold text-gray-900 dark:text-white text-sm mb-1">{step.title}</h3>
-                                    <p className="text-xs text-gray-500 dark:text-gray-400">{step.desc}</p>
+                                    <h3 className="font-semibold text-gray-900  text-sm mb-1">{step.title}</h3>
+                                    <p className="text-xs text-gray-500 ">{step.desc}</p>
                                 </div>
                             ))}
                         </div>
                     </div>
 
                     {/* Features */}
-                    <div className="bg-white dark:bg-gray-900 rounded-2xl border border-gray-100 dark:border-gray-800 p-6 mb-6">
-                        <h2 className="text-lg font-bold text-gray-900 dark:text-white mb-4">
+                    <div className="bg-white  rounded-2xl border border-gray-100  p-6 mb-6">
+                        <h2 className="text-lg font-bold text-gray-900  mb-4">
                             Avantages du workflow guidé
                         </h2>
                         <div className="space-y-3">
@@ -108,20 +108,20 @@ const CreateProjectPage = () => {
                             ].map((feature, index) => (
                                 <div key={index} className="flex items-center gap-3">
                                     <div className="w-2 h-2 rounded-full bg-blue-500" />
-                                    <span className="text-gray-700 dark:text-gray-300">{feature}</span>
+                                    <span className="text-gray-700 ">{feature}</span>
                                 </div>
                             ))}
                         </div>
                     </div>
 
                     {/* Action Button */}
-                    <div className="bg-gradient-to-r from-blue-50 to-indigo-50 dark:from-blue-950/20 dark:to-indigo-950/20 rounded-2xl p-6 border border-blue-100 dark:border-blue-900/30">
+                    <div className="bg-gradient-to-r from-blue-50 to-indigo-50   rounded-2xl p-6 border border-blue-100 ">
                         <div className="flex items-center justify-between">
                             <div>
-                                <h3 className="text-lg font-bold text-gray-900 dark:text-white mb-1">
+                                <h3 className="text-lg font-bold text-gray-900  mb-1">
                                     Prêt à créer votre projet ?
                                 </h3>
-                                <p className="text-sm text-gray-500 dark:text-gray-400">
+                                <p className="text-sm text-gray-500 ">
                                     Définissez le nom et les plateformes pour commencer.
                                 </p>
                             </div>

@@ -110,49 +110,49 @@ const ChangePasswordModal = ({ isOpen, onClose }: ChangePasswordModalProps) => {
 
     return (
         <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/50 backdrop-blur-sm animate-fadeIn">
-            <div className="bg-white dark:bg-gray-900 rounded-2xl w-full max-w-md border border-gray-200 dark:border-gray-800 shadow-2xl animate-scaleIn">
-                <div className="p-6 border-b border-gray-100 dark:border-gray-800 flex justify-between items-center">
+            <div className="bg-white  rounded-2xl w-full max-w-md border border-gray-200  shadow-2xl animate-scaleIn">
+                <div className="p-6 border-b border-gray-100  flex justify-between items-center">
                     <div className="flex items-center gap-3">
-                        <div className="w-10 h-10 bg-blue-100 dark:bg-blue-900/30 rounded-lg flex items-center justify-center">
-                            <Shield className="w-5 h-5 text-blue-600 dark:text-blue-400" />
+                        <div className="w-10 h-10 bg-blue-100  rounded-lg flex items-center justify-center">
+                            <Shield className="w-5 h-5 text-blue-600 " />
                         </div>
-                        <h2 className="text-xl font-bold text-gray-900 dark:text-white">{t('settings.security.password')}</h2>
+                        <h2 className="text-xl font-bold text-gray-900 ">{t('settings.security.password')}</h2>
                     </div>
-                    <button onClick={onClose} className="p-2 hover:bg-gray-100 dark:hover:bg-gray-800 rounded-lg transition-colors">
+                    <button onClick={onClose} className="p-2 hover:bg-gray-100  rounded-lg transition-colors">
                         <X className="w-5 h-5 text-gray-500" />
                     </button>
                 </div>
 
                 <div className="p-6">
                     {success ? (
-                        <div className="flex flex-col items-center justify-center py-8 text-center bg-green-50 dark:bg-green-900/10 rounded-xl border border-green-100 dark:border-green-900/20">
+                        <div className="flex flex-col items-center justify-center py-8 text-center bg-green-50  rounded-xl border border-green-100 ">
                             <CheckCircle2 className="w-16 h-16 text-green-500 mb-4 animate-bounce" />
-                            <h3 className="text-lg font-semibold text-green-900 dark:text-green-400">{t('common.success')}</h3>
-                            <p className="text-sm text-green-700 dark:text-green-500 mt-2">{t('settings.messages.securitySuccess') || 'Mot de passe mis à jour avec succès.'}</p>
+                            <h3 className="text-lg font-semibold text-green-900 ">{t('common.success')}</h3>
+                            <p className="text-sm text-green-700  mt-2">{t('settings.messages.securitySuccess') || 'Mot de passe mis à jour avec succès.'}</p>
                         </div>
                     ) : (
                         <form onSubmit={handleSubmit} className="space-y-4">
                             {error && (
-                                <div className="p-3 rounded-lg bg-red-50 dark:bg-red-900/20 border border-red-200 dark:border-red-800/30 flex items-center gap-3 animate-shake">
+                                <div className="p-3 rounded-lg bg-red-50  border border-red-200  flex items-center gap-3 animate-shake">
                                     <AlertCircle className="w-5 h-5 text-red-500 shrink-0" />
-                                    <p className="text-sm text-red-600 dark:text-red-400">{error}</p>
+                                    <p className="text-sm text-red-600 ">{error}</p>
                                 </div>
                             )}
 
                             <div>
-                                <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1.5">{t('settings.security.oldPassword') || 'Ancien mot de passe'}</label>
+                                <label className="block text-sm font-medium text-gray-700  mb-1.5">{t('settings.security.oldPassword') || 'Ancien mot de passe'}</label>
                                 <div className="relative">
                                     <input
                                         type={showOldPassword ? "text" : "password"}
                                         value={oldPassword}
                                         onChange={(e) => setOldPassword(e.target.value)}
-                                        className="w-full px-4 py-2.5 border border-gray-200 dark:border-gray-700 rounded-xl bg-gray-50 dark:bg-gray-800 text-gray-900 dark:text-white focus:ring-2 focus:ring-blue-500 transition-all outline-none"
+                                        className="w-full px-4 py-2.5 border border-gray-200  rounded-xl bg-gray-50  text-gray-900  focus:ring-2 focus:ring-blue-500 transition-all outline-none"
                                         required
                                     />
                                     <button
                                         type="button"
                                         onClick={() => setShowOldPassword(!showOldPassword)}
-                                        className="absolute right-3 top-1/2 -translate-y-1/2 p-1.5 text-gray-400 hover:text-gray-600 dark:hover:text-gray-200 rounded-lg transition-colors"
+                                        className="absolute right-3 top-1/2 -translate-y-1/2 p-1.5 text-gray-400 hover:text-gray-600  rounded-lg transition-colors"
                                     >
                                         {showOldPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
                                     </button>
@@ -160,41 +160,41 @@ const ChangePasswordModal = ({ isOpen, onClose }: ChangePasswordModalProps) => {
                             </div>
 
                             <div>
-                                <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1.5">{t('settings.security.newPassword') || 'Nouveau mot de passe'}</label>
+                                <label className="block text-sm font-medium text-gray-700  mb-1.5">{t('settings.security.newPassword') || 'Nouveau mot de passe'}</label>
                                 <div className="relative">
                                     <input
                                         type={showNewPassword ? "text" : "password"}
                                         value={newPassword}
                                         onChange={(e) => setNewPassword(e.target.value)}
-                                        className="w-full px-4 py-2.5 border border-gray-200 dark:border-gray-700 rounded-xl bg-gray-50 dark:bg-gray-800 text-gray-900 dark:text-white focus:ring-2 focus:ring-blue-500 transition-all outline-none"
+                                        className="w-full px-4 py-2.5 border border-gray-200  rounded-xl bg-gray-50  text-gray-900  focus:ring-2 focus:ring-blue-500 transition-all outline-none"
                                         required
                                         minLength={8}
                                     />
                                     <button
                                         type="button"
                                         onClick={() => setShowNewPassword(!showNewPassword)}
-                                        className="absolute right-3 top-1/2 -translate-y-1/2 p-1.5 text-gray-400 hover:text-gray-600 dark:hover:text-gray-200 rounded-lg transition-colors"
+                                        className="absolute right-3 top-1/2 -translate-y-1/2 p-1.5 text-gray-400 hover:text-gray-600  rounded-lg transition-colors"
                                     >
                                         {showNewPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
                                     </button>
                                 </div>
-                                <p className="text-[10px] text-gray-500 dark:text-gray-400 mt-1 pl-1">8 caractères minimum obligatoires</p>
+                                <p className="text-[10px] text-gray-500  mt-1 pl-1">8 caractères minimum obligatoires</p>
                             </div>
 
                             <div>
-                                <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1.5">{t('settings.security.confirmPassword') || 'Confirmer le nouveau mot de passe'}</label>
+                                <label className="block text-sm font-medium text-gray-700  mb-1.5">{t('settings.security.confirmPassword') || 'Confirmer le nouveau mot de passe'}</label>
                                 <div className="relative">
                                     <input
                                         type={showConfirmPassword ? "text" : "password"}
                                         value={confirmPassword}
                                         onChange={(e) => setConfirmPassword(e.target.value)}
-                                        className="w-full px-4 py-2.5 border border-gray-200 dark:border-gray-700 rounded-xl bg-gray-50 dark:bg-gray-800 text-gray-900 dark:text-white focus:ring-2 focus:ring-blue-500 transition-all outline-none"
+                                        className="w-full px-4 py-2.5 border border-gray-200  rounded-xl bg-gray-50  text-gray-900  focus:ring-2 focus:ring-blue-500 transition-all outline-none"
                                         required
                                     />
                                     <button
                                         type="button"
                                         onClick={() => setShowConfirmPassword(!showConfirmPassword)}
-                                        className="absolute right-3 top-1/2 -translate-y-1/2 p-1.5 text-gray-400 hover:text-gray-600 dark:hover:text-gray-200 rounded-lg transition-colors"
+                                        className="absolute right-3 top-1/2 -translate-y-1/2 p-1.5 text-gray-400 hover:text-gray-600  rounded-lg transition-colors"
                                     >
                                         {showConfirmPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
                                     </button>
@@ -205,7 +205,7 @@ const ChangePasswordModal = ({ isOpen, onClose }: ChangePasswordModalProps) => {
                                 <Button
                                     type="button"
                                     onClick={onClose}
-                                    className="flex-1 !py-2.5 bg-gray-100 hover:bg-gray-200 dark:bg-gray-800 dark:hover:bg-gray-700 text-gray-700 dark:text-gray-300 border-none"
+                                    className="flex-1 !py-2.5 bg-gray-100 hover:bg-gray-200   text-gray-700  border-none"
                                 >
                                     {t('common.cancel')}
                                 </Button>

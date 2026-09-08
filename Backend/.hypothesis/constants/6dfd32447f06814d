@@ -1,0 +1,4 @@
+# file: /home/delta/Stage/projet/CamerFlow/CamerFlowVideo/Backend/app/api/deps.py
+# hypothesis_version: 6.167.1
+
+[400, 'Bearer', 'Bearer ', 'Utilisateur inactif', 'WWW-Authenticate', 'auth/login', 'sub', 'token']

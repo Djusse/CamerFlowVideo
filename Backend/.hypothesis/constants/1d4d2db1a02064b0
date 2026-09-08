@@ -1,0 +1,4 @@
+# file: /home/delta/Stage/projet/CamerFlow/CamerFlowVideo/Backend/app/api/v1/endpoints/source_documents.py
+# hypothesis_version: 6.167.1
+
+[100, 403, 404, 500, '.', '/', '/upload', '/{document_id}', 'Accès refusé.', 'DOCX', 'Document absent.', 'Document non trouvé.', 'Opération interdite.', 'PPTX', 'Projet inaccessible.', 'Projet introuvable.', 'message', 'projects', 'sources', 'uploads', 'wb']

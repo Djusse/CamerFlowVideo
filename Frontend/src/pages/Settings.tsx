@@ -4,14 +4,14 @@
  * Cette page fournit une interface complète pour les paramètres :
  * 1. Profil utilisateur et informations personnelles
  * 2. Sécurité et changement de mot de passe
- * 3. Thème et préférences d'affichage
+ * 3. Préférences d'affichage
  * 4. Configuration des services externes
  * 5. Branding et personnalisation
  * 
  * Fonctionnalités principales :
  * - Gestion du profil utilisateur
  * - Sécurité et authentification
- * - Thème clair/sombre
+ * - Préférences d'affichage
  * - Configuration API
  * - Branding personnalisé
  * 
@@ -21,10 +21,9 @@
 
 import Sidebar from '../components/dashboard/Sidebar';
 import { useState, useEffect } from 'react';
-import { Shield, Bell, Moon, Sun, ChevronDown, User, Zap, Loader2, X, Edit2, Check, XCircle } from 'lucide-react';
+import { Shield, Bell, ChevronDown, User, Zap, Loader2, X, Edit2, Check, XCircle } from 'lucide-react';
 import Button from '../components/Button';
 import { useTranslation, type Language } from '../context/LanguageContext';
-import { useTheme } from '../context/ThemeContext';
 import ChangePasswordModal from '../components/ChangePasswordModal';
 import { getExternalServices, configureService, type ServiceConfig, type ServiceConfigUpdate } from '../api/services';
 
@@ -32,13 +31,11 @@ import { getExternalServices, configureService, type ServiceConfig, type Service
  * Composant Settings principal
  * 
  * Page complète des paramètres avec profil,
- * sécurité, thème, configuration API et branding
+ * sécurité, configuration API et branding
  */
 const Settings = () => {
     // Contextes et hooks
     const { t, language, setLanguage, availableLanguages } = useTranslation();
-    const { theme, toggleTheme } = useTheme();
-    const isDark = theme === 'dark';
     const [isSidebarCollapsed, setIsSidebarCollapsed] = useState(false);
 
     // États pour le profil
@@ -208,7 +205,7 @@ const Settings = () => {
     const isProfileValid = profileName.trim() !== '' && isValidEmail(profileEmail);
 
     return (
-        <div className="flex min-h-screen bg-[#F8F9FC] dark:bg-gray-950 transition-colors duration-300">
+        <div className="flex min-h-screen bg-[#F8F9FC]  transition-colors duration-300">
             {/* Sidebar Fixe */}
             <Sidebar isCollapsed={isSidebarCollapsed} setIsCollapsed={setIsSidebarCollapsed} />
 
@@ -222,12 +219,12 @@ const Settings = () => {
                     {/* Header */}
                     <div className="flex items-center justify-between mb-8">
                         <div>
-                            <h1 className="text-2xl font-bold text-gray-900 dark:text-white tracking-tight">{t('settings.title')}</h1>
-                            <p className="text-sm text-gray-500 dark:text-gray-400 mt-1">{t('settings.description')}</p>
+                            <h1 className="text-2xl font-bold text-gray-900  tracking-tight">{t('settings.title')}</h1>
+                            <p className="text-sm text-gray-500  mt-1">{t('settings.description')}</p>
                         </div>
                         <div className="flex items-center gap-2 text-sm text-gray-500">
-                            <span className="font-mono bg-gray-100 dark:bg-gray-800 dark:text-gray-300 px-2 py-1 rounded">{'</>'}</span>
-                            <span className="dark:text-gray-400">{t('settings.configLabel')}</span>
+                            <span className="font-mono bg-gray-100   px-2 py-1 rounded">{'</>'}</span>
+                            <span>{t('settings.configLabel')}</span>
                         </div>
                     </div>
 
@@ -238,15 +235,15 @@ const Settings = () => {
                         <div className="lg:col-span-2 space-y-6">
 
                             {/* Section Profil */}
-                            <div className="bg-white dark:bg-gray-900 rounded-xl border border-gray-200 dark:border-gray-800 shadow-sm">
-                                <div className="p-6 border-b border-gray-100 dark:border-gray-800">
+                            <div className="bg-white  rounded-xl border border-gray-200  shadow-sm">
+                                <div className="p-6 border-b border-gray-100 ">
                                     <div className="flex items-center gap-3">
-                                        <div className="w-10 h-10 bg-blue-100 dark:bg-blue-900/30 rounded-lg flex items-center justify-center">
-                                            <User className="w-5 h-5 text-blue-600 dark:text-blue-400" />
+                                        <div className="w-10 h-10 bg-blue-100  rounded-lg flex items-center justify-center">
+                                            <User className="w-5 h-5 text-blue-600 " />
                                         </div>
                                         <div>
-                                            <h2 className="text-lg font-semibold text-gray-900 dark:text-white">{t('settings.profile')}</h2>
-                                            <p className="text-sm text-gray-500 dark:text-gray-400">{t('settings.description')}</p>
+                                            <h2 className="text-lg font-semibold text-gray-900 ">{t('settings.profile')}</h2>
+                                            <p className="text-sm text-gray-500 ">{t('settings.description')}</p>
                                         </div>
                                     </div>
                                 </div>
@@ -254,62 +251,62 @@ const Settings = () => {
                                 <div className="p-6 space-y-4">
                                     <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                                         <div>
-                                            <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">{t('auth.name')}</label>
+                                            <label className="block text-sm font-medium text-gray-700  mb-1">{t('auth.name')}</label>
                                             <input
                                                 type="text"
                                                 value={profileName}
                                                 onChange={(e) => setProfileName(e.target.value)}
-                                                className={`w-full px-3 py-2 border rounded-lg text-sm bg-white dark:bg-gray-800 text-gray-900 dark:text-white ${!profileName.trim() ? 'border-red-300 focus:border-red-500' : 'border-gray-200 dark:border-gray-700 focus:ring-2 focus:ring-blue-500'}`}
+                                                className={`w-full px-3 py-2 border rounded-lg text-sm bg-white  text-gray-900  ${!profileName.trim() ? 'border-red-300 focus:border-red-500' : 'border-gray-200  focus:ring-2 focus:ring-blue-500'}`}
                                                 placeholder={t('settings.placeholders.name')}
                                             />
                                         </div>
                                         <div>
-                                            <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">{t('auth.email')}</label>
+                                            <label className="block text-sm font-medium text-gray-700  mb-1">{t('auth.email')}</label>
                                             <input
                                                 type="email"
                                                 value={profileEmail}
                                                 onChange={(e) => setProfileEmail(e.target.value)}
-                                                className={`w-full px-3 py-2 border rounded-lg text-sm bg-white dark:bg-gray-800 text-gray-900 dark:text-white ${!isValidEmail(profileEmail) ? 'border-red-300 focus:border-red-500' : 'border-gray-200 dark:border-gray-700 focus:ring-2 focus:ring-blue-500'}`}
+                                                className={`w-full px-3 py-2 border rounded-lg text-sm bg-white  text-gray-900  ${!isValidEmail(profileEmail) ? 'border-red-300 focus:border-red-500' : 'border-gray-200  focus:ring-2 focus:ring-blue-500'}`}
                                                 placeholder={t('settings.placeholders.email')}
                                             />
                                         </div>
                                     </div>
 
                                     <div>
-                                        <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">{t('auth.bio')}</label>
+                                        <label className="block text-sm font-medium text-gray-700  mb-1">{t('auth.bio')}</label>
                                         <textarea
                                             rows={3}
                                             value={profileBio}
                                             onChange={(e) => setProfileBio(e.target.value)}
-                                            className="w-full px-3 py-2 border border-gray-200 dark:border-gray-700 rounded-lg text-sm resize-none bg-white dark:bg-gray-800 text-gray-900 dark:text-white focus:ring-2 focus:ring-blue-500"
+                                            className="w-full px-3 py-2 border border-gray-200  rounded-lg text-sm resize-none bg-white  text-gray-900  focus:ring-2 focus:ring-blue-500"
                                             placeholder={t('settings.placeholders.bio')}
                                             maxLength={500}
                                         />
                                     </div>
                                     <div className="flex justify-between mt-1">
-                                        <p className="text-xs text-gray-500 dark:text-gray-400">{t('settings.profile.bioDesc')}</p>
-                                        <p className="text-xs text-gray-500 dark:text-gray-400">{profileBio.length}/500</p>
+                                        <p className="text-xs text-gray-500 ">{t('settings.profile.bioDesc')}</p>
+                                        <p className="text-xs text-gray-500 ">{profileBio.length}/500</p>
                                     </div>
 
                                     {/* Message de feedback */}
                                     {profileMessage && (
                                         <div className={`p-3 rounded-lg text-sm ${profileMessage === t('settings.messages.profileSuccess')
-                                            ? 'bg-green-50 dark:bg-green-900/20 text-green-700 dark:text-green-400 border border-green-200 dark:border-green-800/30'
-                                            : 'bg-red-50 dark:bg-red-900/20 text-red-700 dark:text-red-400 border border-red-200 dark:border-red-800/30'
+                                            ? 'bg-green-50  text-green-700  border border-green-200 '
+                                            : 'bg-red-50  text-red-700  border border-red-200 '
                                             }`}>
                                             {profileMessage}
                                         </div>
                                     )}
 
                                     {/* Password Change */}
-                                    <div className="pt-4 border-t border-gray-100 dark:border-gray-800">
-                                        <div className="flex items-center justify-between p-3 border border-gray-200 dark:border-gray-700 rounded-lg">
+                                    <div className="pt-4 border-t border-gray-100 ">
+                                        <div className="flex items-center justify-between p-3 border border-gray-200  rounded-lg">
                                             <div className="flex items-center gap-3">
                                                 <Shield className="w-4 h-4 text-gray-500" />
-                                                <span className="text-sm font-medium text-gray-700 dark:text-gray-300">{t('settings.security.password')}</span>
+                                                <span className="text-sm font-medium text-gray-700 ">{t('settings.security.password')}</span>
                                             </div>
                                             <Button
-                                                className="!py-1.5 !px-4 text-sm bg-gray-100 hover:bg-gray-200 dark:bg-gray-800 dark:hover:bg-gray-700 text-gray-700 dark:text-gray-200 border-none shadow-none"
+                                                className="!py-1.5 !px-4 text-sm bg-gray-100 hover:bg-gray-200   text-gray-700  border-none shadow-none"
                                                 onClick={handleChangePassword}
                                             >
                                                 {t('common.edit')}
@@ -320,7 +317,7 @@ const Settings = () => {
                                     <Button
                                         onClick={handleSaveProfile}
                                         disabled={!isProfileValid || isProfileLoading}
-                                        className="w-full !py-2.5 bg-blue-600 hover:bg-blue-700 disabled:bg-gray-300 dark:disabled:bg-gray-800 disabled:cursor-not-allowed transition-all"
+                                        className="w-full !py-2.5 bg-blue-600 hover:bg-blue-700 disabled:bg-gray-300  disabled:cursor-not-allowed transition-all"
                                     >
                                         {isProfileLoading ? (
                                             <div className="flex items-center justify-center gap-2">
@@ -336,15 +333,15 @@ const Settings = () => {
 
 
                             {/* Section API */}
-                            <div className="bg-white dark:bg-gray-900 rounded-xl border border-gray-200 dark:border-gray-800 shadow-sm">
-                                <div className="p-6 border-b border-gray-100 dark:border-gray-800">
+                            <div className="bg-white  rounded-xl border border-gray-200  shadow-sm">
+                                <div className="p-6 border-b border-gray-100 ">
                                     <div className="flex items-center gap-3">
-                                        <div className="w-10 h-10 bg-green-100 dark:bg-green-900/30 rounded-lg flex items-center justify-center">
-                                            <Zap className="w-5 h-5 text-green-600 dark:text-green-400" />
+                                        <div className="w-10 h-10 bg-green-100  rounded-lg flex items-center justify-center">
+                                            <Zap className="w-5 h-5 text-green-600 " />
                                         </div>
                                         <div>
-                                            <h2 className="text-lg font-semibold text-gray-900 dark:text-white">{t('settings.services.title')}</h2>
-                                            <p className="text-sm text-gray-500 dark:text-gray-400">{t('settings.services.config')}</p>
+                                            <h2 className="text-lg font-semibold text-gray-900 ">{t('settings.services.title')}</h2>
+                                            <p className="text-sm text-gray-500 ">{t('settings.services.config')}</p>
                                         </div>
                                     </div>
                                 </div>
@@ -353,12 +350,12 @@ const Settings = () => {
                                     {servicesLoading ? (
                                         <div className="flex items-center justify-center py-8">
                                             <Loader2 className="w-6 h-6 animate-spin text-primary" />
-                                            <span className="ml-2 text-sm text-gray-600 dark:text-gray-400">Chargement des services...</span>
+                                            <span className="ml-2 text-sm text-gray-600 ">Chargement des services...</span>
                                         </div>
                                     ) : servicesError ? (
                                         <div className="text-center py-8">
                                             <X className="w-6 h-6 text-red-500 mx-auto mb-2" />
-                                            <p className="text-sm text-red-600 dark:text-red-400">{servicesError}</p>
+                                            <p className="text-sm text-red-600 ">{servicesError}</p>
                                             <button
                                                 onClick={loadServices}
                                                 className="mt-2 text-xs text-primary hover:underline"
@@ -369,31 +366,31 @@ const Settings = () => {
                                     ) : (
                                         <div className="space-y-4">
                                             {apiServices?.map((service) => (
-                                                <div key={service.id} className="border border-gray-200 dark:border-gray-700 rounded-lg">
+                                                <div key={service.id} className="border border-gray-200  rounded-lg">
                                                     <div className="p-4">
                                                         <div className="flex items-center justify-between">
                                                             <div className="flex items-center gap-3">
                                                                 <div className={`w-2 h-2 rounded-full ${service.configured ? 'bg-green-500' : 'bg-yellow-500'}`} />
                                                                 <div>
-                                                                    <div className="text-sm font-medium text-gray-900 dark:text-white">{service.name}</div>
-                                                                    <div className="text-xs text-gray-500 dark:text-gray-400">
+                                                                    <div className="text-sm font-medium text-gray-900 ">{service.name}</div>
+                                                                    <div className="text-xs text-gray-500 ">
                                                                         Dernière vérification : {service.last_checked || 'Jamais'}
                                                                     </div>
                                                                 </div>
                                                             </div>
                                                             <div className="flex items-center gap-2">
                                                                 <span className={`inline-flex items-center px-2 py-1 text-xs font-medium rounded-full ${service.configured
-                                                                    ? 'text-green-600 bg-green-50 dark:bg-green-900/20 dark:text-green-400'
-                                                                    : 'text-gray-600 bg-gray-50 dark:bg-gray-800 dark:text-gray-300'
+                                                                    ? 'text-green-600 bg-green-50  '
+                                                                    : 'text-gray-600 bg-gray-50  '
                                                                     }`}>
                                                                     {service.configured ? 'CONFIGURÉ' : 'NON CONFIGURÉ'}
                                                                 </span>
-                                                                <span className="text-xs text-gray-500 dark:text-gray-400 font-mono">
+                                                                <span className="text-xs text-gray-500  font-mono">
                                                                     {service.api_key_present ? '••••••••' : ''}
                                                                 </span>
                                                                 <button
                                                                     onClick={() => handleEditService(service.id)}
-                                                                    className="p-1 text-gray-500 hover:text-blue-600 dark:text-gray-400 dark:hover:text-blue-400 transition-colors"
+                                                                    className="p-1 text-gray-500 hover:text-blue-600   transition-colors"
                                                                     title="Modifier la configuration"
                                                                 >
                                                                     <Edit2 className="w-4 h-4" />
@@ -403,12 +400,12 @@ const Settings = () => {
 
                                                         {/* Formulaire d'édition */}
                                                         {editingService === service.id && (
-                                                            <div className="mt-4 pt-4 border-t border-gray-200 dark:border-gray-700">
+                                                            <div className="mt-4 pt-4 border-t border-gray-200 ">
                                                                 <div className="space-y-3">
                                                                     {/* API Key pour les services qui en ont besoin */}
                                                                     {(service.id === 'gemini' || service.id === 'groq') && (
                                                                         <div>
-                                                                            <label className="block text-xs font-medium text-gray-700 dark:text-gray-300 mb-1">
+                                                                            <label className="block text-xs font-medium text-gray-700  mb-1">
                                                                                 Clé API
                                                                             </label>
                                                                             <input
@@ -416,7 +413,7 @@ const Settings = () => {
                                                                                 value={serviceConfig[service.id]?.api_key || ''}
                                                                                 onChange={(e) => handleConfigChange(service.id, 'api_key', e.target.value)}
                                                                                 placeholder="sk-... ou xxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx"
-                                                                                className="w-full px-3 py-2 text-xs border border-gray-300 dark:border-gray-600 rounded-md bg-white dark:bg-gray-800 text-gray-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent"
+                                                                                className="w-full px-3 py-2 text-xs border border-gray-300  rounded-md bg-white  text-gray-900  focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent"
                                                                             />
                                                                         </div>
                                                                     )}
@@ -425,7 +422,7 @@ const Settings = () => {
                                                                     {(service.id === 'youtube' || service.id === 'linkedin' || service.id === 'tiktok' || service.id === 'facebook') && (
                                                                         <>
                                                                             <div>
-                                                                                <label className="block text-xs font-medium text-gray-700 dark:text-gray-300 mb-1">
+                                                                                <label className="block text-xs font-medium text-gray-700  mb-1">
                                                                                     Client ID
                                                                                 </label>
                                                                                 <input
@@ -433,11 +430,11 @@ const Settings = () => {
                                                                                     value={serviceConfig[service.id]?.client_id || ''}
                                                                                     onChange={(e) => handleConfigChange(service.id, 'client_id', e.target.value)}
                                                                                     placeholder="xxxxxxxxxxxxx.apps.googleusercontent.com"
-                                                                                    className="w-full px-3 py-2 text-xs border border-gray-300 dark:border-gray-600 rounded-md bg-white dark:bg-gray-800 text-gray-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent"
+                                                                                    className="w-full px-3 py-2 text-xs border border-gray-300  rounded-md bg-white  text-gray-900  focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent"
                                                                                 />
                                                                             </div>
                                                                             <div>
-                                                                                <label className="block text-xs font-medium text-gray-700 dark:text-gray-300 mb-1">
+                                                                                <label className="block text-xs font-medium text-gray-700  mb-1">
                                                                                     Client Secret
                                                                                 </label>
                                                                                 <input
@@ -445,7 +442,7 @@ const Settings = () => {
                                                                                     value={serviceConfig[service.id]?.client_secret || ''}
                                                                                     onChange={(e) => handleConfigChange(service.id, 'client_secret', e.target.value)}
                                                                                     placeholder="GOCSPX-xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"
-                                                                                    className="w-full px-3 py-2 text-xs border border-gray-300 dark:border-gray-600 rounded-md bg-white dark:bg-gray-800 text-gray-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent"
+                                                                                    className="w-full px-3 py-2 text-xs border border-gray-300  rounded-md bg-white  text-gray-900  focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent"
                                                                                 />
                                                                             </div>
                                                                         </>
@@ -455,17 +452,17 @@ const Settings = () => {
                                                                     {configMessage && (
                                                                         <div className={`text-xs p-2 rounded-md ${
                                                                             configMessage.includes('✅') 
-                                                                                ? 'bg-green-50 text-green-700 dark:bg-green-900/20 dark:text-green-400'
+                                                                                ? 'bg-green-50 text-green-700  '
                                                                                 : configMessage.includes('⚠️')
-                                                                                ? 'bg-yellow-50 text-yellow-700 dark:bg-yellow-900/20 dark:text-yellow-400'
-                                                                                : 'bg-red-50 text-red-700 dark:bg-red-900/20 dark:text-red-400'
+                                                                                ? 'bg-yellow-50 text-yellow-700  '
+                                                                                : 'bg-red-50 text-red-700  '
                                                                         }`}>
                                                                             {configMessage}
                                                                         </div>
                                                                     )}
 
                                                                     {/* Note d'information */}
-                                                                    <div className="text-xs text-gray-500 dark:text-gray-400 bg-blue-50 dark:bg-blue-900/20 p-2 rounded-md">
+                                                                    <div className="text-xs text-gray-500  bg-blue-50  p-2 rounded-md">
                                                                         💡 Les modifications sont automatiquement sauvegardées dans le fichier .env pour une persistance permanente.
                                                                     </div>
 
@@ -517,50 +514,28 @@ const Settings = () => {
                         <div className="space-y-6">
 
                             {/* Section Préférences */}
-                            <div className="bg-white dark:bg-gray-900 rounded-xl border border-gray-200 dark:border-gray-800 shadow-sm">
-                                <div className="p-6 border-b border-gray-100 dark:border-gray-800">
+                            <div className="bg-white  rounded-xl border border-gray-200  shadow-sm">
+                                <div className="p-6 border-b border-gray-100 ">
                                     <div className="flex items-center gap-3">
-                                        <div className="w-10 h-10 bg-orange-100 dark:bg-orange-900/30 rounded-lg flex items-center justify-center">
-                                            <Bell className="w-5 h-5 text-orange-600 dark:text-orange-400" />
+                                        <div className="w-10 h-10 bg-orange-100  rounded-lg flex items-center justify-center">
+                                            <Bell className="w-5 h-5 text-orange-600 " />
                                         </div>
                                         <div>
-                                            <h2 className="text-lg font-semibold text-gray-900 dark:text-white">{t('settings.notifications')}</h2>
-                                            <p className="text-sm text-gray-500 dark:text-gray-400">{t('settings.description')}</p>
+                                            <h2 className="text-lg font-semibold text-gray-900 ">{t('settings.notifications')}</h2>
+                                            <p className="text-sm text-gray-500 ">{t('settings.description')}</p>
                                         </div>
                                     </div>
                                 </div>
 
                                 <div className="p-6 space-y-6">
-                                    {/* Thème / Dark Mode */}
-                                    <div>
-                                        <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">{t('settings.appearance.darkMode')}</label>
-                                        <div
-                                            className="flex items-center justify-between p-3 border border-gray-200 dark:border-gray-700 rounded-lg cursor-pointer hover:bg-gray-50 dark:hover:bg-gray-800/50 transition-colors bg-gray-50/50 dark:bg-gray-800/30"
-                                            onClick={toggleTheme}
-                                        >
-                                            <div className="flex items-center gap-3">
-                                                {isDark ? <Moon className="w-4 h-4 text-gray-500" /> : <Sun className="w-4 h-4 text-gray-500" />}
-                                                <span className="text-sm text-gray-700 dark:text-gray-300">{isDark ? 'Mode sombre actif' : 'Mode clair actif'}</span>
-                                            </div>
-                                            <button
-                                                type="button"
-                                                className={`relative w-10 h-5 rounded-full transition-all duration-300 focus:outline-none ${isDark ? 'bg-blue-600' : 'bg-gray-300 dark:bg-gray-700'}`}
-                                                aria-checked={isDark}
-                                                role="switch"
-                                            >
-                                                <div className={`absolute top-0.5 left-0.5 w-4 h-4 bg-white rounded-full shadow-sm transition-transform duration-300 ${isDark ? 'translate-x-5' : 'translate-x-0'}`} />
-                                            </button>
-                                        </div>
-                                    </div>
-
                                     {/* Language */}
                                     <div>
-                                        <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">{t('settings.language')}</label>
+                                        <label className="block text-sm font-medium text-gray-700  mb-2">{t('settings.language')}</label>
                                         <div className="relative">
                                             <select
                                                 value={language}
                                                 onChange={(e) => handleLanguageChange(e.target.value)}
-                                                className="w-full px-3 py-2 border border-gray-200 dark:border-gray-700 rounded-lg text-sm appearance-none bg-white dark:bg-gray-800 text-gray-900 dark:text-white cursor-pointer hover:border-gray-300 dark:hover:border-gray-600 focus:outline-none focus:ring-2 focus:ring-primary/20 focus:border-primary transition-all"
+                                                className="w-full px-3 py-2 border border-gray-200  rounded-lg text-sm appearance-none bg-white  text-gray-900  cursor-pointer hover:border-gray-300  focus:outline-none focus:ring-2 focus:ring-primary/20 focus:border-primary transition-all"
                                             >
                                                 {availableLanguages.map(lang => (
                                                     <option key={lang.code} value={lang.code}>{lang.label}</option>

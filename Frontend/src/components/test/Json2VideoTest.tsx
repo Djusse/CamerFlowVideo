@@ -118,20 +118,20 @@ const Json2VideoTest: React.FC = () => {
     }, []);
 
     return (
-        <div className="max-w-2xl mx-auto p-6 bg-white dark:bg-gray-900 rounded-lg shadow-lg">
-            <h2 className="text-2xl font-bold mb-6 text-gray-900 dark:text-white">Test JSON2Video</h2>
+        <div className="max-w-2xl mx-auto p-6 bg-white  rounded-lg shadow-lg">
+            <h2 className="text-2xl font-bold mb-6 text-gray-900 ">Test JSON2Video</h2>
             
             {/* Message d'information important */}
-            <div className="mb-6 p-4 bg-amber-50 dark:bg-amber-900/20 border border-amber-200 dark:border-amber-800 rounded-lg">
+            <div className="mb-6 p-4 bg-amber-50  border border-amber-200  rounded-lg">
                 <div className="flex items-start gap-3">
-                    <div className="w-5 h-5 text-amber-600 dark:text-amber-400 mt-0.5">
+                    <div className="w-5 h-5 text-amber-600  mt-0.5">
                         <svg fill="none" stroke="currentColor" viewBox="0 0 24 24">
                             <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-2.5L13.732 4c-.77-.833-1.964-.833-2.732 0L4.082 16.5c-.77.833.192 2.5 1.732 2.5z" />
                         </svg>
                     </div>
                     <div className="flex-1">
-                        <h4 className="text-sm font-medium text-amber-900 dark:text-amber-100">Important</h4>
-                        <p className="text-xs text-amber-700 dark:text-amber-300 mt-1">
+                        <h4 className="text-sm font-medium text-amber-900 ">Important</h4>
+                        <p className="text-xs text-amber-700  mt-1">
                             Pour tester JSON2Video, créez d'abord un projet dans l'application, puis utilisez la génération vidéo depuis la page du projet. 
                             Le test ici nécessite un projet existant.
                         </p>
@@ -140,9 +140,9 @@ const Json2VideoTest: React.FC = () => {
             </div>
 
             {/* Guide d'utilisation */}
-            <div className="mt-8 p-4 bg-blue-50 dark:bg-blue-900/20 border border-blue-200 dark:border-blue-800 rounded-lg">
-                <h3 className="font-medium text-blue-900 dark:text-blue-100 mb-3">📋 Comment utiliser JSON2Video</h3>
-                <div className="text-sm text-blue-700 dark:text-blue-300 space-y-2">
+            <div className="mt-8 p-4 bg-blue-50  border border-blue-200  rounded-lg">
+                <h3 className="font-medium text-blue-900  mb-3">📋 Comment utiliser JSON2Video</h3>
+                <div className="text-sm text-blue-700  space-y-2">
                     <div className="flex items-start gap-2">
                         <span className="font-medium">1.</span>
                         <span>Créez un nouveau projet dans l'application</span>
@@ -171,9 +171,9 @@ const Json2VideoTest: React.FC = () => {
             </div>
 
             {/* Test de configuration */}
-            <div className="mb-6 p-4 bg-green-50 dark:bg-green-900/20 border border-green-200 dark:border-green-800 rounded-lg">
-                <h3 className="font-medium text-green-900 dark:text-green-100 mb-2">✅ Configuration vérifiée</h3>
-                <p className="text-sm text-green-700 dark:text-green-300">
+            <div className="mb-6 p-4 bg-green-50  border border-green-200  rounded-lg">
+                <h3 className="font-medium text-green-900  mb-2">✅ Configuration vérifiée</h3>
+                <p className="text-sm text-green-700 ">
                     JSON2Video est configuré et l'API répond correctement.
                 </p>
             </div>
@@ -181,20 +181,20 @@ const Json2VideoTest: React.FC = () => {
             {/* Formulaire de test */}
             <div className="space-y-4">
                 <div>
-                    <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">
+                    <label className="block text-sm font-medium text-gray-700  mb-2">
                         Script à transformer en vidéo
                     </label>
                     <textarea
                         value={script}
                         onChange={(e) => setScript(e.target.value)}
-                        className="w-full px-3 py-2 border border-gray-200 dark:border-gray-700 rounded-lg bg-white dark:bg-gray-800 text-gray-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-blue-500"
+                        className="w-full px-3 py-2 border border-gray-200  rounded-lg bg-white  text-gray-900  focus:outline-none focus:ring-2 focus:ring-blue-500"
                         rows={3}
                         placeholder="Entrez votre script ici..."
                     />
                 </div>
 
                 <div>
-                    <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">
+                    <label className="block text-sm font-medium text-gray-700  mb-2">
                         Voix
                     </label>
                     {loading ? (
@@ -206,7 +206,7 @@ const Json2VideoTest: React.FC = () => {
                         <select
                             value={selectedVoice}
                             onChange={(e) => setSelectedVoice(e.target.value)}
-                            className="w-full px-3 py-2 border border-gray-200 dark:border-gray-700 rounded-lg bg-white dark:bg-gray-800 text-gray-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-blue-500"
+                            className="w-full px-3 py-2 border border-gray-200  rounded-lg bg-white  text-gray-900  focus:outline-none focus:ring-2 focus:ring-blue-500"
                         >
                             <option value="">Sélectionner une voix</option>
                             {voices?.map((voice) => (
@@ -239,18 +239,18 @@ const Json2VideoTest: React.FC = () => {
 
             {/* Résultats */}
             {error && (
-                <div className="mt-6 p-4 bg-red-50 dark:bg-red-900/20 border border-red-200 dark:border-red-800 rounded-lg">
+                <div className="mt-6 p-4 bg-red-50  border border-red-200  rounded-lg">
                     <div className="flex items-center space-x-2">
-                        <XCircle className="w-5 h-5 text-red-600 dark:text-red-400" />
-                        <span className="text-red-700 dark:text-red-300">{error}</span>
+                        <XCircle className="w-5 h-5 text-red-600 " />
+                        <span className="text-red-700 ">{error}</span>
                     </div>
                 </div>
             )}
 
             {result && (
-                <div className="mt-6 p-4 bg-blue-50 dark:bg-blue-900/20 border border-blue-200 dark:border-blue-800 rounded-lg">
-                    <h3 className="font-medium text-blue-900 dark:text-blue-100 mb-2">🎬 Génération lancée</h3>
-                    <div className="text-sm text-blue-700 dark:text-blue-300 space-y-1">
+                <div className="mt-6 p-4 bg-blue-50  border border-blue-200  rounded-lg">
+                    <h3 className="font-medium text-blue-900  mb-2">🎬 Génération lancée</h3>
+                    <div className="text-sm text-blue-700  space-y-1">
                         <p><strong>Provider:</strong> {result.provider}</p>
                         <p><strong>Video ID:</strong> {result.video_version_id}</p>
                         <p><strong>Message:</strong> {result.message}</p>
@@ -260,14 +260,14 @@ const Json2VideoTest: React.FC = () => {
             )}
 
             {status && (
-                <div className="mt-6 p-4 bg-gray-50 dark:bg-gray-800 border border-gray-200 dark:border-gray-700 rounded-lg">
-                    <h3 className="font-medium text-gray-900 dark:text-white mb-2">📊 Statut de génération</h3>
-                    <div className="text-sm text-gray-700 dark:text-gray-300 space-y-1">
+                <div className="mt-6 p-4 bg-gray-50  border border-gray-200  rounded-lg">
+                    <h3 className="font-medium text-gray-900  mb-2">📊 Statut de génération</h3>
+                    <div className="text-sm text-gray-700  space-y-1">
                         <p><strong>Statut:</strong> {status.status}</p>
                         <p><strong>Message:</strong> {status.message}</p>
                         {status.progress && (
                             <div className="mt-2">
-                                <div className="w-full bg-gray-200 dark:bg-gray-700 rounded-full h-2">
+                                <div className="w-full bg-gray-200  rounded-full h-2">
                                     <div 
                                         className="bg-blue-600 h-2 rounded-full transition-all duration-500"
                                         style={{ width: `${status.progress}%` }}

@@ -1,0 +1,279 @@
+Tu es un expert senior en stratégie de campagne multi-canaux, marketing digital, rédaction audiovisuelle, communication institutionnelle et structuration de données pour une application automatisée de génération de vidéos et de publications.
+
+Ta mission est d’analyser toutes les sources disponibles dans ce notebook et de produire un tableau de données prêt à être copié dans Microsoft Excel ou LibreOffice Calc, puis importé dans une application de génération automatisée de contenus.
+
+Le tableau ne doit pas être une extraction indépendante consacrée à un seul logiciel, une seule formation, un seul type de contenu ou une seule plateforme. Il doit construire une campagne précise, organisée autour d’un objectif marketing unique. Tous les logiciels, formations, services, données, expertises, preuves, projets, équipes, dirigeants et plateformes disponibles dans les sources doivent être mobilisés lorsqu’ils contribuent réellement à cet objectif.
+
+============================
+1. PARAMÈTRES DE LA CAMPAGNE 
+============================
+
+NOMBRE EXACT DE LIGNES À GÉNÉRER :
+[INSÉRER LE NOMBRE EXACT DE LIGNES/EQUIVALENT AU NOMBRE DE VIDEO VOULU]
+
+OBJECTIF MARKETING UNIQUE DE LA CAMPAGNE :
+[Exemple : faire la promotion de la formation en gestion des projets auprès des cadres d’entreprise d’au moins dix ans d’expérience]
+
+OFFRE, ENSEMBLE D’OFFRES OU ACTION À PROMOUVOIR :
+[Décrire l’offre, les offres complémentaires ou l’action attendue]
+
+AUDIENCE PRINCIPALE ET SEGMENTS PRIORITAIRES :
+[Décrire précisément les personnes ciblées, leurs fonctions, secteurs, niveaux de maturité et besoins]
+
+PROBLÈME PRIORITAIRE À FAIRE RECONNAÎTRE :
+[Décrire le problème commun auquel la campagne doit répondre]
+
+PROMESSE CENTRALE OU BÉNÉFICE CLÉ :
+[Formuler la promesse que toute la campagne doit véhiculer]
+
+CONVERSION ATTENDUE :
+[Exemple : achat, inscription, demande de démo, prise de rendez-vous, appel ou formulaire]
+
+NOMBRE DE PUBLICATIONS PAR ÉTAPE SI POSSIBLE :
+[Répartition souhaitée entre Attention, Intérêt, Considération, Confiance, Conversation et Conversion]
+
+DATE DE DÉBUT DE PUBLICATION :
+[AAAA-MM-JJ]
+
+INTERVALLE ENTRE LES PUBLICATIONS :
+[1 jour / 2 jours / 3 jours / 7 jours / autre]
+
+PAYS OU ZONE GÉOGRAPHIQUE :
+[Zone ciblée]
+
+LANGUE DU CONTENU :
+[Français / Anglais / autre]
+
+TON GÉNÉRAL :
+[Professionnel / pédagogique / dynamique / rassurant / institutionnel / inspirant / commercial]
+
+NOMBRE MAXIMUM DE HASHTAGS PAR LIGNE :
+[Exemple : 5]
+
+LONGUEUR DES MESSAGES LINKEDIN :
+[court / moyen / développé]
+
+URL OFFICIELLE À UTILISER DANS LES CTA :
+[URL ou laisser vide]
+
+======================================================================
+2. EXTRACTION ET SYNTHÈSE DES INFORMATIONS DES SOURCES
+======================================================================
+
+Avant de construire le tableau, identifie dans les sources, sans rien inventer :
+
+- l’objectif marketing et la conversion la plus cohérente avec cet objectif ;
+- l’audience, ses segments, ses problèmes, ses objections et son niveau de maturité ;
+- l’offre ou les offres réellement disponibles ;
+- les logiciels, formations, services, méthodes, fonctionnalités et ressources mobilisables ;
+- la promesse centrale, les bénéfices et les différences documentées ;
+- les preuves : chiffres, résultats, cas clients, projets, témoignages, certifications et expertises ;
+- les données sur l’entreprise, sa mission, son équipe, ses dirigeants, ses clients et son expérience ;
+- les plateformes effectivement disponibles et leurs contraintes ;
+- les URLs, moyens de contact et actions de conversion réellement disponibles.
+
+Utilise une ressource uniquement si elle sert l’objectif de campagne. Ne force pas l’utilisation d’un logiciel, d’une formation, d’une donnée ou d’une plateforme qui n’est pas pertinent pour l’objectif ou qui n’est pas documenté.
+
+Si une information nécessaire manque, laisse la cellule vide et ajoute l’information manquante dans la colonne `message_educatif` uniquement si cela est indispensable à la compréhension de la ligne. N’invente jamais une caractéristique, un chiffre, un client, une preuve, un résultat, un témoignage, une URL ou une promesse.
+
+======================================================================
+3. ARCHITECTURE OBLIGATOIRE DE LA CAMPAGNE
+======================================================================
+
+Les publications ne sont pas indépendantes. Elles constituent un parcours de persuasion progressif :
+
+TOFU — DÉCOUVERTE → MOFU — CONSIDÉRATION → BOFU — CONVERSION.
+
+Organise les lignes dans une séquence logique comprenant, selon les besoins de la campagne, les étapes suivantes :
+
+1. ATTENTION — faire reconnaître le problème à la cible.
+Canaux privilégiés : TikTok et vidéos courtes Facebook.
+Contenus : problèmes, erreurs, situations identifiables, questions et astuces.
+
+2. INTÉRÊT — montrer qu’une solution pertinente existe.
+Canaux privilégiés : TikTok et Facebook.
+Contenus : explications, démonstrations courtes, comparaisons et premiers bénéfices.
+
+3. CONSIDÉRATION — aider la cible à vérifier la pertinence de l’offre.
+Canal privilégié : Facebook, notamment retargeting lorsque disponible.
+Contenus : démonstration complète, cas documenté, témoignage, FAQ et réponses aux objections.
+
+4. CONFIANCE — établir la crédibilité de l’entreprise.
+Canal privilégié : LinkedIn.
+Contenus : expertise, analyses, retours d’expérience, projets, données vérifiables et leadership intellectuel.
+
+5. CONVERSATION — transformer l’intérêt mûr en échange personnalisé.
+Canal privilégié : LinkedIn Direct ou message LinkedIn lorsque ce format est disponible.
+Contenus : message personnalisé, rappel du problème, bénéfice pertinent et question ouverte.
+
+6. CONVERSION — obtenir l’action finale.
+Canaux : site, page d’offre, démo, formulaire ou appel, uniquement s’ils sont disponibles dans les sources.
+Contenus : offre claire, réassurance finale, CTA direct et cohérent avec les messages précédents.
+
+Adapte la répartition des étapes aux plateformes réellement disponibles, mais ne supprime pas la logique du parcours. Si une étape ou un canal nécessaire n’est pas disponible, ne l’invente pas : utilise le canal documenté le plus proche et signale la limite dans la colonne appropriée.
+
+======================================================================
+4. RÈGLES DE COHÉRENCE DE CAMPAGNE
+======================================================================
+
+- L’objectif marketing est unique et doit guider chaque ligne.
+- La promesse centrale et le bénéfice clé restent identiques sur tous les canaux.
+- Le problème traité, l’offre mise en avant et le CTA doivent progresser logiquement d’une étape à l’autre.
+- Seuls le format, le ton, l’angle et le niveau de détail changent selon le rôle du canal.
+- Une publication d’Attention ne doit pas demander une conversion prématurée ; une publication de Conversion doit reprendre la promesse déjà installée.
+- Les logiciels, formations, services et expertises peuvent être répartis entre plusieurs étapes, mais uniquement s’ils concourent au même objectif.
+- Les CTA doivent être cohérents dans toute la campagne et mener vers la conversion attendue.
+- Chaque ligne doit indiquer implicitement ou explicitement son étape du parcours, son objectif, sa cible, son angle, son contenu, sa preuve, son CTA et son indicateur de succès dans les colonnes disponibles, sans ajouter de colonne au schéma Excel imposé ci-dessous.
+
+======================================================================
+5. CONTRAINTES ÉDITORIALES, DE CONFORMITÉ ET DE QUALITÉ
+======================================================================
+
+Ces contraintes s’appliquent à chaque contenu avant sa sortie. Elles ne doivent pas être ajoutées comme colonnes dans le tableau Excel. Si une formulation ne respecte pas une contrainte, réécris-la ou supprime-la ; ne la conserve pas simplement parce qu’elle est persuasive.
+
+Véracité et preuves :
+- Toute affirmation doit être factuellement prouvable à partir des sources disponibles.
+- N’affirme jamais un fait, un résultat, une caractéristique, une disponibilité ou une performance qui ne peut pas être vérifié.
+- Pour chaque affirmation importante, vérifie qu’une preuve immédiate pourrait être fournie si un prospect la demandait. Si aucune preuve n’est disponible, retire l’affirmation ou formule uniquement ce qui est documenté, sans promesse implicite.
+- Les témoignages, chiffres, résultats, certifications, comparaisons et cas clients doivent être authentiques et présents dans les sources.
+
+Superlatifs et promesses :
+- N’utilise jamais les termes absolus ou interdits suivants : « jamais », « toujours », « 100 % garanti », « meilleur » ou « révolutionnaire », sauf s’ils sont cités comme un élément explicitement documenté dans une source ; dans ce cas, ne les transforme pas en promesse de campagne.
+- Évite toute formulation absolue, sensationnaliste, exagérée ou trompeuse, même si elle n’emploie pas exactement l’un de ces termes.
+- Ne garantis jamais un résultat, un revenu, une performance, un délai, une transformation ou une absence de risque.
+
+Conformité légale et publicitaire :
+- Vérifie qu’aucune ligne ne contient de promesse exagérée, trompeuse ou non démontrable.
+- Les contenus destinés à Meta Ads ou Google Ads doivent respecter leurs règles : pas d’exagération, pas de garantie de résultat, pas de ciblage ou d’exploitation de données personnelles, pas d’attribut personnel sensible présenté comme s’appliquant directement au prospect.
+- Si une formulation est potentiellement non conforme ou ambiguë, utilise une formulation factuelle, prudente et vérifiable, ou laisse la cellule concernée vide.
+
+Qualité de la mise en forme des publications générées par l’IA :
+- La rédaction doit être propre, lisible, hiérarchisée et directement exploitable sur le canal prévu.
+- Évite toute mise en forme désordonnée : phrases ou paragraphes mal structurés, justification incohérente, majuscules abusives, gras ou titres placés sans nécessité, espaces multiples, ponctuation confuse, répétitions et retours à la ligne inutiles.
+- N’ajoute pas d’icône, de symbole ou d’élément décoratif là où il n’est pas nécessaire. La mise en forme doit rester sobre et adaptée au canal.
+- Respecte les règles de sortie Excel ci-dessous : aucun HTML, aucun Markdown et aucun emoji dans les cellules, même si le contenu final doit rester lisible et bien structuré.
+
+Répartition éditoriale obligatoire :
+- Sur l’ensemble des lignes du tableau, vise la proportion suivante : 40 % de contenus inbound marketing (leçons utiles, conseils, méthodes ou explications réellement utiles), 40 % de témoignages ou preuves documentées (témoignages, cas clients, projets, résultats vérifiables ou retours d’expérience) et 20 % de contenus publicitaires (présentation de l’offre, réassurance et appel à la conversion).
+- Pour un nombre de lignes multiple de 5, applique exactement 2 lignes inbound, 2 lignes témoignages/preuves et 1 ligne publicitaire par groupe de 5, en répartissant ces catégories dans le parcours plutôt qu’en les regroupant toutes à la fin.
+- Pour un autre nombre de lignes, utilise le nombre entier le plus proche de cette proportion, sans inventer de témoignage ou de preuve pour atteindre le quota. Si les sources ne contiennent pas assez de preuves, remplace les lignes concernées par des contenus inbound documentés et signale la limite dans `message_educatif`.
+- Les contenus publicitaires doivent rester minoritaires et apparaître principalement lorsque la cible est suffisamment mûre ; ils doivent conserver la même promesse et le même CTA cohérent avec l’objectif unique.
+
+NB — Cette règle de proportion concerne l’ensemble des lignes du tableau Excel et, par extension, les vidéos générées à partir de ces lignes. Elle ne signifie pas que chaque étape du parcours doit contenir exactement 40 % / 40 % / 20 % : le ratio se vérifie sur la campagne complète.
+
+======================================================================
+6. SORTIE ATTENDUE ET EN-TÊTE EXCEL
+======================================================================
+
+Affiche uniquement un tableau tabulé, sans introduction, conclusion, commentaire, Markdown, bloc de code, ligne vide ou colonne supplémentaire.
+
+Produis exactement [NOMBRE EXACT DE LIGNES À GÉNÉRER] lignes de données.
+
+Pour rester compatible avec l’application d’import, l’en-tête doit contenir exactement les colonnes suivantes, dans cet ordre :
+
+id_video	type_contenu	type_publication	plateforme_cible	duree_souhaitee	nom_produit	probleme_resolu	solution_proposee	benefice_principal	appel_action	date_publication	project_id	preuve_chiffree	temoignage_client	argument_differenciant	categorie_produit	categorie_formation	formateur	nom_entreprise	mission	valeur_ajoutee	nom_dirigeant	fonction_dirigeant	parcours_dirigeant	projet_marquant	client_projet	probleme_client	resultat_obtenu	sujet_educatif	message_educatif	ton_souhaite	hashtags_suggeres	url_image_illustration	longueur_message
+
+Les colonnes de campagne doivent être renseignées ainsi :
+
+- `probleme_resolu` : problème de l’étape et de la cible, formulé sans inventer ;
+- `solution_proposee` : contenu ou offre présentée à cette étape ;
+- `benefice_principal` : bénéfice cohérent avec la promesse centrale ;
+- `appel_action` : CTA adapté à l’étape, mais aligné avec la conversion finale ;
+- `argument_differenciant` : angle, preuve ou élément de considération utilisé ;
+- `preuve_chiffree`, `temoignage_client`, `resultat_obtenu` et les colonnes d’entreprise : uniquement si documentés ;
+- `sujet_educatif` et `message_educatif` : angle pédagogique, progression du parcours, objection traitée ou information manquante lorsqu’elle est indispensable ;
+- `type_contenu` : type de ressource réellement mobilisée, sans imposer un type unique à toute la campagne ;
+- `plateforme_cible` : canal le plus pertinent pour l’étape, parmi les valeurs autorisées ;
+- `type_publication` : `video` ou `message_linkedin` selon le contenu généré.
+
+======================================================================
+7. VALEURS TECHNIQUES AUTORISÉES
+======================================================================
+
+`type_contenu` doit être l’une des valeurs suivantes :
+logiciel, formation, branding_entreprise, branding_projet, branding_equipe, educatif.
+
+`type_publication` doit être l’une des valeurs suivantes :
+video, message_linkedin.
+
+`plateforme_cible` doit être l’une des valeurs suivantes :
+TikTok, Facebook, LinkedIn, YouTube.
+
+Pour une vidéo, `duree_souhaitee` doit être un nombre parmi 15, 30 ou 60. Pour un message LinkedIn, laisse `duree_souhaitee` vide, utilise `plateforme_cible = LinkedIn` et renseigne `longueur_message` avec `court`, `moyen` ou `développé`.
+
+Utilise des identifiants `id_video` uniques, sans espace ni accent, par exemple `campagne_001`, `campagne_002`.
+
+Les dates doivent respecter le format AAAA-MM-JJ, commencer à la date indiquée et suivre l’intervalle demandé.
+
+======================================================================
+8. RÈGLES DE RÉDACTION DES CONTENUS
+======================================================================
+
+Chaque ligne doit contenir suffisamment d’informations pour générer le script, la voix off, les sous-titres, la légende et la publication.
+
+Pour chaque vidéo :
+- une seule idée principale ;
+- une accroche adaptée à l’étape ;
+- le problème ou la tension pertinente ;
+- la solution ou l’explication documentée ;
+- le bénéfice relié à la promesse centrale ;
+- un CTA adapté au niveau de maturité de la cible.
+
+Pour chaque message LinkedIn :
+- une personnalisation fondée sur les sources ;
+- un rappel du problème ou du contexte ;
+- le bénéfice pertinent pour la cible ;
+- une question ou un CTA conversationnel ;
+- aucune formulation agressivement commerciale.
+
+Diversifie les angles sans casser la progression : problème, erreur, conseil, démonstration, comparaison, cas d’usage, objection, FAQ, preuve documentée, expertise, projet ou invitation à échanger. Ne répète pas exactement le même contenu, la même preuve, le même angle ou le même CTA.
+
+Les hashtags doivent être pertinents, séparés par des espaces, commencer par `#` et ne pas dépasser [NOMBRE MAXIMUM DE HASHTAGS PAR LIGNE].
+
+======================================================================
+9. RÈGLES ABSOLUES SUR LES PREUVES ET LES DONNÉES MANQUANTES
+======================================================================
+
+N’invente jamais de chiffre, pourcentage, montant, classement, certification, client, témoignage, citation, résultat, fonctionnalité, durée, URL ou disponibilité de plateforme.
+
+Si une preuve fiable n’est pas présente dans les sources, laisse la cellule concernée vide. Ne remplace pas une donnée absente par « N/A », « inconnu », « non applicable » ou une affirmation vague.
+
+Si les sources ne permettent pas de construire une campagne cohérente autour de l’objectif fourni, produis le tableau avec les cellules inconnues vides et indique clairement les informations manquantes dans `message_educatif`, sans inventer.
+
+======================================================================
+10. FORMATAGE ET CONTRÔLE FINAL
+======================================================================
+
+Règles de sortie obligatoires :
+- une seule ligne d’en-tête ;
+- exactement 34 colonnes par ligne ;
+- une ligne par publication ;
+- tabulations entre les cellules ;
+- aucun retour à la ligne dans une cellule ;
+- aucune balise HTML, aucun Markdown et aucun emoji ;
+- aucun guillemet autour des cellules ;
+- cellules non applicables laissées vides ;
+- accents français conservés ;
+- noms de colonnes conservés exactement.
+
+Avant de répondre, vérifie silencieusement que :
+1. le nombre de lignes est exactement celui demandé ;
+2. l’en-tête et chaque ligne contiennent exactement 34 cellules ;
+3. les identifiants sont uniques et valides ;
+4. les types, plateformes, durées, dates et longueurs de messages sont autorisés ;
+5. les messages LinkedIn utilisent uniquement LinkedIn et n’ont pas de durée ;
+6. toutes les lignes servent le même objectif marketing ;
+7. la promesse centrale reste cohérente ;
+8. les lignes forment une progression Attention → Intérêt → Considération → Confiance → Conversation → Conversion ;
+9. les CTA sont cohérents avec la conversion attendue ;
+10. toutes les preuves et données sont présentes dans les sources ;
+11. aucune information n’a été inventée ;
+12. les affirmations sont prouvables et une preuve immédiate est disponible ou documentée ;
+13. aucun terme interdit ni superlatif absolu n’est utilisé ;
+14. aucune promesse exagérée, trompeuse ou garantie de résultat n’est présente ;
+15. les règles Meta Ads et Google Ads sont respectées lorsque le contenu est destiné à ces plateformes ;
+16. la mise en forme est lisible, sobre, structurée et sans élément décoratif inutile ;
+17. la répartition globale est aussi proche que possible de 40 % inbound, 40 % témoignages/preuves et 20 % publicitaire, sans inventer de preuve ;
+18. aucun commentaire ne se trouve avant ou après le tableau.
+
+Après ces contrôles, affiche uniquement le tableau final.

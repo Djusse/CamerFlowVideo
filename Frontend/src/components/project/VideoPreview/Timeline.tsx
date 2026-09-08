@@ -54,7 +54,7 @@ const Timeline = ({ duration, currentTime, scenes = [] }: TimelineProps) => {
     };
 
     return (
-        <div className="w-full bg-gray-50 dark:bg-gray-900 border border-gray-100 dark:border-gray-800 rounded-xl p-4 space-y-4 overflow-hidden relative">
+        <div className="w-full bg-gray-50  border border-gray-100  rounded-xl p-4 space-y-4 overflow-hidden relative">
             {/* Tête de lecture - Indicateur de position temps réel */}
             <div
                 className="absolute top-0 bottom-0 w-0.5 bg-red-500 z-10 pointer-events-none transition-all duration-75"
@@ -68,23 +68,23 @@ const Timeline = ({ duration, currentTime, scenes = [] }: TimelineProps) => {
                     <div className="w-8 flex justify-center">
                         <ImageIcon className="w-4 h-4 text-gray-400" />
                     </div>
-                    <div className="flex-1 h-12 bg-gray-100 dark:bg-gray-800 rounded-lg overflow-hidden flex relative">
+                    <div className="flex-1 h-12 bg-gray-100  rounded-lg overflow-hidden flex relative">
                         {scenes.length > 0 ? (
                             scenes.map((scene) => (
                                 <div
                                     key={scene.id}
-                                    className="h-full border-r border-white/20 relative group hover:bg-blue-50 dark:hover:bg-blue-900/10 transition-colors"
+                                    className="h-full border-r border-white/20 relative group hover:bg-blue-50  transition-colors"
                                     style={{ width: calculateWidth(scene.duration || 5) }} // Durée par défaut si non spécifiée
                                     title={`Scene ${scene.index + 1}`}
                                 >
-                                    <div className="absolute inset-0 bg-blue-500/10 dark:bg-blue-500/20" />
+                                    <div className="absolute inset-0 bg-blue-500/10 " />
                                     <span className="absolute bottom-1 left-1 text-[10px] font-bold text-gray-500 truncate w-full px-1">
                                         Sc. {scene.index}
                                     </span>
                                 </div>
                             ))
                         ) : (
-                            <div className="w-full h-full bg-gray-200 dark:bg-gray-700 animate-pulse" />
+                            <div className="w-full h-full bg-gray-200  animate-pulse" />
                         )}
                     </div>
                 </div>
@@ -94,7 +94,7 @@ const Timeline = ({ duration, currentTime, scenes = [] }: TimelineProps) => {
                     <div className="w-8 flex justify-center">
                         <Volume2 className="w-4 h-4 text-gray-400" />
                     </div>
-                    <div className="flex-1 h-8 bg-gray-100 dark:bg-gray-800 rounded-lg overflow-hidden relative">
+                    <div className="flex-1 h-8 bg-gray-100  rounded-lg overflow-hidden relative">
                         {/* Forme d'onde simulée */}
                         <div className="absolute inset-0 flex items-center justify-around opacity-30">
                             {Array.from({ length: 50 }).map((_, i) => (
@@ -113,7 +113,7 @@ const Timeline = ({ duration, currentTime, scenes = [] }: TimelineProps) => {
                     <div className="w-8 flex justify-center">
                         <FileText className="w-4 h-4 text-gray-400" />
                     </div>
-                    <div className="flex-1 h-8 bg-gray-100 dark:bg-gray-800 rounded-lg overflow-hidden flex relative">
+                    <div className="flex-1 h-8 bg-gray-100  rounded-lg overflow-hidden flex relative">
                         {scenes.length > 0 ? (
                             scenes.map((scene) => (
                                 <div

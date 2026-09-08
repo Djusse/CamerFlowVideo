@@ -63,19 +63,19 @@ const SceneCard: React.FC<SceneCardProps> = ({ scene, onUpdate, onDelete, isDele
                         className="absolute inset-0 bg-black/50 backdrop-blur-sm"
                         onClick={() => setShowConfirmModal(false)}
                     />
-                    <div className="relative bg-white dark:bg-gray-900 rounded-2xl shadow-2xl border border-gray-100 dark:border-gray-800 w-full max-w-md mx-4 overflow-hidden animate-in fade-in zoom-in-95 duration-200">
-                        <div className="flex items-center justify-between px-6 py-4 border-b border-gray-100 dark:border-gray-800 bg-red-50/50 dark:bg-red-900/10">
+                    <div className="relative bg-white  rounded-2xl shadow-2xl border border-gray-100  w-full max-w-md mx-4 overflow-hidden animate-in fade-in zoom-in-95 duration-200">
+                        <div className="flex items-center justify-between px-6 py-4 border-b border-gray-100  bg-red-50/50 ">
                             <div className="flex items-center gap-3">
-                                <div className="w-9 h-9 rounded-xl bg-red-100 dark:bg-red-900/30 flex items-center justify-center">
+                                <div className="w-9 h-9 rounded-xl bg-red-100  flex items-center justify-center">
                                     <Trash2 className="w-5 h-5 text-red-500" />
                                 </div>
-                                <h3 className="font-bold text-gray-900 dark:text-white text-base">
+                                <h3 className="font-bold text-gray-900  text-base">
                                     Supprimer la scène
                                 </h3>
                             </div>
                             <button
                                 onClick={() => setShowConfirmModal(false)}
-                                className="p-1.5 rounded-lg text-gray-400 hover:text-gray-600 dark:hover:text-gray-300 hover:bg-gray-100 dark:hover:bg-gray-800 transition-all"
+                                className="p-1.5 rounded-lg text-gray-400 hover:text-gray-600  hover:bg-gray-100  transition-all"
                             >
                                 <X className="w-5 h-5" />
                             </button>
@@ -84,9 +84,9 @@ const SceneCard: React.FC<SceneCardProps> = ({ scene, onUpdate, onDelete, isDele
                         <div className="px-6 py-5">
                             <div className="flex gap-3 items-start mb-4">
                                 <AlertTriangle className="w-5 h-5 text-amber-500 mt-0.5 shrink-0" />
-                                <p className="text-gray-600 dark:text-gray-400 text-sm leading-relaxed">
+                                <p className="text-gray-600  text-sm leading-relaxed">
                                     Vous êtes sur le point de supprimer la scène{' '}
-                                    <span className="font-bold text-gray-900 dark:text-white">
+                                    <span className="font-bold text-gray-900 ">
                                         « {scene.title} »
                                     </span>.
                                     <br />
@@ -95,10 +95,10 @@ const SceneCard: React.FC<SceneCardProps> = ({ scene, onUpdate, onDelete, isDele
                             </div>
                         </div>
 
-                        <div className="flex items-center justify-end gap-3 px-6 py-4 border-t border-gray-100 dark:border-gray-800 bg-gray-50/50 dark:bg-gray-950/50">
+                        <div className="flex items-center justify-end gap-3 px-6 py-4 border-t border-gray-100  bg-gray-50/50 ">
                             <button
                                 onClick={() => setShowConfirmModal(false)}
-                                className="px-5 py-2.5 rounded-xl text-sm font-bold text-gray-600 dark:text-gray-300 bg-white dark:bg-gray-800 border border-gray-200 dark:border-gray-700 hover:bg-gray-50 dark:hover:bg-gray-700 transition-all"
+                                className="px-5 py-2.5 rounded-xl text-sm font-bold text-gray-600  bg-white  border border-gray-200  hover:bg-gray-50  transition-all"
                             >
                                 Annuler
                             </button>
@@ -114,10 +114,10 @@ const SceneCard: React.FC<SceneCardProps> = ({ scene, onUpdate, onDelete, isDele
             )}
 
             {/* Carte de la scène - Narration uniquement (Pleine largeur) */}
-            <div className="bg-white dark:bg-gray-900 rounded-2xl shadow-sm border border-gray-100 dark:border-gray-800 overflow-hidden transition-all hover:border-gray-300 dark:hover:border-gray-700 group">
-                <div className="px-6 py-4 border-b border-gray-50 dark:border-gray-800 flex items-center justify-between bg-gray-50/50 dark:bg-gray-950/50">
-                    <h3 className="text-sm font-bold text-gray-900 dark:text-white flex items-center gap-2">
-                        <span className="w-6 h-6 rounded-full bg-blue-100 dark:bg-blue-900/40 text-blue-600 dark:text-blue-400 flex items-center justify-center text-xs">
+            <div className="bg-white  rounded-2xl shadow-sm border border-gray-100  overflow-hidden transition-all hover:border-gray-300  group">
+                <div className="px-6 py-4 border-b border-gray-50  flex items-center justify-between bg-gray-50/50 ">
+                    <h3 className="text-sm font-bold text-gray-900  flex items-center gap-2">
+                        <span className="w-6 h-6 rounded-full bg-blue-100  text-blue-600  flex items-center justify-center text-xs">
                             {scene.index}
                         </span>
                         {scene.title}
@@ -140,7 +140,7 @@ const SceneCard: React.FC<SceneCardProps> = ({ scene, onUpdate, onDelete, isDele
                                 onClick={() => setShowConfirmModal(true)}
                                 disabled={isDeleting}
                                 title="Supprimer cette scène"
-                                className="p-1.5 rounded-lg text-gray-400 hover:text-red-500 hover:bg-red-50 dark:hover:bg-red-900/20 transition-all duration-200 disabled:opacity-40 disabled:cursor-not-allowed"
+                                className="p-1.5 rounded-lg text-gray-400 hover:text-red-500 hover:bg-red-50  transition-all duration-200 disabled:opacity-40 disabled:cursor-not-allowed"
                             >
                                 {isDeleting
                                     ? <RefreshCcw className="w-4 h-4 animate-spin" />
@@ -153,7 +153,7 @@ const SceneCard: React.FC<SceneCardProps> = ({ scene, onUpdate, onDelete, isDele
 
                 <div className="p-6">
                     <div className="space-y-2">
-                        <label className="text-[10px] font-bold text-gray-400 dark:text-gray-500 uppercase tracking-widest">
+                        <label className="text-[10px] font-bold text-gray-400  uppercase tracking-widest">
                             Narration (Voiceover / Texte)
                         </label>
                         <textarea
@@ -161,7 +161,7 @@ const SceneCard: React.FC<SceneCardProps> = ({ scene, onUpdate, onDelete, isDele
                             onChange={(e) => setNarration(e.target.value)}
                             onBlur={(e) => handleBlur(e.target.value)}
                             placeholder="Texte qui sera lu par la voix off et affiché..."
-                            className="w-full min-h-[120px] p-4 rounded-xl bg-gray-50 dark:bg-gray-950/50 border border-gray-100 dark:border-gray-800 focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 outline-none text-sm text-gray-800 dark:text-gray-200 resize-y transition-all leading-relaxed"
+                            className="w-full min-h-[120px] p-4 rounded-xl bg-gray-50  border border-gray-100  focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 outline-none text-sm text-gray-800  resize-y transition-all leading-relaxed"
                         />
                     </div>
                 </div>

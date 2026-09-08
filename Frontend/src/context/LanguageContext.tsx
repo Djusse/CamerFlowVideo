@@ -140,7 +140,6 @@ interface TranslationBundle {
   'settings.emailNotifications': string;
   'settings.errorAlerts': string;
   'settings.appearance.theme': string;
-  'settings.appearance.darkMode': string;
   'settings.appearance.colors': string;
   'settings.appearance.primary': string;
   'settings.appearance.secondary': string;
@@ -424,7 +423,6 @@ const translations: Record<Language, TranslationBundle> = {
     'settings.emailNotifications': 'Notifications hebdomadaires par email',
     'settings.errorAlerts': 'Alertes d\'erreur de génération',
     'settings.appearance.theme': 'Thème',
-    'settings.appearance.darkMode': 'Mode sombre',
     'settings.appearance.colors': 'Couleurs de la marque',
     'settings.appearance.primary': 'Couleur principale',
     'settings.appearance.secondary': 'Couleur secondaire',
@@ -700,7 +698,6 @@ const translations: Record<Language, TranslationBundle> = {
     'settings.emailNotifications': 'Weekly email notifications',
     'settings.errorAlerts': 'Generation error alerts',
     'settings.appearance.theme': 'Theme',
-    'settings.appearance.darkMode': 'Dark Mode',
     'settings.appearance.colors': 'Brand Colors',
     'settings.appearance.primary': 'Primary Color',
     'settings.appearance.secondary': 'Secondary Color',

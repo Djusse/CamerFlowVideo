@@ -1,0 +1,4 @@
+# file: /home/delta/Stage/projet/CamerFlow/CamerFlowVideo/Backend/app/services/script_generation/groq.py
+# hypothesis_version: 6.167.1
+
+[400, 12000, '\n---\n', '<think>.*?</think>', '[[duration]]', '[[platform]]', '[[scenes_count]]', '[[script_content]]', '[[source_text]]', '\\[.*\\]', '\\[[\\s\\S]*?\\]', 'caption', 'duration_target_sec', 'extracted_terms', 'hashtags', 'hashtags_suggeres', 'index', 'legende', 'légende', 'narration', 'previous_scripts', 'professional', 'title', 'user_notes', 'Écris ']

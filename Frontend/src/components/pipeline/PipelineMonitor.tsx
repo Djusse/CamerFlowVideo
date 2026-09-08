@@ -37,17 +37,17 @@ interface StatusConfig {
 }
 
 const STATUS_CONFIG: Record<string, StatusConfig> = {
-  PENDING:    { label: 'En attente',   color: 'text-gray-500 bg-gray-100 dark:bg-gray-800 dark:text-gray-400',           icon: <Clock className="w-3 h-3" /> },
-  SCHEDULED:  { label: 'Planifié',     color: 'text-sky-600 bg-sky-50 dark:bg-sky-900/20 dark:text-sky-400',           icon: <CalendarClock className="w-3 h-3" /> },
-  ROUTING:    { label: 'Routing',      color: 'text-blue-600 bg-blue-50 dark:bg-blue-900/20 dark:text-blue-400',         icon: <Zap className="w-3 h-3" /> },
-  GENERATING: { label: 'Génération',   color: 'text-purple-600 bg-purple-50 dark:bg-purple-900/20 dark:text-purple-400', icon: <Loader2 className="w-3 h-3 animate-spin" /> },
-  TTS:        { label: 'Voix',         color: 'text-indigo-600 bg-indigo-50 dark:bg-indigo-900/20 dark:text-indigo-400', icon: <Loader2 className="w-3 h-3 animate-spin" /> },
-  SRT:        { label: 'Sous-titres',  color: 'text-indigo-600 bg-indigo-50 dark:bg-indigo-900/20 dark:text-indigo-400', icon: <Loader2 className="w-3 h-3 animate-spin" /> },
-  COMPOSING:  { label: 'Composition',  color: 'text-orange-600 bg-orange-50 dark:bg-orange-900/20 dark:text-orange-400', icon: <Loader2 className="w-3 h-3 animate-spin" /> },
-  PUBLISHING: { label: 'Publication',  color: 'text-yellow-600 bg-yellow-50 dark:bg-yellow-900/20 dark:text-yellow-400', icon: <Loader2 className="w-3 h-3 animate-spin" /> },
-  READY:      { label: 'Prête',        color: 'text-green-600 bg-green-50 dark:bg-green-900/20 dark:text-green-400',     icon: <CheckCircle2 className="w-3 h-3" /> },
-  PUBLISHED:  { label: 'Publiée',      color: 'text-emerald-600 bg-emerald-50 dark:bg-emerald-900/20 dark:text-emerald-400', icon: <CheckCircle2 className="w-3 h-3" /> },
-  FAILED:     { label: 'Échec',        color: 'text-red-600 bg-red-50 dark:bg-red-900/20 dark:text-red-400',             icon: <AlertCircle className="w-3 h-3" /> },
+  PENDING:    { label: 'En attente',   color: 'text-gray-500 bg-gray-100  ',           icon: <Clock className="w-3 h-3" /> },
+  SCHEDULED:  { label: 'Planifié',     color: 'text-sky-600 bg-sky-50  ',           icon: <CalendarClock className="w-3 h-3" /> },
+  ROUTING:    { label: 'Routing',      color: 'text-blue-600 bg-blue-50  ',         icon: <Zap className="w-3 h-3" /> },
+  GENERATING: { label: 'Génération',   color: 'text-purple-600 bg-purple-50  ', icon: <Loader2 className="w-3 h-3 animate-spin" /> },
+  TTS:        { label: 'Voix',         color: 'text-indigo-600 bg-indigo-50  ', icon: <Loader2 className="w-3 h-3 animate-spin" /> },
+  SRT:        { label: 'Sous-titres',  color: 'text-indigo-600 bg-indigo-50  ', icon: <Loader2 className="w-3 h-3 animate-spin" /> },
+  COMPOSING:  { label: 'Composition',  color: 'text-orange-600 bg-orange-50  ', icon: <Loader2 className="w-3 h-3 animate-spin" /> },
+  PUBLISHING: { label: 'Publication',  color: 'text-yellow-600 bg-yellow-50  ', icon: <Loader2 className="w-3 h-3 animate-spin" /> },
+  READY:      { label: 'Prête',        color: 'text-green-600 bg-green-50  ',     icon: <CheckCircle2 className="w-3 h-3" /> },
+  PUBLISHED:  { label: 'Publiée',      color: 'text-emerald-600 bg-emerald-50  ', icon: <CheckCircle2 className="w-3 h-3" /> },
+  FAILED:     { label: 'Échec',        color: 'text-red-600 bg-red-50  ',             icon: <AlertCircle className="w-3 h-3" /> },
 };
 
 function StatusBadge({ status }: { status: string }) {
@@ -156,7 +156,7 @@ export default function PipelineMonitor({ batchId, onVideoView, onRowsChange }: 
   const inProgress = rows.filter(r => !['PUBLISHED', 'FAILED', 'SCHEDULED'].includes(r.status)).length;
 
   return (
-    <div className="bg-gradient-to-br from-white to-gray-50 dark:from-gray-900 dark:to-gray-800 rounded-2xl border border-gray-200 dark:border-gray-700 shadow-xl overflow-hidden">
+    <div className="bg-gradient-to-br from-white to-gray-50   rounded-2xl border border-gray-200  shadow-xl overflow-hidden">
       {/* Header with gradient background */}
       <div className="bg-gradient-to-r from-indigo-600 via-purple-600 to-pink-600 p-6 text-white">
         <div className="flex items-center justify-between flex-wrap gap-4">
@@ -198,9 +198,9 @@ export default function PipelineMonitor({ batchId, onVideoView, onRowsChange }: 
         <div className="flex flex-col items-center justify-center py-16 space-y-4">
           <div className="relative">
             <div className="absolute inset-0 bg-indigo-500/20 rounded-full animate-ping"></div>
-            <Loader2 className="w-8 h-8 animate-spin text-indigo-600 dark:text-indigo-400 relative" />
+            <Loader2 className="w-8 h-8 animate-spin text-indigo-600  relative" />
           </div>
-          <span className="text-sm text-gray-500 dark:text-gray-400 font-medium">Chargement du pipeline...</span>
+          <span className="text-sm text-gray-500  font-medium">Chargement du pipeline...</span>
         </div>
       ) : error ? (
         <div className="text-center py-12 space-y-3">
@@ -224,34 +224,34 @@ export default function PipelineMonitor({ batchId, onVideoView, onRowsChange }: 
                 && onVideoView;
 
               return (
-                <div key={row.row_id} className="bg-white dark:bg-gray-800 rounded-xl border border-gray-200 dark:border-gray-700 shadow-md hover:shadow-lg transition-all duration-300 overflow-hidden">
+                <div key={row.row_id} className="bg-white  rounded-xl border border-gray-200  shadow-md hover:shadow-lg transition-all duration-300 overflow-hidden">
                   {/* Main row */}
                   <div className="p-5 space-y-4">
                     <div className="flex items-start justify-between gap-4">
                       <div className="flex-1 space-y-3">
                         <div className="flex items-center gap-3">
-                          <div className="font-mono font-bold text-gray-900 dark:text-white bg-gray-100 dark:bg-gray-700 px-3 py-1 rounded-lg">
+                          <div className="font-mono font-bold text-gray-900  bg-gray-100  px-3 py-1 rounded-lg">
                             {row.id_video ?? '—'}
                           </div>
                           <StatusBadge status={row.status} />
                         </div>
                         
                         <div className="grid grid-cols-2 md:grid-cols-4 gap-3 text-sm">
-                          <div className="bg-gray-50 dark:bg-gray-700/50 p-3 rounded-lg">
-                            <div className="text-xs text-gray-500 dark:text-gray-400 mb-1">Plateforme</div>
-                            <div className="font-medium text-gray-900 dark:text-white">{row.plateforme_cible}</div>
+                          <div className="bg-gray-50  p-3 rounded-lg">
+                            <div className="text-xs text-gray-500  mb-1">Plateforme</div>
+                            <div className="font-medium text-gray-900 ">{row.plateforme_cible}</div>
                           </div>
-                          <div className="bg-gray-50 dark:bg-gray-700/50 p-3 rounded-lg">
-                            <div className="text-xs text-gray-500 dark:text-gray-400 mb-1">Type</div>
-                            <div className="font-medium text-gray-900 dark:text-white">{row.type_publication}</div>
+                          <div className="bg-gray-50  p-3 rounded-lg">
+                            <div className="text-xs text-gray-500  mb-1">Type</div>
+                            <div className="font-medium text-gray-900 ">{row.type_publication}</div>
                           </div>
-                          <div className="bg-gray-50 dark:bg-gray-700/50 p-3 rounded-lg">
-                            <div className="text-xs text-gray-500 dark:text-gray-400 mb-1">Étape</div>
-                            <div className="font-medium text-gray-900 dark:text-white">{row.current_step || '—'}</div>
+                          <div className="bg-gray-50  p-3 rounded-lg">
+                            <div className="text-xs text-gray-500  mb-1">Étape</div>
+                            <div className="font-medium text-gray-900 ">{row.current_step || '—'}</div>
                           </div>
-                          <div className="bg-gray-50 dark:bg-gray-700/50 p-3 rounded-lg">
-                            <div className="text-xs text-gray-500 dark:text-gray-400 mb-1">Date</div>
-                            <div className="font-medium text-gray-900 dark:text-white text-xs">
+                          <div className="bg-gray-50  p-3 rounded-lg">
+                            <div className="text-xs text-gray-500  mb-1">Date</div>
+                            <div className="font-medium text-gray-900  text-xs">
                               {row.date_publication ? formatScheduledDate(row.date_publication) : '—'}
                             </div>
                           </div>
@@ -262,7 +262,7 @@ export default function PipelineMonitor({ batchId, onVideoView, onRowsChange }: 
                         {logData && (
                           <button
                             onClick={() => toggleExpand(row.row_id)}
-                            className="p-2 bg-gray-100 dark:bg-gray-700 hover:bg-gray-200 dark:hover:bg-gray-600 rounded-lg transition-colors"
+                            className="p-2 bg-gray-100  hover:bg-gray-200  rounded-lg transition-colors"
                             aria-label={isExpanded ? 'Réduire les logs' : 'Voir les logs'}
                             aria-expanded={isExpanded}
                           >
@@ -320,8 +320,8 @@ export default function PipelineMonitor({ batchId, onVideoView, onRowsChange }: 
                     </div>
                     
                     {row.error_message && (
-                      <div className="bg-red-50 dark:bg-red-900/20 border border-red-200 dark:border-red-800 p-3 rounded-lg">
-                        <div className="flex items-start gap-2 text-red-600 dark:text-red-400 text-sm">
+                      <div className="bg-red-50  border border-red-200  p-3 rounded-lg">
+                        <div className="flex items-start gap-2 text-red-600  text-sm">
                           <AlertCircle className="w-4 h-4 mt-0.5 flex-shrink-0" />
                           <span className="font-medium">{row.error_message}</span>
                         </div>
@@ -331,12 +331,12 @@ export default function PipelineMonitor({ batchId, onVideoView, onRowsChange }: 
                   
                   {/* Logs expanded */}
                   {isExpanded && logData && (
-                    <div className="border-t border-gray-200 dark:border-gray-700 p-5 bg-gray-50 dark:bg-gray-800/50">
+                    <div className="border-t border-gray-200  p-5 bg-gray-50 ">
                       <div className="flex items-center gap-2 mb-3">
-                        <Zap className="w-4 h-4 text-indigo-600 dark:text-indigo-400" />
-                        <span className="font-medium text-gray-900 dark:text-white text-sm">Logs d'exécution</span>
+                        <Zap className="w-4 h-4 text-indigo-600 " />
+                        <span className="font-medium text-gray-900  text-sm">Logs d'exécution</span>
                       </div>
-                      <pre className="text-xs text-gray-600 dark:text-gray-400 bg-white dark:bg-gray-900 p-4 rounded-lg overflow-x-auto">
+                      <pre className="text-xs text-gray-600  bg-white  p-4 rounded-lg overflow-x-auto">
                         {JSON.stringify(logData, null, 2)}
                       </pre>
                     </div>

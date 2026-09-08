@@ -82,19 +82,19 @@ export default function ExcelUploadModalV2({ isOpen, onClose }: ExcelUploadModal
       aria-modal="true"
       aria-label="Import Excel"
     >
-      <div className="bg-white dark:bg-gray-900 rounded-2xl shadow-2xl w-full max-w-3xl max-h-[90vh] overflow-y-auto">
+      <div className="bg-white  rounded-2xl shadow-2xl w-full max-w-3xl max-h-[90vh] overflow-y-auto">
         {/* Header */}
-        <div className="flex items-center justify-between p-6 border-b border-gray-100 dark:border-gray-800">
+        <div className="flex items-center justify-between p-6 border-b border-gray-100 ">
           <div className="flex items-center gap-3">
             <FileSpreadsheet className="w-6 h-6 text-indigo-500" />
             <div>
-              <h2 className="text-lg font-bold text-gray-900 dark:text-white">Import Excel</h2>
-              <p className="text-sm text-gray-500 dark:text-gray-400">Importez votre fichier Excel pour lancer le pipeline</p>
+              <h2 className="text-lg font-bold text-gray-900 ">Import Excel</h2>
+              <p className="text-sm text-gray-500 ">Importez votre fichier Excel pour lancer le pipeline</p>
             </div>
           </div>
           <button
             onClick={handleClose}
-            className="p-2 rounded-lg hover:bg-gray-100 dark:hover:bg-gray-800 text-gray-400 hover:text-gray-600 dark:hover:text-gray-200 transition-colors"
+            className="p-2 rounded-lg hover:bg-gray-100  text-gray-400 hover:text-gray-600  transition-colors"
             aria-label="Fermer"
           >
             <X className="w-5 h-5" />
@@ -109,7 +109,7 @@ export default function ExcelUploadModalV2({ isOpen, onClose }: ExcelUploadModal
                 onClick={() => inputRef.current?.click()}
                 onDragOver={e => e.preventDefault()}
                 onDrop={e => { e.preventDefault(); handleFile(e.dataTransfer.files[0] ?? null); }}
-                className="border-2 border-dashed border-gray-200 dark:border-gray-700 rounded-xl p-8 flex flex-col items-center cursor-pointer hover:border-indigo-300 dark:hover:border-indigo-600 transition-colors"
+                className="border-2 border-dashed border-gray-200  rounded-xl p-8 flex flex-col items-center cursor-pointer hover:border-indigo-300  transition-colors"
                 role="button"
                 aria-label="Sélectionner un fichier Excel"
                 tabIndex={0}
@@ -126,25 +126,25 @@ export default function ExcelUploadModalV2({ isOpen, onClose }: ExcelUploadModal
                 <Upload className="w-8 h-8 text-gray-300 mb-3" />
                 {file ? (
                   <div className="text-center">
-                    <p className="font-medium text-gray-900 dark:text-white">{file.name}</p>
+                    <p className="font-medium text-gray-900 ">{file.name}</p>
                     <p className="text-xs text-gray-400 mt-1">{(file.size / 1024).toFixed(1)} KB</p>
                   </div>
                 ) : (
                   <>
-                    <p className="font-medium text-gray-600 dark:text-gray-300">Glissez votre fichier ici</p>
+                    <p className="font-medium text-gray-600 ">Glissez votre fichier ici</p>
                     <p className="text-xs text-gray-400 mt-1">ou cliquez pour sélectionner (.xlsx, .xls)</p>
                   </>
                 )}
               </div>
 
               {/* Column help */}
-              <details className="rounded-xl border border-gray-100 dark:border-gray-800 bg-gray-50 dark:bg-gray-800/40 px-4 py-3 text-sm">
-                <summary className="cursor-pointer font-medium text-gray-700 dark:text-gray-300">
+              <details className="rounded-xl border border-gray-100  bg-gray-50  px-4 py-3 text-sm">
+                <summary className="cursor-pointer font-medium text-gray-700 ">
                   Colonnes attendues (32 colonnes)
                 </summary>
-                <div className="mt-3 space-y-3 text-xs text-gray-600 dark:text-gray-400">
+                <div className="mt-3 space-y-3 text-xs text-gray-600 ">
                   <div>
-                    <p className="font-semibold text-gray-700 dark:text-gray-300 mb-1">Obligatoires (11)</p>
+                    <p className="font-semibold text-gray-700  mb-1">Obligatoires (11)</p>
                     <p className="font-mono leading-relaxed">
                       id_video, type_contenu, type_publication, plateforme_cible, duree_souhaitee,
                       nom_produit, probleme_resolu, solution_proposee, benefice_principal,
@@ -152,7 +152,7 @@ export default function ExcelUploadModalV2({ isOpen, onClose }: ExcelUploadModal
                     </p>
                   </div>
                   <div>
-                    <p className="font-semibold text-gray-700 dark:text-gray-300 mb-1">Optionnelles (21)</p>
+                    <p className="font-semibold text-gray-700  mb-1">Optionnelles (21)</p>
                     <p className="font-mono leading-relaxed">
                       preuve_chiffree, temoignage_client, argument_differenciant, categorie_produit,
                       categorie_formation, formateur, nom_entreprise, mission, valeur_ajoutee,
@@ -172,7 +172,7 @@ export default function ExcelUploadModalV2({ isOpen, onClose }: ExcelUploadModal
 
               {/* Error */}
               {error && (
-                <div className="flex items-start gap-2 px-4 py-3 bg-red-50 dark:bg-red-900/20 text-red-700 dark:text-red-400 rounded-lg text-sm" role="alert">
+                <div className="flex items-start gap-2 px-4 py-3 bg-red-50  text-red-700  rounded-lg text-sm" role="alert">
                   <AlertCircle className="w-4 h-4 flex-shrink-0 mt-0.5" />
                   {error}
                 </div>
@@ -182,7 +182,7 @@ export default function ExcelUploadModalV2({ isOpen, onClose }: ExcelUploadModal
               <button
                 onClick={() => void handleSubmit()}
                 disabled={!file || loading}
-                className="w-full py-3 px-6 bg-indigo-600 hover:bg-indigo-700 disabled:bg-indigo-300 dark:disabled:bg-indigo-800 text-white font-bold rounded-xl transition-all flex items-center justify-center gap-2"
+                className="w-full py-3 px-6 bg-indigo-600 hover:bg-indigo-700 disabled:bg-indigo-300  text-white font-bold rounded-xl transition-all flex items-center justify-center gap-2"
                 aria-disabled={!file || loading}
               >
                 {loading ? (

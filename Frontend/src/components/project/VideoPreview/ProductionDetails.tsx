@@ -100,22 +100,22 @@ const ProductionDetails = ({
     const statusConfig = {
         READY: {
             label: 'PRÊT',
-            className: 'bg-green-100 text-green-700 dark:bg-green-900/30 dark:text-green-400 border-green-200 dark:border-green-800',
+            className: 'bg-green-100 text-green-700   border-green-200 ',
             icon: CheckCircle2
         },
         PROCESSING: {
             label: 'EN COURS',
-            className: 'bg-blue-100 text-blue-700 dark:bg-blue-900/30 dark:text-blue-400 border-blue-200 dark:border-blue-800',
+            className: 'bg-blue-100 text-blue-700   border-blue-200 ',
             icon: Loader2
         },
         FAILED: {
             label: 'ERREUR',
-            className: 'bg-red-100 text-red-700 dark:bg-red-900/30 dark:text-red-400 border-red-200 dark:border-red-800',
+            className: 'bg-red-100 text-red-700   border-red-200 ',
             icon: AlertCircle
         },
         PENDING: {
             label: 'EN ATTENTE',
-            className: 'bg-gray-100 text-gray-700 dark:bg-gray-800 dark:text-gray-400 border-gray-200 dark:border-gray-700',
+            className: 'bg-gray-100 text-gray-700   border-gray-200 ',
             icon: Loader2
         }
     };
@@ -126,8 +126,8 @@ const ProductionDetails = ({
     return (
         <div className="space-y-6 h-full flex flex-col">
             {/* Carte de statut */}
-            <div className="bg-white dark:bg-gray-900 rounded-2xl p-6 border border-gray-100 dark:border-gray-800 shadow-sm animate-fadeIn">
-                <h3 className="text-xs font-bold text-gray-400 dark:text-gray-500 uppercase tracking-widest mb-4">
+            <div className="bg-white  rounded-2xl p-6 border border-gray-100  shadow-sm animate-fadeIn">
+                <h3 className="text-xs font-bold text-gray-400  uppercase tracking-widest mb-4">
                     Statut Production
                 </h3>
                 <div className={`flex items-center gap-3 p-3 rounded-xl border ${currentStatus.className} transition-all`}>
@@ -137,47 +137,47 @@ const ProductionDetails = ({
             </div>
 
             {/* Configuration */}
-            <div className="bg-white dark:bg-gray-900 rounded-2xl p-6 border border-gray-100 dark:border-gray-800 shadow-sm flex-1 animate-slideUp" style={{ animationDelay: '0.1s' }}>
-                <h3 className="text-xs font-bold text-gray-400 dark:text-gray-500 uppercase tracking-widest mb-6">
+            <div className="bg-white  rounded-2xl p-6 border border-gray-100  shadow-sm flex-1 animate-slideUp" style={{ animationDelay: '0.1s' }}>
+                <h3 className="text-xs font-bold text-gray-400  uppercase tracking-widest mb-6">
                     Configuration
                 </h3>
                 <div className="space-y-6">
                     <div className="flex items-center gap-4">
-                        <div className="w-10 h-10 rounded-xl bg-purple-50 dark:bg-purple-900/20 text-purple-600 flex items-center justify-center">
+                        <div className="w-10 h-10 rounded-xl bg-purple-50  text-purple-600 flex items-center justify-center">
                             <Video className="w-5 h-5" />
                         </div>
                         <div>
-                            <span className="block text-xs text-gray-500 dark:text-gray-400 font-medium">Format Vidéo</span>
-                            <span className="block text-sm font-bold text-gray-900 dark:text-white">
+                            <span className="block text-xs text-gray-500  font-medium">Format Vidéo</span>
+                            <span className="block text-sm font-bold text-gray-900 ">
                                 {currentFormat.label}
                             </span>
-                            <span className="block text-xs text-gray-400 dark:text-gray-500 mt-1">
+                            <span className="block text-xs text-gray-400  mt-1">
                                 {currentFormat.size} • {currentFormat.usage}
                             </span>
                         </div>
                     </div>
 
                     <div className="flex items-center gap-4">
-                        <div className="w-10 h-10 rounded-xl bg-blue-50 dark:bg-blue-900/20 text-blue-600 flex items-center justify-center">
+                        <div className="w-10 h-10 rounded-xl bg-blue-50  text-blue-600 flex items-center justify-center">
                             <Type className="w-5 h-5" />
                         </div>
                         <div>
-                            <span className="block text-xs text-gray-500 dark:text-gray-400 font-medium">Sous-titres</span>
-                            <span className="block text-sm font-bold text-gray-900 dark:text-white">Automatiques (Français)</span>
-                            <span className="block text-xs text-gray-400 dark:text-gray-500 mt-1">
+                            <span className="block text-xs text-gray-500  font-medium">Sous-titres</span>
+                            <span className="block text-sm font-bold text-gray-900 ">Automatiques (Français)</span>
+                            <span className="block text-xs text-gray-400  mt-1">
                                 Génération IA • Synchronisation
                             </span>
                         </div>
                     </div>
 
                     <div className="flex items-center gap-4">
-                        <div className="w-10 h-10 rounded-xl bg-pink-50 dark:bg-pink-900/20 text-pink-600 flex items-center justify-center">
+                        <div className="w-10 h-10 rounded-xl bg-pink-50  text-pink-600 flex items-center justify-center">
                             <Music className="w-5 h-5" />
                         </div>
                         <div>
-                            <span className="block text-xs text-gray-500 dark:text-gray-400 font-medium">Audio</span>
-                            <span className="block text-sm font-bold text-gray-900 dark:text-white">Voix IA + Musique</span>
-                            <span className="block text-xs text-gray-400 dark:text-gray-500 mt-1">
+                            <span className="block text-xs text-gray-500  font-medium">Audio</span>
+                            <span className="block text-sm font-bold text-gray-900 ">Voix IA + Musique</span>
+                            <span className="block text-xs text-gray-400  mt-1">
                                 {currentFormat.ratio} • Qualité studio
                             </span>
                         </div>
@@ -186,15 +186,15 @@ const ProductionDetails = ({
             </div>
 
             {/* Actions d'export */}
-            <div className="bg-white dark:bg-gray-900 rounded-2xl p-6 border border-gray-100 dark:border-gray-800 shadow-sm animate-slideUp" style={{ animationDelay: '0.2s' }}>
-                <h3 className="text-xs font-bold text-gray-400 dark:text-gray-500 uppercase tracking-widest mb-4">
+            <div className="bg-white  rounded-2xl p-6 border border-gray-100  shadow-sm animate-slideUp" style={{ animationDelay: '0.2s' }}>
+                <h3 className="text-xs font-bold text-gray-400  uppercase tracking-widest mb-4">
                     Exportation
                 </h3>
                 <div className="space-y-3">
                     <button
                         onClick={onPlayDirect}
                         disabled={status !== 'READY'}
-                        className="w-full py-3 px-4 bg-blue-600 dark:bg-blue-500 text-white font-bold rounded-xl hover:bg-blue-700 dark:hover:bg-blue-600 disabled:opacity-50 disabled:cursor-not-allowed transition-all shadow-lg shadow-blue-500/20 dark:shadow-none flex items-center justify-center gap-2"
+                        className="w-full py-3 px-4 bg-blue-600  text-white font-bold rounded-xl hover:bg-blue-700  disabled:opacity-50 disabled:cursor-not-allowed transition-all shadow-lg shadow-blue-500/20  flex items-center justify-center gap-2"
                     >
                         <Video className="w-4 h-4" />
                         Lire la vidéo ({currentFormat.size})
@@ -202,7 +202,7 @@ const ProductionDetails = ({
                     <button
                         onClick={onExport}
                         disabled={status !== 'READY'}
-                        className="w-full py-3 px-4 bg-gray-900 dark:bg-white text-white dark:text-gray-900 font-bold rounded-xl hover:bg-gray-800 dark:hover:bg-gray-100 disabled:opacity-50 disabled:cursor-not-allowed transition-all shadow-lg shadow-gray-200 dark:shadow-none flex items-center justify-center gap-2"
+                        className="w-full py-3 px-4 bg-gray-900  text-white  font-bold rounded-xl hover:bg-gray-800  disabled:opacity-50 disabled:cursor-not-allowed transition-all shadow-lg shadow-gray-200  flex items-center justify-center gap-2"
                     >
                         <Video className="w-4 h-4" />
                         Télécharger MP4 ({currentFormat.size})

@@ -106,7 +106,7 @@ const BrandingPage = () => {
     };
 
     return (
-        <div className="flex min-h-screen bg-[#F8F9FC] dark:bg-gray-950 transition-colors duration-300">
+        <div className="flex min-h-screen bg-[#F8F9FC]  transition-colors duration-300">
             <Sidebar isCollapsed={isSidebarCollapsed} setIsCollapsed={setIsSidebarCollapsed} />
 
             <main
@@ -118,25 +118,25 @@ const BrandingPage = () => {
                     {/* Header */}
                     <div className="flex items-center justify-between mb-8">
                         <div>
-                            <h1 className="text-2xl font-bold text-gray-900 dark:text-white tracking-tight">
+                            <h1 className="text-2xl font-bold text-gray-900  tracking-tight">
                                 Branding Entreprise
                             </h1>
-                            <p className="text-sm text-gray-500 dark:text-gray-400 mt-1">
+                            <p className="text-sm text-gray-500  mt-1">
                                 Logo, couleurs et informations utilisés dans vos vidéos
                             </p>
                         </div>
-                        <div className="w-10 h-10 bg-purple-100 dark:bg-purple-900/30 rounded-lg flex items-center justify-center">
-                            <Building2 className="w-5 h-5 text-purple-600 dark:text-purple-400" />
+                        <div className="w-10 h-10 bg-purple-100  rounded-lg flex items-center justify-center">
+                            <Building2 className="w-5 h-5 text-purple-600 " />
                         </div>
                     </div>
 
                     {/* Branding Card */}
-                    <div className="bg-white dark:bg-gray-900 rounded-xl border border-gray-200 dark:border-gray-800 shadow-sm">
+                    <div className="bg-white  rounded-xl border border-gray-200  shadow-sm">
                         <div className="p-6 space-y-6">
 
                             {/* Zone upload logo */}
                             <div>
-                                <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">
+                                <label className="block text-sm font-medium text-gray-700  mb-2">
                                     Logo de l'entreprise
                                 </label>
                                 <input
@@ -152,8 +152,8 @@ const BrandingPage = () => {
                                     onDragOver={(e) => e.preventDefault()}
                                     onDrop={(e) => { e.preventDefault(); setIsDragOverLogo(false); logoDragCounter.current = 0; const f = e.dataTransfer.files[0]; if (f) handleLogoFile(f); }}
                                     className={`relative flex flex-col items-center justify-center border-2 border-dashed rounded-xl p-6 cursor-pointer transition-all ${isDragOverLogo
-                                        ? 'border-purple-400 bg-purple-50 dark:bg-purple-900/20'
-                                        : 'border-gray-200 dark:border-gray-700 hover:border-gray-300 dark:hover:border-gray-600'
+                                        ? 'border-purple-400 bg-purple-50 '
+                                        : 'border-gray-200  hover:border-gray-300 '
                                     }`}
                                     onClick={() => logoInputRef.current?.click()}
                                 >
@@ -175,10 +175,10 @@ const BrandingPage = () => {
                                             ) : (
                                                 <Upload className="w-8 h-8 text-gray-300 mb-2" />
                                             )}
-                                            <p className="text-sm font-medium text-gray-600 dark:text-gray-400">
+                                            <p className="text-sm font-medium text-gray-600 ">
                                                 {isLogoUploading ? 'Upload en cours...' : 'Glissez votre logo ici'}
                                             </p>
-                                            <p className="text-xs text-gray-400 dark:text-gray-600 mt-1">
+                                            <p className="text-xs text-gray-400  mt-1">
                                                 PNG, JPEG, WebP, SVG — max 5 MB
                                             </p>
                                         </>
@@ -189,7 +189,7 @@ const BrandingPage = () => {
                             {/* Nom + Slogan + Site */}
                             <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                                 <div>
-                                    <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">
+                                    <label className="block text-sm font-medium text-gray-700  mb-1">
                                         Nom de l'entreprise
                                     </label>
                                     <input
@@ -197,11 +197,11 @@ const BrandingPage = () => {
                                         value={branding.company_name || ''}
                                         onChange={(e) => setBranding(b => ({ ...b, company_name: e.target.value }))}
                                         placeholder="Ex: Acme Corp"
-                                        className="w-full px-3 py-2 border border-gray-200 dark:border-gray-700 rounded-lg text-sm bg-white dark:bg-gray-800 text-gray-900 dark:text-white focus:ring-2 focus:ring-purple-500/20"
+                                        className="w-full px-3 py-2 border border-gray-200  rounded-lg text-sm bg-white  text-gray-900  focus:ring-2 focus:ring-purple-500/20"
                                     />
                                 </div>
                                 <div>
-                                    <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">
+                                    <label className="block text-sm font-medium text-gray-700  mb-1">
                                         Slogan
                                     </label>
                                     <input
@@ -209,11 +209,11 @@ const BrandingPage = () => {
                                         value={branding.tagline || ''}
                                         onChange={(e) => setBranding(b => ({ ...b, tagline: e.target.value }))}
                                         placeholder="Ex: Innovate. Create. Lead."
-                                        className="w-full px-3 py-2 border border-gray-200 dark:border-gray-700 rounded-lg text-sm bg-white dark:bg-gray-800 text-gray-900 dark:text-white focus:ring-2 focus:ring-purple-500/20"
+                                        className="w-full px-3 py-2 border border-gray-200  rounded-lg text-sm bg-white  text-gray-900  focus:ring-2 focus:ring-purple-500/20"
                                     />
                                 </div>
                                 <div className="md:col-span-2">
-                                    <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">
+                                    <label className="block text-sm font-medium text-gray-700  mb-1">
                                         Site web
                                     </label>
                                     <input
@@ -221,47 +221,47 @@ const BrandingPage = () => {
                                         value={branding.website || ''}
                                         onChange={(e) => setBranding(b => ({ ...b, website: e.target.value }))}
                                         placeholder="https://"
-                                        className="w-full px-3 py-2 border border-gray-200 dark:border-gray-700 rounded-lg text-sm bg-white dark:bg-gray-800 text-gray-900 dark:text-white focus:ring-2 focus:ring-purple-500/20"
+                                        className="w-full px-3 py-2 border border-gray-200  rounded-lg text-sm bg-white  text-gray-900  focus:ring-2 focus:ring-purple-500/20"
                                     />
                                 </div>
                             </div>
 
                             {/* Couleurs + Police */}
                             <div>
-                                <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-3 flex items-center gap-2">
+                                <label className="block text-sm font-medium text-gray-700  mb-3 flex items-center gap-2">
                                     <Palette className="w-4 h-4" /> Couleurs &amp; Police
                                 </label>
                                 <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
                                     <div>
-                                        <label className="block text-xs text-gray-500 dark:text-gray-400 mb-1">Couleur primaire</label>
+                                        <label className="block text-xs text-gray-500  mb-1">Couleur primaire</label>
                                         <div className="flex items-center gap-2">
                                             <input
                                                 type="color"
                                                 value={branding.primary_color || '#2563eb'}
                                                 onChange={(e) => setBranding(b => ({ ...b, primary_color: e.target.value }))}
-                                                className="w-10 h-10 rounded-lg border border-gray-200 dark:border-gray-700 cursor-pointer p-0.5"
+                                                className="w-10 h-10 rounded-lg border border-gray-200  cursor-pointer p-0.5"
                                             />
-                                            <span className="text-xs font-mono text-gray-500 dark:text-gray-400">{branding.primary_color}</span>
+                                            <span className="text-xs font-mono text-gray-500 ">{branding.primary_color}</span>
                                         </div>
                                     </div>
                                     <div>
-                                        <label className="block text-xs text-gray-500 dark:text-gray-400 mb-1">Couleur secondaire</label>
+                                        <label className="block text-xs text-gray-500  mb-1">Couleur secondaire</label>
                                         <div className="flex items-center gap-2">
                                             <input
                                                 type="color"
                                                 value={branding.secondary_color || '#ffffff'}
                                                 onChange={(e) => setBranding(b => ({ ...b, secondary_color: e.target.value }))}
-                                                className="w-10 h-10 rounded-lg border border-gray-200 dark:border-gray-700 cursor-pointer p-0.5"
+                                                className="w-10 h-10 rounded-lg border border-gray-200  cursor-pointer p-0.5"
                                             />
-                                            <span className="text-xs font-mono text-gray-500 dark:text-gray-400">{branding.secondary_color}</span>
+                                            <span className="text-xs font-mono text-gray-500 ">{branding.secondary_color}</span>
                                         </div>
                                     </div>
                                     <div>
-                                        <label className="block text-xs text-gray-500 dark:text-gray-400 mb-1">Police</label>
+                                        <label className="block text-xs text-gray-500  mb-1">Police</label>
                                         <select
                                             value={branding.font_family || 'Roboto'}
                                             onChange={(e) => setBranding(b => ({ ...b, font_family: e.target.value }))}
-                                            className="w-full px-3 py-2 border border-gray-200 dark:border-gray-700 rounded-lg text-sm bg-white dark:bg-gray-800 text-gray-900 dark:text-white"
+                                            className="w-full px-3 py-2 border border-gray-200  rounded-lg text-sm bg-white  text-gray-900 "
                                         >
                                             {SUPPORTED_FONTS.map(f => <option key={f} value={f}>{f}</option>)}
                                         </select>
@@ -298,8 +298,8 @@ const BrandingPage = () => {
                             {/* Message de feedback */}
                             {brandingMessage && (
                                 <div className={`p-3 rounded-lg text-sm ${brandingMessage.startsWith('✅')
-                                    ? 'bg-green-50 dark:bg-green-900/20 text-green-700 dark:text-green-400 border border-green-200 dark:border-green-800/30'
-                                    : 'bg-red-50 dark:bg-red-900/20 text-red-700 dark:text-red-400 border border-red-200 dark:border-red-800/30'
+                                    ? 'bg-green-50  text-green-700  border border-green-200 '
+                                    : 'bg-red-50  text-red-700  border border-red-200 '
                                 }`}>
                                     {brandingMessage}
                                 </div>
@@ -308,7 +308,7 @@ const BrandingPage = () => {
                             <Button
                                 onClick={handleSaveBranding}
                                 disabled={isBrandingLoading}
-                                className="w-full !py-2.5 bg-purple-600 hover:bg-purple-700 disabled:bg-gray-300 dark:disabled:bg-gray-800 transition-all"
+                                className="w-full !py-2.5 bg-purple-600 hover:bg-purple-700 disabled:bg-gray-300  transition-all"
                             >
                                 {isBrandingLoading ? (
                                     <div className="flex items-center justify-center gap-2">

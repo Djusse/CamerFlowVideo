@@ -1,0 +1,4 @@
+# file: /home/delta/Stage/projet/CamerFlow/CamerFlowVideo/Backend/app/connectors/ai/gemini_connector.py
+# hypothesis_version: 6.167.1
+
+['Gemini', 'gemini-3.6-flash', 'non', 'oui', 'system_instruction']

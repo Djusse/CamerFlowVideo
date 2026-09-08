@@ -38,7 +38,7 @@ const PublicationHistory = () => {
     const { projectId } = useParams();
 
     return (
-        <div className="flex min-h-screen bg-[#F8F9FC] dark:bg-gray-950 transition-colors duration-300">
+        <div className="flex min-h-screen bg-[#F8F9FC]  transition-colors duration-300">
             {/* Sidebar */}
             <Sidebar
                 isCollapsed={isSidebarCollapsed}
@@ -56,21 +56,21 @@ const PublicationHistory = () => {
                         <Button
                             variant="secondary"
                             onClick={() => navigate(`/projects/${projectId}`)}
-                            className="w-fit !bg-transparent hover:!bg-gray-100 dark:hover:!bg-gray-800 !text-gray-600 dark:!text-gray-400 border-none flex items-center gap-2 -ml-2 text-sm"
+                            className="w-fit !bg-transparent hover:!bg-gray-100  !text-gray-600  border-none flex items-center gap-2 -ml-2 text-sm"
                         >
                             <ArrowLeft className="w-4 h-4" />
                             Retour au projet
                         </Button>
 
                         <div className="flex items-center gap-3">
-                            <div className="w-12 h-12 rounded-2xl bg-blue-50 dark:bg-blue-900/20 flex items-center justify-center text-blue-600">
+                            <div className="w-12 h-12 rounded-2xl bg-blue-50  flex items-center justify-center text-blue-600">
                                 <Share2 className="w-6 h-6" />
                             </div>
                             <div>
-                                <h1 className="text-2xl font-bold text-gray-900 dark:text-white tracking-tight">
+                                <h1 className="text-2xl font-bold text-gray-900  tracking-tight">
                                     Historique des Publications
                                 </h1>
-                                <p className="text-gray-500 dark:text-gray-400">
+                                <p className="text-gray-500 ">
                                     Suivez l’état de vos diffusions et analysez vos performances.
                                 </p>
                             </div>

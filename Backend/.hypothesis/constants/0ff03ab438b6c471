@@ -1,0 +1,4 @@
+# file: /home/delta/Stage/projet/CamerFlow/CamerFlowVideo/Backend/app/api/v1/endpoints/branding.py
+# hypothesis_version: 6.167.1
+
+[500, 1024, '#000000', '#2563eb', '#ffffff', '(+237) 222 318 123', '*', '+33 1 00 00 00 00', '.', '/', '/logo', '/upload-logo', '2012-10-17', '657 355 858', 'AWS', 'Action', 'Allow', 'Effect', 'France', 'Megasoft', 'Principal', 'Resource', 'Roboto', 'Statement', 'Version', 'address', 'background_color', 'company_name', 'contact@megasoft.fr', 'email', 'font_family', 'http', 'http://', 'http://http//', 'http://http://', 'http://https//', 'http://https://', 'https', 'https://', 'https://megasoft.fr', 'image/jpeg', 'image/png', 'image/svg+xml', 'image/webp', 'phone', 'png', 'primary_color', 's3:GetObject', 'secondary_color', 'secondary_phone', 'tagline', 'text_color', 'website', 'www.megasoftcm.com']

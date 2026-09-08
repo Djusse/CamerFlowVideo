@@ -1,0 +1,4 @@
+# file: /home/delta/Stage/projet/CamerFlow/CamerFlowVideo/Backend/app/api/v1/endpoints/prompt_templates.py
+# hypothesis_version: 6.167.1
+
+['/', '/{template_id}', '/{template_id}/reset', '\\{\\{(\\w+)\\}\\}', 'body', 'category', 'content_type', 'default_body', 'id', 'name', 'platform', 'publication_type', 'updated_at']

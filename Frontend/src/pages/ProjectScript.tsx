@@ -183,7 +183,7 @@ const ProjectScript = () => {
     };
 
     return (
-        <div className="flex min-h-screen bg-[#F8F9FC] dark:bg-gray-950 transition-colors duration-300">
+        <div className="flex min-h-screen bg-[#F8F9FC]  transition-colors duration-300">
             <Sidebar isCollapsed={isSidebarCollapsed} setIsCollapsed={setIsSidebarCollapsed} />
             
             <main className={`flex-1 p-4 sm:p-8 overflow-y-auto h-screen transition-all duration-300 ease-in-out ${isSidebarCollapsed ? 'ml-16 sm:ml-20' : 'ml-64'}`}>
@@ -192,7 +192,7 @@ const ProjectScript = () => {
                     <div className="mb-6">
                         <button
                             onClick={() => navigate(`/projects/${projectId}/ingestion`)}
-                            className="flex items-center gap-2 text-gray-600 dark:text-gray-400 hover:text-gray-900 dark:hover:text-white mb-4 transition-colors"
+                            className="flex items-center gap-2 text-gray-600  hover:text-gray-900  mb-4 transition-colors"
                         >
                             <ArrowLeft className="w-4 h-4" />
                             Retour à l'ingestion
@@ -200,19 +200,19 @@ const ProjectScript = () => {
                         
                         <div className="flex items-center justify-between">
                             <div>
-                                <h1 className="text-3xl font-bold text-gray-900 dark:text-white">
+                                <h1 className="text-3xl font-bold text-gray-900 ">
                                     {projectName || 'Chargement...'}
                                 </h1>
-                                <p className="text-gray-500 dark:text-gray-400">
+                                <p className="text-gray-500 ">
                                     Étape 3/5 : Édition du script
                                 </p>
                             </div>
                             <div className="flex items-center gap-2">
                                 {/* Indicateur d'état */}
                                 {projectState.hasScript && projectState.scriptValidated && (
-                                    <div className="flex items-center gap-2 px-3 py-2 bg-green-50 dark:bg-green-900/20 border border-green-200 dark:border-green-700 rounded-lg">
-                                        <CheckCircle2 className="w-4 h-4 text-green-600 dark:text-green-400" />
-                                        <span className="text-xs font-medium text-green-700 dark:text-green-400">
+                                    <div className="flex items-center gap-2 px-3 py-2 bg-green-50  border border-green-200  rounded-lg">
+                                        <CheckCircle2 className="w-4 h-4 text-green-600 " />
+                                        <span className="text-xs font-medium text-green-700 ">
                                             Script validé
                                         </span>
                                     </div>
@@ -220,7 +220,7 @@ const ProjectScript = () => {
                                 
                                 <button
                                     onClick={() => navigate(`/projects/${projectId}/terms`)}
-                                    className="flex items-center gap-2 px-4 py-2 border border-gray-200 dark:border-gray-700 text-gray-700 dark:text-gray-300 rounded-lg hover:bg-gray-50 dark:hover:bg-gray-800 transition-colors"
+                                    className="flex items-center gap-2 px-4 py-2 border border-gray-200  text-gray-700  rounded-lg hover:bg-gray-50  transition-colors"
                                 >
                                     <ArrowLeft className="w-4 h-4" />
                                     Précédent
@@ -239,38 +239,38 @@ const ProjectScript = () => {
                     </div>
 
                     {/* Progress Indicator */}
-                    <div className="bg-white dark:bg-gray-900 rounded-2xl border border-gray-100 dark:border-gray-800 p-4 mb-6">
+                    <div className="bg-white  rounded-2xl border border-gray-100  p-4 mb-6">
                         <div className="flex items-center gap-4">
                             <div className="flex items-center gap-2">
-                                <div className="w-8 h-8 bg-green-100 dark:bg-green-900/30 rounded-full flex items-center justify-center">
-                                    <FileText className="w-4 h-4 text-green-600 dark:text-green-400" />
+                                <div className="w-8 h-8 bg-green-100  rounded-full flex items-center justify-center">
+                                    <FileText className="w-4 h-4 text-green-600 " />
                                 </div>
-                                <span className="text-sm font-medium text-gray-900 dark:text-white">Ingestion</span>
+                                <span className="text-sm font-medium text-gray-900 ">Ingestion</span>
                             </div>
-                            <div className="h-px flex-1 bg-gray-200 dark:bg-gray-700"></div>
+                            <div className="h-px flex-1 bg-gray-200 "></div>
                             <div className="flex items-center gap-2">
-                                <div className="w-8 h-8 bg-green-100 dark:bg-green-900/30 rounded-full flex items-center justify-center">
-                                    <CheckCircle2 className="w-4 h-4 text-green-600 dark:text-green-400" />
+                                <div className="w-8 h-8 bg-green-100  rounded-full flex items-center justify-center">
+                                    <CheckCircle2 className="w-4 h-4 text-green-600 " />
                                 </div>
-                                <span className="text-sm font-medium text-gray-900 dark:text-white">Termes</span>
+                                <span className="text-sm font-medium text-gray-900 ">Termes</span>
                             </div>
-                            <div className="h-px flex-1 bg-gray-200 dark:bg-gray-700"></div>
+                            <div className="h-px flex-1 bg-gray-200 "></div>
                             <div className="flex items-center gap-2">
-                                <div className="w-8 h-8 bg-blue-100 dark:bg-blue-900/30 rounded-full flex items-center justify-center">
-                                    <Sparkles className="w-4 h-4 text-blue-600 dark:text-blue-400" />
+                                <div className="w-8 h-8 bg-blue-100  rounded-full flex items-center justify-center">
+                                    <Sparkles className="w-4 h-4 text-blue-600 " />
                                 </div>
-                                <span className="text-sm font-medium text-gray-900 dark:text-white">Script</span>
+                                <span className="text-sm font-medium text-gray-900 ">Script</span>
                             </div>
-                            <div className="h-px flex-1 bg-gray-200 dark:bg-gray-700"></div>
+                            <div className="h-px flex-1 bg-gray-200 "></div>
                             <div className="flex items-center gap-2 opacity-50">
-                                <div className="w-8 h-8 bg-gray-100 dark:bg-gray-800 rounded-full flex items-center justify-center">
+                                <div className="w-8 h-8 bg-gray-100  rounded-full flex items-center justify-center">
                                     <span className="text-xs text-gray-500">4</span>
                                 </div>
                                 <span className="text-sm text-gray-500">Vidéo</span>
                             </div>
-                            <div className="h-px flex-1 bg-gray-200 dark:bg-gray-700"></div>
+                            <div className="h-px flex-1 bg-gray-200 "></div>
                             <div className="flex items-center gap-2 opacity-50">
-                                <div className="w-8 h-8 bg-gray-100 dark:bg-gray-800 rounded-full flex items-center justify-center">
+                                <div className="w-8 h-8 bg-gray-100  rounded-full flex items-center justify-center">
                                     <span class="text-xs text-gray-500">5</span>
                                 </div>
                                 <span className="text-sm text-gray-500">Publication</span>
@@ -280,24 +280,24 @@ const ProjectScript = () => {
 
                     {/* Script Editor */}
                     {isLoadingScript ? (
-                        <div className="bg-white dark:bg-gray-900 rounded-2xl border border-gray-100 dark:border-gray-800 p-12 flex flex-col items-center justify-center">
+                        <div className="bg-white  rounded-2xl border border-gray-100  p-12 flex flex-col items-center justify-center">
                             <Loader2 className="w-12 h-12 text-blue-600 animate-spin mb-4" />
-                            <h3 className="text-xl font-bold text-gray-900 dark:text-white mb-2">
+                            <h3 className="text-xl font-bold text-gray-900  mb-2">
                                 Chargement du script...
                             </h3>
-                            <p className="text-gray-500 dark:text-gray-400">
+                            <p className="text-gray-500 ">
                                 Veuillez patienter pendant que nous chargeons votre script.
                             </p>
                         </div>
                     ) : !scriptExists ? (
-                        <div className="bg-white dark:bg-gray-900 rounded-2xl border border-gray-100 dark:border-gray-800 p-12 flex flex-col items-center justify-center">
-                            <div className="w-16 h-16 bg-amber-100 dark:bg-amber-900/30 rounded-full flex items-center justify-center mb-4">
-                                <AlertCircle className="w-8 h-8 text-amber-600 dark:text-amber-400" />
+                        <div className="bg-white  rounded-2xl border border-gray-100  p-12 flex flex-col items-center justify-center">
+                            <div className="w-16 h-16 bg-amber-100  rounded-full flex items-center justify-center mb-4">
+                                <AlertCircle className="w-8 h-8 text-amber-600 " />
                             </div>
-                            <h3 className="text-xl font-bold text-gray-900 dark:text-white mb-2">
+                            <h3 className="text-xl font-bold text-gray-900  mb-2">
                                 Aucun script généré
                             </h3>
-                            <p className="text-gray-500 dark:text-gray-400 mb-6 text-center">
+                            <p className="text-gray-500  mb-6 text-center">
                                 Vous devez d'abord générer un script avant de pouvoir l'éditer.
                             </p>
                             <button
@@ -310,7 +310,7 @@ const ProjectScript = () => {
                             </button>
                         </div>
                     ) : (
-                        <div className="bg-white dark:bg-gray-900 rounded-2xl border border-gray-100 dark:border-gray-800">
+                        <div className="bg-white  rounded-2xl border border-gray-100 ">
                             <ScriptEditor
                                 projectId={projectId || ''}
                                 versionId={localActiveVersionId || undefined}

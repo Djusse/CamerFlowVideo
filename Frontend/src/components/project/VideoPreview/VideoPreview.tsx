@@ -10,6 +10,7 @@ import { Loader2, CheckCircle2, ArrowRight, Sparkles, Play } from 'lucide-react'
 import PipelineMonitor, { type PipelineRowStatus } from '../../pipeline/PipelineMonitor';
 import VideoPlayer from '../../pipeline/VideoPlayer';
 import { getProject, updateProject } from '../../../api/projects';
+import { normalizePlatform } from './platform';
 
 function defaultPublicationDate(): string {
     const d = new Date();
@@ -41,15 +42,6 @@ async function buildSingleRowExcel(data: Record<string, string | number>): Promi
     return new File([buf], `pipeline_${String(data['id_video'])}.xlsx`, {
         type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
     });
-}
-
-function normalizePlatform(raw?: string): string {
-    if (!raw) return 'TikTok';
-    const upper = raw.toUpperCase();
-    if (upper === 'TIKTOK') return 'TikTok';
-    if (upper === 'LINKEDIN') return 'LinkedIn';
-    if (upper === 'FACEBOOK') return 'Facebook';
-    return raw;
 }
 
 function pubTypeForPlatform(platform: string): 'video' | 'message_linkedin' {
@@ -87,7 +79,8 @@ const VideoPreview = ({
     // Données du projet
     const [projectName, setProjectName] = useState('');
     const [typeContenu, setTypeContenu] = useState(initialCategory?.toLowerCase() ?? 'logiciel');
-    const [platform] = useState(normalizePlatform(initialPlatform));
+    const [platform, setPlatform] = useState(normalizePlatform(initialPlatform));
+    const [platformLoaded, setPlatformLoaded] = useState(Boolean(initialPlatform));
     const [duree] = useState<15 | 30 | 60>(snapDuration(initialDuration ?? 30));
     const [datePublication, setDatePublication] = useState(defaultPublicationDate());
     
@@ -107,6 +100,10 @@ const VideoPreview = ({
         getProject(projectId)
             .then((proj: any) => {
                 if (proj.name) setProjectName(proj.name);
+                if (proj.platforms?.[0]) {
+                    setPlatform(normalizePlatform(proj.platforms[0]));
+                    setPlatformLoaded(true);
+                }
                 
                 const gen = proj.generation_params;
                 if (gen) {
@@ -147,7 +144,7 @@ const VideoPreview = ({
     
     // Auto-lancement de la génération vidéo
     useEffect(() => {
-        if (!projectId || !termsLoaded || batchId || autoLaunchTriggered || loading) return;
+        if (!projectId || !platformLoaded || !termsLoaded || batchId || autoLaunchTriggered || loading) return;
         
         // Vérifier qu'on a au moins les champs essentiels
         const hasEssentials = Object.keys(terms).length > 0;
@@ -160,7 +157,7 @@ const VideoPreview = ({
                 handleLaunch();
             }, 500);
         }
-    }, [projectId, termsLoaded, terms, batchId, autoLaunchTriggered, loading]);
+    }, [projectId, platformLoaded, platform, termsLoaded, terms, batchId, autoLaunchTriggered, loading]);
     
     const handleRowsChange = useCallback((rows: PipelineRowStatus[]) => {
         setPipelineRows(rows);
@@ -302,15 +299,15 @@ const VideoPreview = ({
         return (
             <div className="p-6 space-y-6">{/* Ajout du padding ici */}
                 {/* Bannière de statut */}
-                <div className="flex items-center gap-3 p-4 bg-green-50 dark:bg-green-900/20 border border-green-200 dark:border-green-800 rounded-xl">
-                    <CheckCircle2 className="w-5 h-5 text-green-600 dark:text-green-400 flex-shrink-0" />
+                <div className="flex items-center gap-3 p-4 bg-green-50  border border-green-200  rounded-xl">
+                    <CheckCircle2 className="w-5 h-5 text-green-600  flex-shrink-0" />
                     <div className="flex-1">
-                        <p className="font-semibold text-green-800 dark:text-green-300 text-sm">
+                        <p className="font-semibold text-green-800  text-sm">
                             {pipelineRunning ? 'Génération en cours...' : 'Pipeline terminé avec succès'}
                         </p>
-                        <p className="text-xs text-green-600 dark:text-green-400 font-mono">Batch : {batchId}</p>
+                        <p className="text-xs text-green-600  font-mono">Batch : {batchId}</p>
                         {publishedVideoRow && (
-                            <p className="text-xs text-green-700 dark:text-green-400 mt-1">
+                            <p className="text-xs text-green-700  mt-1">
                                 Votre vidéo est prête ! Vous pouvez la visionner ci-dessous et passer à la publication.
                             </p>
                         )}
@@ -329,11 +326,11 @@ const VideoPreview = ({
                 {publishedVideoRow && (
                     <div className="relative group">
                         <div className="absolute inset-0 flex items-center justify-center z-10 pointer-events-none">
-                            <div className="w-40 h-40 bg-white/90 dark:bg-gray-900/90 backdrop-blur-sm rounded-full flex items-center justify-center shadow-2xl group-hover:scale-110 transition-transform duration-300">
-                                <Play className="w-20 h-20 text-blue-600 dark:text-blue-400" fill="currentColor" />
+                            <div className="w-40 h-40 bg-white/90  backdrop-blur-sm rounded-full flex items-center justify-center shadow-2xl group-hover:scale-110 transition-transform duration-300">
+                                <Play className="w-20 h-20 text-blue-600 " fill="currentColor" />
                             </div>
                         </div>
-                        <div className="aspect-[9/16] bg-gradient-to-br from-blue-100 to-purple-100 dark:from-blue-900/20 dark:to-purple-900/20 rounded-2xl overflow-hidden border border-gray-200 dark:border-gray-700">
+                        <div className="aspect-[9/16] bg-gradient-to-br from-blue-100 to-purple-100   rounded-2xl overflow-hidden border border-gray-200 ">
                             {/* Placeholder pour la vidéo */}
                         </div>
                     </div>
@@ -370,11 +367,11 @@ const VideoPreview = ({
                 <Sparkles className="w-8 h-8 text-purple-600 absolute -top-2 -right-2 animate-pulse" />
             </div>
             
-            <h3 className="text-2xl font-bold text-gray-900 dark:text-white mb-3">
+            <h3 className="text-2xl font-bold text-gray-900  mb-3">
                 {loading ? 'Lancement du pipeline vidéo...' : 'Préparation de la génération'}
             </h3>
             
-            <p className="text-gray-600 dark:text-gray-400 max-w-md mx-auto mb-6">
+            <p className="text-gray-600  max-w-md mx-auto mb-6">
                 {termsLoaded 
                     ? 'Chargement des termes marketing validés et lancement automatique...'
                     : 'Chargement des paramètres du projet...'}
@@ -382,14 +379,14 @@ const VideoPreview = ({
             
             {termsLoaded && Object.keys(terms).length > 0 && (
                 <div className="max-w-2xl mx-auto text-left">
-                    <p className="text-xs font-semibold text-gray-500 dark:text-gray-400 uppercase mb-3">
+                    <p className="text-xs font-semibold text-gray-500  uppercase mb-3">
                         Termes validés chargés
                     </p>
                     <div className="grid grid-cols-2 gap-3">
                         {Object.entries(terms).slice(0, 6).map(([key, value]) => (
-                            <div key={key} className="p-3 bg-gray-50 dark:bg-gray-800 rounded-lg border border-gray-200 dark:border-gray-700">
-                                <p className="text-xs text-gray-500 dark:text-gray-400 mb-1">{key}</p>
-                                <p className="text-sm text-gray-900 dark:text-white font-medium truncate">{value}</p>
+                            <div key={key} className="p-3 bg-gray-50  rounded-lg border border-gray-200 ">
+                                <p className="text-xs text-gray-500  mb-1">{key}</p>
+                                <p className="text-sm text-gray-900  font-medium truncate">{value}</p>
                             </div>
                         ))}
                     </div>
@@ -397,7 +394,7 @@ const VideoPreview = ({
             )}
             
             {error && (
-                <div className="mt-8 p-4 bg-red-50 dark:bg-red-900/20 border border-red-200 dark:border-red-700 rounded-xl text-red-700 dark:text-red-300 text-sm max-w-md mx-auto">
+                <div className="mt-8 p-4 bg-red-50  border border-red-200  rounded-xl text-red-700  text-sm max-w-md mx-auto">
                     {error}
                 </div>
             )}
