@@ -851,6 +851,38 @@ class PipelineOrchestrator:
             or "CAMERFLOW VIDEO"
         )
 
+        # Réinjecter le branding du compte dans le rendu local MoviePy. Une
+        # régression avait laissé ces valeurs commentées : le compositeur
+        # recevait alors ni logo ni informations de l'entreprise.
+        logo_url = None
+        branding_data = None
+        primary_color = "#1a1a2e"
+        secondary_color = "#16213e"
+        try:
+            from app.models.company_branding import CompanyBranding
+
+            branding_obj = db.query(CompanyBranding).filter(
+                CompanyBranding.user_id == project.user_id
+            ).first()
+            if branding_obj:
+                logo_url = branding_obj.logo_url
+                primary_color = branding_obj.primary_color or primary_color
+                secondary_color = branding_obj.secondary_color or secondary_color
+                branding_data = {
+                    key: getattr(branding_obj, key, None)
+                    for key in (
+                        "company_name", "tagline", "website", "email", "phone", "address"
+                    )
+                    if getattr(branding_obj, key, None)
+                }
+                logger.info(
+                    "_run_video_pipeline : branding injecté — entreprise=%r logo=%s",
+                    branding_obj.company_name,
+                    bool(logo_url),
+                )
+        except Exception as exc:
+            logger.warning("_run_video_pipeline : branding indisponible : %s", exc)
+
         composition_params = VideoCompositionParams(
             title=video_title,
             script=script,
@@ -861,9 +893,10 @@ class PipelineOrchestrator:
             publication_type="video",
             plateforme_cible=excel_row.plateforme_cible,
             background_image_url=excel_row.url_image_illustration,
-            # Branding retiré pour éviter les erreurs
-            # logo_url=None,
-            # branding_data=None,
+            logo_url=logo_url,
+            branding_data=branding_data,
+            primary_color=primary_color,
+            secondary_color=secondary_color,
         )
         
         logger.info(

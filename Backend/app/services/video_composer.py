@@ -21,6 +21,7 @@ from __future__ import annotations
 import logging
 import os
 import tempfile
+import urllib.parse
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import TYPE_CHECKING, Any, List, Optional
@@ -130,9 +131,16 @@ class VideoComposer:
     
     # CORRECTION : Formats vidéo par plateforme (respecter les standards)
     # OPTIMISATION : Modes de qualité configurables via variable d'environnement
-    # VIDEO_QUALITY_MODE = "low" | "medium" | "high" (default: medium)
+    # VIDEO_QUALITY_MODE = "test" | "low" | "medium" | "high"
     
     QUALITY_MODES = {
+        "test": {
+            # Mode ultra-rapide pour vérifier le pipeline, non destiné à la production.
+            "scale": 0.25,  # 25% de la résolution
+            "fps": 10,
+            "preset": "ultrafast",
+            "bitrate": "250k",
+        },
         "low": {
             # Mode rapide pour dev/test (3-5x plus rapide)
             "scale": 0.5,  # 50% de la résolution
@@ -264,6 +272,7 @@ class VideoComposer:
         height: int,
         logo_url: Optional[str],
         title: Optional[str] = None,
+        branding_data: Optional[dict] = None,
         # CORRECTION : legende retiré - pas nécessaire pour la composition vidéo
     ) -> "CompositeVideoClip":
         """
@@ -317,6 +326,9 @@ class VideoComposer:
                 info_font = ImageFont.truetype(font_bold_p, info_pt)
             except Exception:
                 title_font = info_font = ImageFont.load_default()
+
+            # Mesureur utilisé pour le découpage et le dessin du texte.
+            dummy = ImageDraw.Draw(Image.new("RGBA", (1, 1)))
 
             # Titre de la vidéo (nom du produit / titre spécifié, pas la légende complète)
             raw_title = (title or "").strip()
@@ -388,14 +400,19 @@ class VideoComposer:
                 lines_title[:2]  # Afficher les 2 premières lignes dans les logs
             )
 
-            dummy = ImageDraw.Draw(Image.new("RGBA", (1, 1)))
-
+            branding = branding_data or {}
             company_lines = [
-                "www.megasoftcm.com",
-                "megasoft@megasoftcm.com",
-                "(+237) 222 318 123 / 657 355 858",
-                "YAOUNDE - PO BOX: 7136",
+                value for value in (
+                    branding.get("company_name"),
+                    branding.get("tagline"),
+                    branding.get("website"),
+                    branding.get("email"),
+                    branding.get("phone"),
+                    branding.get("address"),
+                ) if value
             ]
+            if not company_lines:
+                company_lines = ["CamerFlow Video"]
 
             # Calculer hauteurs des lignes de titre (déjà découpé intelligemment)
             title_heights = [
@@ -514,21 +531,23 @@ class VideoComposer:
         dummy_draw = ImageDraw.Draw(Image.new('RGBA', (1, 1)))
         text_clips: List["ImageClip"] = []
 
-        # Logique simplifiée : utiliser script_segments avec durée uniforme comme le script de référence
-        if script_segments:
-            # Calculer la durée totale à partir des timings si disponibles
-            total_dur = 10.0  # fallback
-            if timings:
-                try:
-                    last_t = timings[-1]
-                    last_offset = getattr(last_t, "offset_ms", 0) if hasattr(last_t, "offset_ms") else last_t.get("offset_ms", 0) if isinstance(last_t, dict) else 0
-                    last_dur = getattr(last_t, "duration_ms", 1000) if hasattr(last_t, "duration_ms") else last_t.get("duration_ms", 1000) if isinstance(last_t, dict) else 1000
-                    total_dur = (last_offset + last_dur) / 1000.0
-                except Exception:
-                    pass
+        def _timing_value(timing: Any, name: str, default: int = 0) -> int:
+            value = getattr(timing, name, None) if not isinstance(timing, dict) else timing.get(name)
+            try:
+                return int(value if value is not None else default)
+            except (TypeError, ValueError):
+                return default
 
-            # Durée uniforme par segment comme dans le script de référence
-            scene_dur = total_dur / len(script_segments)
+        # Chaque segment est calé sur les mots correspondants du TTS. Le
+        # découpage uniforme donnait un décalage dès que les mots n'avaient pas
+        # tous la même durée.
+        if script_segments:
+            total_dur = 10.0
+            if timings:
+                total_dur = (
+                    _timing_value(timings[-1], "offset_ms")
+                    + _timing_value(timings[-1], "duration_ms", 1000)
+                ) / 1000.0
             sub_y = int(height * 0.65) if height > width else int(height * 0.68)
 
             for i, scene_text in enumerate(script_segments):
@@ -565,8 +584,20 @@ class VideoComposer:
                     draw.text(((width - tw) // 2, y_l), line, font=font_obj, fill=(255, 255, 255, 255))
                     y_l += lh + 12
 
-                # Créer le clip avec fadein comme dans le script de référence
-                clip = ImageClip(np.array(img)).set_start(i * scene_dur).set_duration(scene_dur - 0.1).fx(fadein, 0.15).set_position((0, sub_y))
+                if timings:
+                    first_word = i * 5
+                    last_word = min(first_word + len(words) - 1, len(timings) - 1)
+                    start = _timing_value(timings[first_word], "offset_ms") / 1000.0
+                    end = (
+                        _timing_value(timings[last_word], "offset_ms")
+                        + _timing_value(timings[last_word], "duration_ms", 1000)
+                    ) / 1000.0
+                else:
+                    start = i * total_dur / len(script_segments)
+                    end = (i + 1) * total_dur / len(script_segments)
+
+                # Créer le clip avec les bornes réelles du TTS.
+                clip = ImageClip(np.array(img)).set_start(start).set_duration(max(0.05, end - start)).fx(fadein, 0.15).set_position((0, sub_y))
                 text_clips.append(clip)
         else:
             # Fallback minimal si pas de segments
@@ -645,6 +676,37 @@ class VideoComposer:
     # compose — méthode principale
     # ------------------------------------------------------------------
 
+    @staticmethod
+    def _storage_key_from_url(audio_url: str, storage_service: "StorageService") -> str:
+        """Convertit une URL de stockage en clé d'objet.
+
+        ``StorageService.get_object_url`` peut retourner soit une URL API
+        (`/files/download?object_name=...`), soit une URL présignée MinIO.
+        Dans le second cas, l'URL contient généralement le bucket dans son
+        chemin (`/videos/pipeline/...`) et ses paramètres X-Amz ne font pas
+        partie de la clé objet.
+        """
+        parsed_url = urllib.parse.urlparse(audio_url)
+        query = urllib.parse.parse_qs(parsed_url.query)
+
+        object_name = query.get("object_name", [None])[0]
+        if object_name:
+            return urllib.parse.unquote(object_name)
+
+        # Une URL présignée S3/MinIO est identifiée par ses paramètres de
+        # signature. On accepte aussi une URL HTTP de stockage sans signature
+        # afin de rester compatible avec les URLs retournées en développement.
+        if parsed_url.scheme in {"http", "https"} and parsed_url.netloc:
+            path = urllib.parse.unquote(parsed_url.path).lstrip("/")
+            bucket_name = getattr(storage_service, "bucket_name", None)
+            if bucket_name and path == bucket_name:
+                return ""
+            if bucket_name and path.startswith(f"{bucket_name}/"):
+                return path[len(bucket_name) + 1 :]
+            return path
+
+        return audio_url
+
     def compose(
         self,
         params: "VideoCompositionParams",
@@ -689,12 +751,12 @@ class VideoComposer:
             )
             
             # Récupérer le mode de qualité depuis variable d'environnement
-            quality_mode = os.getenv("VIDEO_QUALITY_MODE", "low").lower()
+            quality_mode = os.getenv("VIDEO_QUALITY_MODE", "test").lower()
             if quality_mode not in self.QUALITY_MODES:
                 logger.warning(
-                    "Mode qualité invalide '%s', utilisation de 'low'", quality_mode
+                    "Mode qualité invalide '%s', utilisation de 'test'", quality_mode
                 )
-                quality_mode = "low"
+                quality_mode = "test"
             
             quality_config = self.QUALITY_MODES[quality_mode]
             
@@ -728,6 +790,7 @@ class VideoComposer:
                 height=height,
                 logo_url=params.logo_url,
                 title=params.title,
+                branding_data=params.branding_data,
                 # CORRECTION : ne plus passer legende
             )
 
@@ -752,12 +815,9 @@ class VideoComposer:
             logger.info("VideoComposer: lecture audio depuis %s", audio_url)
             fd_audio, tmp_audio_path = tempfile.mkstemp(suffix=".mp3")
             try:
-                # Extraire la clé objet depuis l'URL si c'est une URL interne
-                audio_key = audio_url
-                if "object_name=" in audio_url:
-                    import urllib.parse as _up
-                    qs = _up.urlparse(audio_url).query
-                    audio_key = _up.parse_qs(qs).get("object_name", [audio_url])[0]
+                # Extraire la clé objet depuis l'URL (API ou URL présignée
+                # MinIO) : les paramètres X-Amz ne sont jamais une clé objet.
+                audio_key = self._storage_key_from_url(audio_url, storage_service)
 
                 audio_bytes = storage_service.get_object_bytes(audio_key)
                 if not audio_bytes and "/storage/" in audio_key:
@@ -868,16 +928,11 @@ def _build_script_segments(
     if not script:
         return []
 
-    # Simplification : découper le script en phrases basées sur la ponctuation
-    # ou en segments de longueur similaire comme dans le script de référence
-    sentences = [s.strip() for s in script.replace('!', '.').replace('?', '.').split('.') if s.strip()]
-    
-    if not sentences:
-        # Fallback : découper en segments de longueur fixe
-        words = script.split()
-        segments = []
-        for i in range(0, len(words), words_per_segment):
-            segments.append(' '.join(words[i:i+words_per_segment]))
-        return segments if segments else [script]
-    
-    return sentences
+    # Les timings TTS sont mot par mot. Des segments fixes permettent donc de
+    # conserver une correspondance déterministe entre le segment i et ses mots
+    # (et d'éviter le décalage introduit par des phrases de longueurs variées).
+    words = script.split()
+    return [
+        " ".join(words[i:i + words_per_segment])
+        for i in range(0, len(words), words_per_segment)
+    ] or [script]
