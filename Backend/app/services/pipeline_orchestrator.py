@@ -1274,6 +1274,41 @@ class PipelineOrchestrator:
         """
         row_id = pipeline_row_id
 
+        # Les messages LinkedIn doivent, comme les vidéos, être visibles dans
+        # la liste des projets. Cette liaison est également nécessaire pour
+        # synchroniser le statut du projet à la fin de la publication.
+        from app.models.project import PublicationType, Project, WorkflowStatus
+
+        pipeline_row = db.query(PipelineRow).filter(PipelineRow.id == row_id).first()
+        if pipeline_row is not None and not pipeline_row.project_id:
+            project = None
+            if excel_row.project_id and excel_row.project_id.strip():
+                project = db.query(Project).filter(Project.id == excel_row.project_id.strip()).first()
+
+            if project is None:
+                project = Project(
+                    id=str(uuid.uuid4()),
+                    name=(excel_row.nom_produit or excel_row.id_video or f"LinkedIn {row_id[:8]}")[:255],
+                    status=WorkflowStatus.DRAFT,
+                    publication_type=PublicationType.MESSAGE_LINKEDIN,
+                    platforms=[excel_row.plateforme_cible or "LinkedIn"],
+                    user_id=pipeline_row.user_id,
+                    created_at=datetime.utcnow(),
+                )
+                db.add(project)
+                db.flush()
+
+            pipeline_row.project_id = project.id
+            db.commit()
+
+        def _sync_project_status(new_status: WorkflowStatus) -> None:
+            current_row = db.query(PipelineRow).filter(PipelineRow.id == row_id).first()
+            if current_row and current_row.project_id:
+                project = db.query(Project).filter(Project.id == current_row.project_id).first()
+                if project:
+                    project.status = new_status
+                    db.commit()
+
         # Helper — ajoute une entrée dans log_data["steps"] et persist.
         def _log_step(step: str, data: dict) -> None:
             pipeline_row: Optional[PipelineRow] = db.query(PipelineRow).filter(
@@ -1320,6 +1355,15 @@ class PipelineOrchestrator:
 
         generation = await self._ai_service.generate(prompt, "message_linkedin")
         message_linkedin: str = generation.message_linkedin or ""
+        pipeline_row: Optional[PipelineRow] = db.query(PipelineRow).filter(
+            PipelineRow.id == row_id
+        ).first()
+        if pipeline_row is not None:
+            # Le champ script est le champ de contenu générique de PipelineRow.
+            # Pour un message LinkedIn, il conserve le texte publié afin de le
+            # rendre consultable depuis le monitor et l'historique.
+            pipeline_row.script = message_linkedin
+            db.commit()
         _log_step("GENERATING", {
             "status": "ok",
             "provider": generation.provider_used,
@@ -1368,6 +1412,8 @@ class PipelineOrchestrator:
             pipeline_row.published_url = published_url
             pipeline_row.updated_at = datetime.utcnow()
             db.commit()
+
+        _sync_project_status(WorkflowStatus.PUBLISHED)
 
         logger.info(
             "_run_linkedin_pipeline : PUBLISHED — batch_id=%s row_id=%s "

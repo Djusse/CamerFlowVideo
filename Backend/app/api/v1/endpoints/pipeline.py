@@ -61,6 +61,7 @@ class RowStatusItem(BaseModel):
     video_url: Optional[str] = None  # URL de la vidéo stockée localement
     published_url: Optional[str] = None  # URL externe sur la plateforme sociale
     date_publication: Optional[str] = None
+    message_linkedin: Optional[str] = None  # Contenu du message LinkedIn publié
 
     class Config:
         from_attributes = True
@@ -226,6 +227,9 @@ def get_pipeline_status(
             published_url=row.published_url,
             date_publication=(
                 row.date_publication.isoformat() if row.date_publication else None
+            ),
+            message_linkedin=(
+                row.script if row.type_publication == "message_linkedin" else None
             ),
         )
         for row in rows
@@ -522,6 +526,9 @@ def get_published_pipelines(
             published_url=row.published_url,
             date_publication=(
                 row.date_publication.isoformat() if row.date_publication else None
+            ),
+            message_linkedin=(
+                row.script if row.type_publication == "message_linkedin" else None
             ),
         )
         for row in rows

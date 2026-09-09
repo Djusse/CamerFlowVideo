@@ -11,7 +11,7 @@
  */
 
 import { useState, useEffect, useCallback } from 'react';
-import { Loader2, ChevronDown, ChevronRight, AlertCircle, CheckCircle2, Clock, Zap, Film, CalendarClock } from 'lucide-react';
+import { Loader2, ChevronDown, ChevronRight, AlertCircle, CheckCircle2, Clock, Zap, Film, CalendarClock, Copy, Check } from 'lucide-react';
 import { getPipelineStatus, getPipelineLogs, type PipelineRowStatus, type RowLog } from '../../api/pipeline';
 
 export type { PipelineRowStatus };
@@ -75,17 +75,13 @@ function formatScheduledDate(iso: string | null): string {
   }
 }
 
-function isRunning(rows: PipelineRowStatus[]): boolean {
-  if (!rows || rows.length === 0) return false;
-  return rows.some(r => !['PUBLISHED', 'FAILED'].includes(r.status));
-}
-
 export default function PipelineMonitor({ batchId, onVideoView, onRowsChange }: PipelineMonitorProps) {
   const [rows, setRows] = useState<PipelineRowStatus[]>([]);
   const [logs, setLogs] = useState<RowLog[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [expandedRows, setExpandedRows] = useState<Set<string>>(new Set());
+  const [copiedRowId, setCopiedRowId] = useState<string | null>(null);
 
   const loadData = useCallback(async () => {
     try {
@@ -150,6 +146,12 @@ export default function PipelineMonitor({ batchId, onVideoView, onRowsChange }: 
 
   const getLog = (idVideo: string | null): Record<string, unknown> | null =>
     logs.find(l => l.id_video === idVideo)?.log_data ?? null;
+
+  const copyMessage = async (rowId: string, message: string) => {
+    await navigator.clipboard.writeText(message);
+    setCopiedRowId(rowId);
+    window.setTimeout(() => setCopiedRowId(current => current === rowId ? null : current), 2000);
+  };
 
   const published = rows.filter(r => r.status === 'PUBLISHED').length;
   const failed = rows.filter(r => r.status === 'FAILED').length;
@@ -290,6 +292,23 @@ export default function PipelineMonitor({ batchId, onVideoView, onRowsChange }: 
                           <AlertCircle className="w-4 h-4 mt-0.5 flex-shrink-0" />
                           <span className="font-medium">{row.error_message}</span>
                         </div>
+                      </div>
+                    )}
+
+                    {row.type_publication === 'message_linkedin' && row.message_linkedin && (
+                      <div className="rounded-xl border border-blue-100 bg-blue-50/60 p-4">
+                        <div className="flex items-center justify-between gap-3 mb-2">
+                          <div className="text-sm font-semibold text-blue-900">Message LinkedIn publié</div>
+                          <button
+                            onClick={() => void copyMessage(row.row_id, row.message_linkedin ?? '')}
+                            className="inline-flex items-center gap-1.5 rounded-lg bg-white px-2.5 py-1.5 text-xs font-medium text-blue-700 shadow-sm hover:bg-blue-100"
+                            aria-label="Copier le message LinkedIn"
+                          >
+                            {copiedRowId === row.row_id ? <Check className="w-3.5 h-3.5" /> : <Copy className="w-3.5 h-3.5" />}
+                            {copiedRowId === row.row_id ? 'Copié' : 'Copier'}
+                          </button>
+                        </div>
+                        <p className="whitespace-pre-wrap text-sm leading-6 text-gray-800">{row.message_linkedin}</p>
                       </div>
                     )}
                   </div>

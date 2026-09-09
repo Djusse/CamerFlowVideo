@@ -1,8 +1,14 @@
 from fastapi import APIRouter, Depends, HTTPException
 from sqlalchemy.orm import Session
 from typing import List, Optional
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
+from datetime import datetime
+import uuid
+import io
+import openpyxl
+from zoneinfo import ZoneInfo
 
+from app.core.config import settings
 from app.core.db import get_db
 from app.api.deps import get_current_active_user
 from app.models.user import User
@@ -11,8 +17,31 @@ from app.crud import project as crud_project
 from app.models.generation_params import GenerationParams
 from app.models import project as project_model
 from app.services.workflow_orchestrator import workflow_orchestrator
+from app.services.excel_importer import ExcelRowV2
+from app.services.pipeline_orchestrator import PipelineOrchestrator
 
 router = APIRouter()
+
+
+class LinkedInMessageRequest(BaseModel):
+    longueur_message: str = Field(pattern="^(court|développé)$")
+    ton_souhaite: str = Field(min_length=1, max_length=500)
+    date_publication: datetime
+    script_version_id: Optional[str] = None
+    terms: dict[str, str] = Field(default_factory=dict)
+
+
+def _to_naive_app_datetime(value: datetime) -> datetime:
+    """Convertit une datetime en heure applicative sans timezone pour Excel.
+
+    openpyxl refuse les datetime timezone-aware. Les dates reçues par l'API
+    peuvent toutefois contenir un offset (notamment le suffixe ``Z`` envoyé
+    par le frontend), donc on les convertit d'abord dans le fuseau applicatif
+    puis on retire le ``tzinfo`` avant de créer le fichier Excel.
+    """
+    if value.tzinfo is None:
+        return value
+    return value.astimezone(ZoneInfo(settings.APP_TIMEZONE)).replace(tzinfo=None)
 
 @router.post("/", response_model=ProjectResponse)
 def create_project(
@@ -52,21 +81,22 @@ def read_project(
     project = crud_project.get_project(db, project_id=project_id, user_id=current_user.id)
     if not project:
         raise HTTPException(status_code=404, detail="Projet non trouvé")
-    
     # Enrichir avec les données du pipeline si disponible
     from app.models.pipeline import PipelineRow
     pipeline_row = db.query(PipelineRow).filter(PipelineRow.project_id == project_id).first()
-    
+
     # Ajouter les champs pipeline aux attributs existants du projet
     if pipeline_row:
         project.pipeline_row_id = pipeline_row.id
         project.video_url = pipeline_row.video_url
+        project.published_url = pipeline_row.published_url
         project.script = pipeline_row.script
     else:
         project.pipeline_row_id = None
         project.video_url = None
+        project.published_url = None
         project.script = None
-    
+
     return project
 
 @router.put("/{project_id}", response_model=ProjectResponse)
@@ -147,13 +177,13 @@ async def generate_project_script(
         project_model.Project.id == project_id,
         project_model.Project.user_id == current_user.id
     ).first()
-    
+
     if not project:
         raise HTTPException(status_code=400, detail="Projet non trouvé")
 
     # 2. Mise à jour des plateformes de destination cibles
     project.platforms = generation_in.platforms
-    
+
     # 3. Mise à jour ou création (Upsert) des paramètres de génération spécifiques
     gen_params = db.query(GenerationParams).filter(GenerationParams.project_id == project_id).first()
     if not gen_params:
@@ -173,15 +203,15 @@ async def generate_project_script(
         gen_params.objective = generation_in.objective
         if hasattr(generation_in, 'category') and generation_in.category:
             gen_params.category = generation_in.category
-    
+
     db.commit()
 
     # 4. Appel asynchrone à l'orchestrateur de workflow pour la génération effective par l'IA
     script_version = await workflow_orchestrator.generate_script(db, project_id)
-    
+
     if not script_version:
         raise HTTPException(status_code=400, detail="Échec de la génération. Veuillez vérifier les documents sources.")
-        
+
     return {
         "status": "success",
         "script_id": script_version.id,
@@ -249,3 +279,72 @@ def save_project_terms(
 
     db.commit()
     return {"status": "success", "category": req.category, "terms": req.terms}
+
+
+@router.post("/{project_id}/linkedin-message", status_code=202)
+async def launch_linkedin_message(
+    project_id: str,
+    req: LinkedInMessageRequest,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_active_user),
+):
+    """Crée une ligne Pipeline V2 manuelle et lance le message LinkedIn."""
+    project = db.query(project_model.Project).filter(
+        project_model.Project.id == project_id,
+        project_model.Project.user_id == current_user.id,
+    ).first()
+    if not project:
+        raise HTTPException(status_code=404, detail="Projet non trouvé")
+    if project.publication_type != project_model.PublicationType.MESSAGE_LINKEDIN:
+        raise HTTPException(
+            status_code=400,
+            detail="Le projet n'est pas configuré pour un message LinkedIn",
+        )
+
+    terms = {**req.terms}
+    def term(*names: str) -> str:
+        return next((str(terms[name]).strip() for name in names if str(terms.get(name, "")).strip()), "")
+
+    # Le fichier en mémoire réutilise exactement le validateur et l'orchestrateur
+    # Pipeline V2, afin que le workflow manuel ait les mêmes garanties que Excel.
+    values = {
+        "id_video": f"manual-{uuid.uuid4().hex[:12]}",
+        "type_contenu": term("type_contenu", "categorie_produit") or "logiciel",
+        "type_publication": "message_linkedin",
+        "plateforme_cible": "LinkedIn",
+        "duree_souhaitee": 0,
+        "nom_produit": term("nom_produit", "nom_produit_service") or project.name,
+        "probleme_resolu": term("probleme_resolu", "probleme"),
+        "solution_proposee": term("solution_proposee", "solution"),
+        "benefice_principal": term("benefice_principal", "benefice"),
+        "appel_action": term("appel_action", "cta"),
+        "date_publication": _to_naive_app_datetime(req.date_publication),
+        "ton_souhaite": req.ton_souhaite,
+        "longueur_message": req.longueur_message,
+        "project_id": project_id,
+        "script_version_id": req.script_version_id,
+    }
+    for key in ("preuve_chiffree", "temoignage_client", "argument_differenciant", "nom_entreprise", "mission"):
+        if term(key):
+            values[key] = term(key)
+
+    workbook = openpyxl.Workbook()
+    sheet = workbook.active
+    sheet.append(list(values.keys()))
+    sheet.append(list(values.values()))
+    stream = io.BytesIO()
+    workbook.save(stream)
+
+    try:
+        batch_id = await PipelineOrchestrator().run_batch(
+            file_bytes=stream.getvalue(),
+            filename="linkedin-message-manual.xlsx",
+            user_id=current_user.id,
+            db=db,
+            script_version_id=req.script_version_id,
+        )
+    except ValueError as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
+    from app.models.pipeline import PipelineRow
+    pipeline_row = db.query(PipelineRow).filter(PipelineRow.batch_id == batch_id).first()
+    return {"batch_id": batch_id, "row_id": pipeline_row.id if pipeline_row else None}

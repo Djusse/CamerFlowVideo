@@ -37,6 +37,7 @@ export interface PipelineRowStatus {
   video_url: string | null;
   published_url: string | null;
   date_publication: string | null;
+  message_linkedin: string | null;
 }
 
 /**

@@ -8,7 +8,7 @@ import { useState, useEffect, useRef } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
 import Sidebar from '../components/dashboard/Sidebar';
 import { ArrowLeft, Sparkles, CheckCircle2, Loader2, Zap, AlertCircle } from 'lucide-react';
-import { getProject, extractProjectTerms, saveProjectTerms, generateProjectScript } from '../api/projects';
+import { getProject, extractProjectTerms, saveProjectTerms, generateProjectScript, launchLinkedInMessage } from '../api/projects';
 import { VideoFormat } from '../types/enums';
 
 interface TermField {
@@ -19,13 +19,6 @@ interface TermField {
     required: boolean;
 }
 
-const CATEGORY_NAMES: Record<string, string> = {
-    'LOGICIEL': 'Logiciel / SaaS / App',
-    'FORMATION': 'Formation / Cours / Coaching',
-    'SERVICE': 'Service / Prestation B2B',
-    'PRODUIT': 'Produit Physique / E-Commerce'
-};
-
 const ProjectTermsValidation = () => {
     const { projectId } = useParams<{ projectId: string }>();
     const navigate = useNavigate();
@@ -33,13 +26,20 @@ const ProjectTermsValidation = () => {
     
     const [projectName, setProjectName] = useState('');
     const [category, setCategory] = useState('LOGICIEL');
-    const [platform, setPlatform] = useState('TIKTOK');
     const [platforms, setPlatforms] = useState<string[]>(['TIKTOK']);
     const [isExtracting, setIsExtracting] = useState(true);
     const [isGenerating, setIsGenerating] = useState(false);
     const [error, setError] = useState<string | null>(null);
     const [mandatory, setMandatory] = useState<TermField[]>([]);
     const [optional, setOptional] = useState<TermField[]>([]);
+    const [messageLength, setMessageLength] = useState<'court' | 'développé'>('court');
+    const [messageTone, setMessageTone] = useState('Professionnel et engageant');
+    const [publicationDate, setPublicationDate] = useState(() => {
+        const now = new Date();
+        now.setMinutes(now.getMinutes() - now.getTimezoneOffset());
+        return now.toISOString().slice(0, 16);
+    });
+    const [publicationType, setPublicationType] = useState<'video' | 'message_linkedin'>('video');
     const extractionStartedRef = useRef(false);
 
     useEffect(() => {
@@ -54,6 +54,7 @@ const ProjectTermsValidation = () => {
             setIsExtracting(true);
             const project = await getProject(projectId || '');
             setProjectName(project.name);
+            setPublicationType(project.publication_type || 'video');
             
             let currentCat = 'LOGICIEL';
             const gen = (project as any).generation_params;
@@ -101,7 +102,6 @@ const ProjectTermsValidation = () => {
             if (project.platforms && project.platforms.length > 0) {
                 setPlatforms(project.platforms);
                 currentPlatform = project.platforms[0];
-                setPlatform(currentPlatform);
             }
             
             // Extraire les termes directement avec les métadonnées résolues
@@ -196,10 +196,6 @@ const ProjectTermsValidation = () => {
         }
     };
 
-    const handleExtractTerms = async () => {
-        await executeExtraction(category, platform, projectName);
-    };
-
     const handleMandatoryChange = (index: number, value: string) => {
         const updated = [...mandatory];
         updated[index].value = value;
@@ -230,10 +226,15 @@ const ProjectTermsValidation = () => {
                 terms: validatedTerms
             });
 
-            // LinkedIn est un message texte dans le Pipeline V2. Ne pas appeler
-            // l'endpoint classique de génération vidéo pour cette plateforme.
-            if (platform.toUpperCase() === 'LINKEDIN') {
-                navigate(`/projects/${projectId}/video`);
+            // LinkedIn est un message texte dans le Pipeline V2.
+            if (publicationType === 'message_linkedin') {
+                const launched = await launchLinkedInMessage(projectId || '', {
+                    longueur_message: messageLength,
+                    ton_souhaite: messageTone,
+                    date_publication: new Date(publicationDate).toISOString(),
+                    terms: validatedTerms,
+                });
+                navigate(`/pipeline/monitor/${launched.batch_id}`);
                 return;
             }
             
@@ -297,11 +298,11 @@ const ProjectTermsValidation = () => {
                                 </button>
                                 <button
                                     onClick={handleSubmit}
-                                    disabled={isGenerating}
-                                    title="Passer à l'étape script"
+                                     disabled={isGenerating}
+                                     title="Passer à l'étape suivante"
                                     className="flex items-center gap-2 px-6 py-3 bg-blue-600 hover:bg-blue-700 disabled:bg-gray-300 disabled:cursor-not-allowed text-white font-bold rounded-xl shadow-lg shadow-blue-500/20 transition-all hover:scale-[1.02] active:scale-[0.98] disabled:hover:scale-100 disabled:shadow-none"
                                 >
-                                    {isGenerating ? 'Génération...' : 'Étape suivante : Script'}
+                                     {isGenerating ? 'Lancement...' : publicationType === 'message_linkedin' ? 'Lancer le message LinkedIn' : 'Étape suivante : Script'}
                                     <ArrowLeft className="w-4 h-4 rotate-180" />
                                 </button>
                             </div>
@@ -402,7 +403,27 @@ const ProjectTermsValidation = () => {
                                 </div>
                             </div>
 
-                            {/* Optional */}
+                    {publicationType === 'message_linkedin' && (
+                        <div className="mb-8 grid grid-cols-1 md:grid-cols-3 gap-4 bg-blue-50 border border-blue-100 rounded-2xl p-5">
+                            <div>
+                                <label className="block text-sm font-bold text-gray-700 mb-2">Longueur du message</label>
+                                <select value={messageLength} onChange={(e) => setMessageLength(e.target.value as 'court' | 'développé')} className="w-full px-3 py-2 rounded-lg border border-gray-200 bg-white">
+                                    <option value="court">Court</option>
+                                    <option value="développé">Développé</option>
+                                </select>
+                            </div>
+                            <div>
+                                <label className="block text-sm font-bold text-gray-700 mb-2">Ton souhaité</label>
+                                <input value={messageTone} onChange={(e) => setMessageTone(e.target.value)} className="w-full px-3 py-2 rounded-lg border border-gray-200 bg-white" required />
+                            </div>
+                            <div>
+                                <label className="block text-sm font-bold text-gray-700 mb-2">Date de publication</label>
+                                <input type="datetime-local" value={publicationDate} onChange={(e) => setPublicationDate(e.target.value)} className="w-full px-3 py-2 rounded-lg border border-gray-200 bg-white" required />
+                            </div>
+                        </div>
+                    )}
+
+                    {/* Optional */}
                             {optional.length > 0 && (
                                 <div className="mb-8">
                                     <div className="flex items-center gap-3 mb-6">

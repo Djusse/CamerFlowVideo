@@ -1,20 +1,20 @@
 /**
  * API Projects - Gestion complète des projets vidéo
- * 
+ *
  * Ce fichier gère toutes les opérations CRUD sur les projets :
  * 1. Création, lecture, mise à jour et suppression de projets
  * 2. Gestion du cycle de vie (DRAFT → PUBLISHED)
  * 3. Duplication et export de projets
  * 4. Génération de scripts IA
  * 5. Support multi-plateformes de publication
- * 
+ *
  * Fonctionnalités principales :
  * - Workflow complet de gestion de projet
  * - États de projet avec validation automatique
  * - Duplication intelligente avec préservation des données
  * - Export JSON pour sauvegarde et partage
  * - Génération de script avec paramètres personnalisés
- * 
+ *
  * @author CamerFlowVideo Team
  * @version 1.0.0
  */
@@ -37,9 +37,11 @@ export interface Project {
     created_at: string;                               // Date de création (ISO)
     user_id: string;                                 // ID de l'utilisateur propriétaire
     platforms: string[];                              // Plateformes de publication cibles
+    publication_type: 'video' | 'message_linkedin';
     // Données pipeline (si projet créé via Pipeline V2)
     pipeline_row_id?: string;                        // ID de la ligne pipeline liée
     video_url?: string;                              // URL de la vidéo générée
+    published_url?: string;                          // URL de la publication externe
     script?: string;                                 // Script généré
 }
 
@@ -50,6 +52,7 @@ export interface Project {
 export interface CreateProjectRequest {
     name: string;                                    // Nom du nouveau projet
     platforms: string[];                             // Plateformes cibles pour publication
+    publication_type?: 'video' | 'message_linkedin';
 }
 
 /**
@@ -85,8 +88,8 @@ export interface GenerationRequest {
  * @param platforms - Liste des plateformes de publication cibles
  * @returns Promise<Project> - Projet nouvellement créé avec ID généré
  */
-export const createProject = async (name: string, platforms: string[]): Promise<Project> => {
-    const response = await api.post<Project>('/projects/', { name, platforms });
+export const createProject = async (name: string, platforms: string[], publication_type: CreateProjectRequest['publication_type'] = 'video'): Promise<Project> => {
+    const response = await api.post<Project>('/projects/', { name, platforms, publication_type });
     return response.data;
 };
 
@@ -176,5 +179,18 @@ export const extractProjectTerms = async (id: string, data: { category: string; 
 
 export const saveProjectTerms = async (id: string, data: { category: string; terms: Record<string, string> }) => {
     const response = await api.post(`/projects/${id}/save-terms`, data);
+    return response.data;
+};
+
+export interface LinkedInMessageRequest {
+    longueur_message: 'court' | 'développé';
+    ton_souhaite: string;
+    date_publication: string;
+    script_version_id?: string;
+    terms: Record<string, string>;
+}
+
+export const launchLinkedInMessage = async (id: string, data: LinkedInMessageRequest): Promise<{ batch_id: string; row_id: string | null }> => {
+    const response = await api.post<{ batch_id: string; row_id: string | null }>(`/projects/${id}/linkedin-message`, data);
     return response.data;
 };

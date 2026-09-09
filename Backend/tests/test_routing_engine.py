@@ -396,6 +396,34 @@ class TestVariableInjection:
 
         assert prompt.count("Douleur métier") == 2
 
+    def test_formation_linkedin_semantic_aliases_are_injected(self):
+        """Les variables métier du message LinkedIn formation sont résolues."""
+        body = "Formation : {{nom_formation}} | Transformation : {{transformation}}"
+        template = _make_template(
+            category="doc2",
+            body=body,
+            platform="LinkedIn",
+            content_type="formation",
+        )
+        engine, _ = _make_routing_engine(find_for_row_return=template)
+        db = _make_db()
+
+        row = _make_excel_row(
+            type_contenu="formation",
+            type_publication="message_linkedin",
+            plateforme_cible="LinkedIn",
+            nom_produit="Formation gestion de projet",
+            solution_proposee="Une méthode structurée pour piloter les projets",
+            duree_souhaitee=0,
+        )
+
+        prompt = engine.route(row, db)
+
+        assert "Formation gestion de projet" in prompt
+        assert "Une méthode structurée pour piloter les projets" in prompt
+        assert "{{nom_formation}}" not in prompt
+        assert "{{transformation}}" not in prompt
+
     def test_inject_variables_direct_method(self):
         """
         Test direct de _inject_variables pour vérifier la substitution des variables

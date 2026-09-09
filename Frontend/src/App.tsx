@@ -49,6 +49,7 @@ import PublicationHistory from './pages/PublicationHistory';
 import GoogleSheetsPage from './pages/GoogleSheetsPage';
 import CreateProjectPage from './pages/CreateProjectPage';
 import PipelineUploadPage from './pages/PipelineUploadPage';
+import PipelineMonitorPage from './pages/PipelineMonitorPage';
 
 // Import des pages d'étapes de projet
 import ProjectIngestion from './pages/ProjectIngestion';
@@ -115,6 +116,7 @@ function App() {
                 <Route path="/sheets/connect" element={<GoogleSheetsPage />} />
                 <Route path="/projects/new" element={<CreateProjectPage />} />
                 <Route path="/pipeline/upload" element={<PipelineUploadPage />} />
+                <Route path="/pipeline/monitor/:batchId" element={<PipelineMonitorPage />} />
                 
                 {/* Gestion des projets - Pages d'étapes */}
                 <Route path="/projects" element={<Navigate to="/dashboard" replace />} />

@@ -16,6 +16,10 @@ class WorkflowStatus(str, enum.Enum):
     PUBLISHED = "PUBLISHED"                # Vidéo publiée sur au moins un réseau social
     FAILED = "FAILED"                      # Échec lors d'une étape du workflow
 
+class PublicationType(str, enum.Enum):
+    VIDEO = "video"
+    MESSAGE_LINKEDIN = "message_linkedin"
+
 class Project(Base):
     """
     Modèle SQLAlchemy représentant un projet vidéo.
@@ -28,6 +32,15 @@ class Project(Base):
     id = Column(String(36), primary_key=True, default=lambda: str(uuid.uuid4()))
     name = Column(String(255), nullable=False)
     status = Column(SqEnum(WorkflowStatus), default=WorkflowStatus.DRAFT, nullable=False)
+    publication_type = Column(
+        SqEnum(
+            PublicationType,
+            values_callable=lambda values: [item.value for item in values],
+            name="publication_type",
+        ),
+        default=PublicationType.VIDEO,
+        nullable=False,
+    )
     # Liste des réseaux sociaux visés (ex: ["linkedin", "youtube", "tiktok"])
     platforms = Column(JSON, nullable=False) 
     created_at = Column(DateTime, default=datetime.utcnow)

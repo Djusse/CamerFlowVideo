@@ -95,6 +95,11 @@ _METADATA_FIELDS = frozenset({"row_number", "warnings"})
 _VAR_ALIASES: Dict[str, str] = {
     "plateforme": "plateforme_cible",
     "duree": "duree_souhaitee",
+    # Document 2 — les templates formation utilisent les termes métier
+    # ``nom_formation`` et ``transformation`` alors que le schéma Excel
+    # conserve les colonnes génériques ``nom_produit`` et ``solution_proposee``.
+    "nom_formation": "nom_produit",
+    "transformation": "solution_proposee",
     "probleme": "probleme_resolu",
     "solution": "solution_proposee",
     "benefice": "benefice_principal",

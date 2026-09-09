@@ -16,9 +16,9 @@ const CreateProjectPage = () => {
     const [isModalOpen, setIsModalOpen] = useState(false);
     const [isSidebarCollapsed, setIsSidebarCollapsed] = useState(false);
 
-    const handleCreateProject = async (name: string, platforms: string[], _description?: string) => {
+    const handleCreateProject = async (name: string, platforms: string[], publicationType: 'video' | 'message_linkedin', _description?: string) => {
         const { createProject } = await import('../api/projects');
-        const project = await createProject(name, platforms);
+        const project = await createProject(name, platforms, publicationType);
         window.dispatchEvent(new Event('project-created'));
         navigate(`/projects/${project.id}`);
     };

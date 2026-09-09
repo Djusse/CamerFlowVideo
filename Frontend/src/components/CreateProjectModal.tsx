@@ -31,7 +31,7 @@ import { useTranslation } from '../context/LanguageContext';
 interface CreateProjectModalProps {
     isOpen: boolean;                                        // État d'ouverture de la modal
     onClose: () => void;                                     // Callback de fermeture
-    onSubmit: (name: string, platforms: string[], description?: string) => Promise<void>;  // Callback de soumission
+    onSubmit: (name: string, platforms: string[], publicationType: 'video' | 'message_linkedin', description?: string) => Promise<void>;  // Callback de soumission
 }
 
 /**
@@ -51,6 +51,7 @@ const CreateProjectModal = ({ isOpen, onClose, onSubmit }: CreateProjectModalPro
     const [name, setName] = useState('');
     const [description, setDescription] = useState('');
     const [selectedPlatforms, setSelectedPlatforms] = useState<string[]>([]);
+    const [publicationType, setPublicationType] = useState<'video' | 'message_linkedin'>('video');
     const [isSubmitting, setIsSubmitting] = useState(false);
     const [error, setError] = useState('');
 
@@ -103,11 +104,12 @@ const CreateProjectModal = ({ isOpen, onClose, onSubmit }: CreateProjectModalPro
         try {
             setIsSubmitting(true);
             setError('');
-            await onSubmit(name.trim(), selectedPlatforms, description.trim() || undefined);
+            await onSubmit(name.trim(), selectedPlatforms, publicationType, description.trim() || undefined);
             // Reset form
             setName('');
             setDescription('');
             setSelectedPlatforms([]);
+            setPublicationType('video');
             onClose();
         } catch (err) {
             setError(err instanceof Error ? err.message : t('projects.modal.create.error.generic'));
@@ -121,6 +123,7 @@ const CreateProjectModal = ({ isOpen, onClose, onSubmit }: CreateProjectModalPro
             setName('');
             setDescription('');
             setSelectedPlatforms([]);
+            setPublicationType('video');
             setError('');
             onClose();
         }
@@ -146,6 +149,7 @@ const CreateProjectModal = ({ isOpen, onClose, onSubmit }: CreateProjectModalPro
                         </div>
                         <h2 className="text-xl font-bold text-gray-900 ">{t('projects.modal.create.title')}</h2>
                     </div>
+
                     <button
                         onClick={handleClose}
                         disabled={isSubmitting}
@@ -206,6 +210,22 @@ const CreateProjectModal = ({ isOpen, onClose, onSubmit }: CreateProjectModalPro
                             })}
                         </div>
                     </div>
+
+                    {selectedPlatforms.includes('LINKEDIN') && (
+                        <div>
+                            <label className="block text-sm font-semibold text-gray-700 mb-3">
+                                Type de publication <span className="text-red-500">*</span>
+                            </label>
+                            <div className="grid grid-cols-2 gap-2">
+                                <button type="button" onClick={() => setPublicationType('video')} disabled={isSubmitting} className={`px-3 py-2 rounded-lg border-2 text-sm font-semibold ${publicationType === 'video' ? 'border-primary bg-primary/5 text-primary' : 'border-gray-100 text-gray-500'}`}>
+                                    Vidéo
+                                </button>
+                                <button type="button" onClick={() => setPublicationType('message_linkedin')} disabled={isSubmitting} className={`px-3 py-2 rounded-lg border-2 text-sm font-semibold ${publicationType === 'message_linkedin' ? 'border-primary bg-primary/5 text-primary' : 'border-gray-100 text-gray-500'}`}>
+                                    Message LinkedIn
+                                </button>
+                            </div>
+                        </div>
+                    )}
 
                     {/* Project Description (Optional) */}
                     <div>

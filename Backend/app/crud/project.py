@@ -11,6 +11,7 @@ def create_project(db: Session, project: ProjectCreate, user_id: str):
     db_project = Project(
         name=project.name,
         platforms=project.platforms,
+        publication_type=project.publication_type,
         user_id=user_id
     )
     db.add(db_project)

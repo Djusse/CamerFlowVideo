@@ -8,7 +8,7 @@
 import { useState, useEffect } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
 import Sidebar from '../components/dashboard/Sidebar';
-import { ArrowLeft, Download, Eye, FileText, Share2, CheckCircle2, ExternalLink, Music, Linkedin as LinkedinIcon, Facebook as FacebookIcon, Youtube as YoutubeIcon } from 'lucide-react';
+import { ArrowLeft, Download, Eye, FileText, Share2, CheckCircle2, ExternalLink, Music, Linkedin as LinkedinIcon, Facebook as FacebookIcon, Youtube as YoutubeIcon, Copy, Check } from 'lucide-react';
 import { getProject, type Project } from '../api/projects';
 import { getScript } from '../api/scripts';
 import type { Scene } from '../components/project/ScriptEditor/SceneCard';
@@ -23,6 +23,7 @@ const ProjectSummary = () => {
     const [videoUrl, setVideoUrl] = useState<string | null>(null);
     const [publishedUrl, setPublishedUrl] = useState<string | null>(null);
     const [platform, setPlatform] = useState<string | null>(null);
+    const [copied, setCopied] = useState(false);
     const [loading, setLoading] = useState(true);
 
     useEffect(() => {
@@ -42,6 +43,8 @@ const ProjectSummary = () => {
             if (proj.video_url) {
                 setVideoUrl(proj.video_url);
             }
+            setPublishedUrl(proj.published_url ?? null);
+            setPlatform(proj.platforms?.[0] ?? (proj.publication_type === 'message_linkedin' ? 'LinkedIn' : null));
             
             // Charger le script si disponible
             try {
@@ -62,12 +65,16 @@ const ProjectSummary = () => {
                     });
                     if (res.ok) {
                         const data = await res.json();
-                        if (data.rows && data.rows.length > 0) {
-                            const publishedRow = data.rows.find((r: any) => r.status === 'PUBLISHED');
+                        const rows = Array.isArray(data) ? data : data.rows;
+                        if (rows && rows.length > 0) {
+                            const publishedRow = rows.find((r: any) => r.status === 'PUBLISHED');
                             if (publishedRow) {
                                 setVideoUrl(publishedRow.video_url);
                                 setPublishedUrl(publishedRow.published_url);
                                 setPlatform(publishedRow.plateforme_cible);
+                                if (publishedRow.message_linkedin && !proj.script) {
+                                    setProject({ ...proj, script: publishedRow.message_linkedin });
+                                }
                             }
                         }
                     }
@@ -86,6 +93,13 @@ const ProjectSummary = () => {
         if (videoUrl) {
             window.open(videoUrl, '_blank');
         }
+    };
+
+    const handleCopyMessage = async () => {
+        if (!project?.script) return;
+        await navigator.clipboard.writeText(project.script);
+        setCopied(true);
+        window.setTimeout(() => setCopied(false), 2000);
     };
 
     const getPlatformIcon = (platformName: string | null) => {
@@ -176,6 +190,27 @@ const ProjectSummary = () => {
                         </div>
                     </div>
 
+                    {project?.publication_type === 'message_linkedin' ? (
+                        <div className="bg-white rounded-2xl border border-sky-100 p-6 shadow-sm">
+                            <div className="flex items-center justify-between gap-4 mb-5">
+                                <div className="flex items-center gap-2">
+                                    <LinkedinIcon className="w-5 h-5 text-sky-700" />
+                                    <h3 className="text-lg font-bold text-gray-900">Message LinkedIn publié</h3>
+                                </div>
+                                <button
+                                    onClick={handleCopyMessage}
+                                    disabled={!project.script}
+                                    className="inline-flex items-center gap-2 px-4 py-2 bg-sky-600 hover:bg-sky-700 disabled:bg-gray-300 text-white rounded-lg transition-colors text-sm font-medium"
+                                >
+                                    {copied ? <Check className="w-4 h-4" /> : <Copy className="w-4 h-4" />}
+                                    {copied ? 'Copié' : 'Copier'}
+                                </button>
+                            </div>
+                            <div className="whitespace-pre-wrap rounded-xl bg-sky-50 border border-sky-100 p-6 text-gray-800 leading-relaxed min-h-48">
+                                {project.script || 'Le message publié est indisponible.'}
+                            </div>
+                        </div>
+                    ) : (
                     <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
                         {/* Vidéo */}
                         <div className="bg-white  rounded-2xl border border-gray-100  p-6">
@@ -249,6 +284,7 @@ const ProjectSummary = () => {
                             </div>
                         </div>
                     </div>
+                    )}
 
                     {/* Actions */}
                     <div className="mt-6 flex items-center justify-between">

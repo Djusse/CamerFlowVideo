@@ -60,10 +60,11 @@ def test_get_pipeline_status_returns_row_metadata(db_session):
         user_id=user.id,
         row_number=1,
         id_video="VID001",
-        type_publication="video",
+        type_publication="message_linkedin",
         plateforme_cible="Facebook",
         status=PipelineStatus.PUBLISHED,
         current_step="published",
+        script="Le message LinkedIn publié est consultable.",
     )
     session.add(batch)
     session.add(row)
@@ -75,5 +76,6 @@ def test_get_pipeline_status_returns_row_metadata(db_session):
     assert result[0].row_id == row_id
     assert result[0].id_video == "VID001"
     assert result[0].plateforme_cible == "Facebook"
-    assert result[0].type_publication == "video"
+    assert result[0].type_publication == "message_linkedin"
     assert result[0].status == "PUBLISHED"
+    assert result[0].message_linkedin == "Le message LinkedIn publié est consultable."

@@ -1,7 +1,7 @@
 from pydantic import BaseModel
 from datetime import datetime
 from typing import Optional, List, Any
-from app.models.project import WorkflowStatus
+from app.models.project import WorkflowStatus, PublicationType
 from app.models.enums import VideoFormat
 
 class GenerationParamsResponse(BaseModel):
@@ -46,17 +46,20 @@ class ProjectBase(BaseModel):
     """Socle commun pour les données de projet."""
     name: str # Titre du projet
     status: Optional[WorkflowStatus] = WorkflowStatus.DRAFT # État dans le workflow global
+    publication_type: PublicationType = PublicationType.VIDEO
 
 class ProjectCreate(BaseModel):
     """Schéma de validation pour l'initialisation d'un nouveau projet."""
     name: str
     platforms: List[str] # Listes des réseaux cibles (ex: ["LINKEDIN", "TIKTOK"])
+    publication_type: PublicationType = PublicationType.VIDEO
 
 class ProjectUpdate(BaseModel):
     """Schéma permettant la modification partielle d'un projet."""
     name: Optional[str] = None
     status: Optional[WorkflowStatus] = None
     platforms: Optional[List[str]] = None
+    publication_type: Optional[PublicationType] = None
 
 class ProjectResponse(ProjectBase):
     """Format de sortie standard d'un projet renvoyé par l'API."""
@@ -80,6 +83,7 @@ class ProjectWithDetails(ProjectResponse):
     # Données pipeline (si projet créé via Pipeline V2)
     pipeline_row_id: Optional[str] = None
     video_url: Optional[str] = None  # URL de la vidéo générée
+    published_url: Optional[str] = None  # URL de la publication externe
     script: Optional[str] = None  # Script généré
 
 class ProjectGenerationRequest(BaseModel):

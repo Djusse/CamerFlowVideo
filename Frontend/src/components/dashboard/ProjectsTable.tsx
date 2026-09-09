@@ -41,7 +41,8 @@ import {
     Trash2,
     Copy,
     ExternalLink,
-    Music
+    Music,
+    FileText
 } from 'lucide-react';
 import { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
@@ -111,6 +112,9 @@ type Platform = 'TIKTOK' | 'YOUTUBE' | 'LINKEDIN' | string;
  * @returns string - Classes Tailwind pour la couleur
  */
 const getThumbnailColor = (project: Project): string => {
+    if (project.publication_type === 'message_linkedin') {
+        return 'bg-sky-100 text-sky-700';
+    }
     const colors = [
         'bg-indigo-100 text-indigo-600',
         'bg-orange-100 text-orange-600',
@@ -122,6 +126,8 @@ const getThumbnailColor = (project: Project): string => {
     const index = project.id.split('').reduce((acc, char) => acc + char.charCodeAt(0), 0) % colors.length;
     return colors[index];
 };
+
+const isLinkedInMessage = (project: Project): boolean => project.publication_type === 'message_linkedin';
 
 /**
  * Composant PlatformIcon - Icône pour les plateformes sociales
@@ -574,12 +580,12 @@ const ProjectsTable = () => {
                                     <tr
                                         key={project.id}
                                         className="hover:bg-gray-50/50  transition-colors group cursor-pointer"
-                                        onClick={() => navigate(`/projects/${project.id}`)}
+                                        onClick={() => navigate(project.status === 'PUBLISHED' ? `/projects/${project.id}/summary` : `/projects/${project.id}`)}
                                     >
                                         <td className="px-6 py-4">
                                             <div className="flex items-center">
                                                 <div className={`w-10 h-10 rounded-lg flex-shrink-0 flex items-center justify-center mr-4 shadow-sm ${getThumbnailColor(project)}`}>
-                                                    <Video className="w-5 h-5" />
+                                                    {isLinkedInMessage(project) ? <FileText className="w-5 h-5" /> : <Video className="w-5 h-5" />}
                                                 </div>
                                                 <div>
                                                     <div className="text-sm font-semibold text-gray-900 ">{project.name}</div>
@@ -591,6 +597,10 @@ const ProjectsTable = () => {
                                         <td className="px-6 py-4"><div className="text-sm text-gray-900 ">{formatDate(project.created_at, language === 'fr' ? 'fr' : 'en')}</div></td>
                                         <td className="px-6 py-4">
                                             <div className="flex items-center gap-3">
+                                                {isLinkedInMessage(project) ? (
+                                                    <span className="text-xs font-medium text-sky-700 whitespace-nowrap">Message LinkedIn</span>
+                                                ) : (
+                                                <>
                                                 <div className="flex-1 h-1.5 bg-gray-100  rounded-full overflow-hidden">
                                                     <div
                                                         className={`h-full rounded-full transition-all duration-500 ${project.status === 'FAILED' ? 'bg-red-500' : project.status === 'PUBLISHED' ? 'bg-purple-500' : project.status === 'VIDEO_READY' ? 'bg-green-500' : 'bg-blue-500'}`}
@@ -600,6 +610,8 @@ const ProjectsTable = () => {
                                                 <span className="text-xs font-medium w-9 text-gray-500 ">
                                                     {project.status === 'PUBLISHED' ? '100%' : project.status === 'VIDEO_READY' ? '75%' : project.status === 'SCRIPT_VALIDATED' ? '50%' : '10%'}
                                                 </span>
+                                                </>
+                                                )}
                                             </div>
                                         </td>
                                         <td className="px-6 py-4">
@@ -692,11 +704,11 @@ const ProjectsTable = () => {
                         paginatedProjects.map((project) => (
                             <div
                                 key={project.id}
-                                onClick={() => navigate(`/projects/${project.id}`)}
+                                onClick={() => navigate(project.status === 'PUBLISHED' ? `/projects/${project.id}/summary` : `/projects/${project.id}`)}
                                 className="group bg-white  border border-gray-100  rounded-2xl p-4 hover:shadow-xl hover:border-primary/20 transition-all duration-300 cursor-pointer relative flex flex-col"
                             >
                                 <div className={`aspect-video rounded-xl mb-4 flex items-center justify-center relative overflow-hidden shadow-inner ${getThumbnailColor(project)}`}>
-                                    <Video className="w-12 h-12 opacity-40 group-hover:scale-110 transition-transform duration-500" />
+                                    {isLinkedInMessage(project) ? <FileText className="w-12 h-12 opacity-40 group-hover:scale-110 transition-transform duration-500" /> : <Video className="w-12 h-12 opacity-40 group-hover:scale-110 transition-transform duration-500" />}
                                     <div className="absolute top-2 right-2">
                                         <StatusBadge status={project.status} />
                                     </div>
@@ -707,17 +719,17 @@ const ProjectsTable = () => {
 
                                 <div className="mt-auto space-y-3">
                                     <div className="flex items-center justify-between text-xs mb-1">
-                                        <span className="text-gray-500  font-medium">{t('projects.progress')}</span>
+                                        <span className="text-gray-500  font-medium">{isLinkedInMessage(project) ? 'Type' : t('projects.progress')}</span>
                                         <span className="text-primary font-bold">
-                                            {project.status === 'PUBLISHED' ? '100%' : project.status === 'VIDEO_READY' ? '75%' : project.status === 'SCRIPT_VALIDATED' ? '50%' : '10%'}
+                                            {isLinkedInMessage(project) ? 'LinkedIn' : project.status === 'PUBLISHED' ? '100%' : project.status === 'VIDEO_READY' ? '75%' : project.status === 'SCRIPT_VALIDATED' ? '50%' : '10%'}
                                         </span>
                                     </div>
-                                    <div className="w-full h-1.5 bg-gray-100  rounded-full overflow-hidden">
+                                    {!isLinkedInMessage(project) && <div className="w-full h-1.5 bg-gray-100  rounded-full overflow-hidden">
                                         <div
                                             className={`h-full rounded-full transition-all duration-500 ${project.status === 'FAILED' ? 'bg-red-500' : project.status === 'PUBLISHED' ? 'bg-purple-500' : project.status === 'VIDEO_READY' ? 'bg-green-500' : 'bg-blue-500'}`}
                                             style={{ width: project.status === 'PUBLISHED' ? '100%' : project.status === 'VIDEO_READY' ? '75%' : project.status === 'SCRIPT_VALIDATED' ? '50%' : '10%' }}
                                         />
-                                    </div>
+                                    </div>}
                                     <div className="flex items-center justify-between pt-2 border-t border-gray-50 ">
                                         <div className="flex gap-2">
                                             {project.platforms?.map((p: string, i: number) => (
