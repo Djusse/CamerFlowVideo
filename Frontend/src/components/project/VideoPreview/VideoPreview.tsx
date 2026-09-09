@@ -6,10 +6,11 @@
  */
 
 import { useState, useEffect, useCallback } from 'react';
-import { Loader2, CheckCircle2, ArrowRight, Sparkles, Play } from 'lucide-react';
+import { Loader2, CheckCircle2, ArrowRight, Sparkles, Play, Download } from 'lucide-react';
 import PipelineMonitor, { type PipelineRowStatus } from '../../pipeline/PipelineMonitor';
 import VideoPlayer from '../../pipeline/VideoPlayer';
 import { getProject, updateProject } from '../../../api/projects';
+import { getVideoStreamUrl } from '../../../api/pipeline';
 import { normalizePlatform } from './platform';
 
 function defaultPublicationDate(): string {
@@ -76,6 +77,7 @@ const VideoPreview = ({
     const [pipelineRows, setPipelineRows] = useState<PipelineRowStatus[]>([]);
     const [viewingRow, setViewingRow] = useState<ViewingRow | null>(null);
     const [autoLaunchTriggered, setAutoLaunchTriggered] = useState(false);
+    const [downloading, setDownloading] = useState(false);
     
     // Données du projet
     const [projectName, setProjectName] = useState('');
@@ -324,16 +326,95 @@ const VideoPreview = ({
                     )}
                 </div>
 
-                {/* Grosse icône Play si vidéo prête */}
+                {/* Video Preview Card carré et interactif */}
                 {publishedVideoRow && (
-                    <div className="relative group">
-                        <div className="absolute inset-0 flex items-center justify-center z-10 pointer-events-none">
-                            <div className="w-40 h-40 bg-white/90  backdrop-blur-sm rounded-full flex items-center justify-center shadow-2xl group-hover:scale-110 transition-transform duration-300">
-                                <Play className="w-20 h-20 text-blue-600 " fill="currentColor" />
+                    <div className="bg-white rounded-2xl border border-gray-200 shadow-lg p-6 max-w-lg mx-auto">
+                        <div className="flex items-center justify-between mb-4">
+                            <div>
+                                <h3 className="text-lg font-bold text-gray-900">Aperçu de la vidéo générée</h3>
+                                <p className="text-xs text-gray-500 font-mono">ID: {publishedVideoRow.id_video || publishedVideoRow.row_id}</p>
+                            </div>
+                            <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-semibold bg-green-100 text-green-700">
+                                <CheckCircle2 className="w-3.5 h-3.5" /> Prête
+                            </span>
+                        </div>
+
+                        {/* Format Carré avec CTA Lecture */}
+                        <div 
+                            onClick={() => setViewingRow({
+                                rowId: publishedVideoRow.row_id,
+                                idVideo: publishedVideoRow.id_video ?? publishedVideoRow.row_id,
+                                platFormeCible: publishedVideoRow.plateforme_cible
+                            })}
+                            className="aspect-square w-full max-w-sm mx-auto bg-gradient-to-br from-slate-900 via-indigo-950 to-slate-900 rounded-xl overflow-hidden relative cursor-pointer group shadow-inner border border-gray-800 flex items-center justify-center transition-all hover:scale-[1.01]"
+                        >
+                            <div className="text-center p-6 space-y-4">
+                                <div className="w-20 h-20 mx-auto bg-white/10 group-hover:bg-white/20 backdrop-blur-md rounded-full flex items-center justify-center shadow-xl transition-all duration-300 group-hover:scale-110">
+                                    <Play className="w-10 h-10 text-white ml-1" fill="currentColor" />
+                                </div>
+                                <div>
+                                    <p className="text-white font-semibold text-base">Cliquez pour lire la vidéo</p>
+                                    <p className="text-indigo-200 text-xs mt-1">Aperçu avec lecteur intégré</p>
+                                </div>
                             </div>
                         </div>
-                        <div className="aspect-[9/16] bg-gradient-to-br from-blue-100 to-purple-100   rounded-2xl overflow-hidden border border-gray-200 ">
-                            {/* Placeholder pour la vidéo */}
+
+                        {/* Actions rapides sous l'aperçu */}
+                        <div className="mt-5 flex items-center justify-center gap-3">
+                            <button
+                                onClick={() => setViewingRow({
+                                    rowId: publishedVideoRow.row_id,
+                                    idVideo: publishedVideoRow.id_video ?? publishedVideoRow.row_id,
+                                    platFormeCible: publishedVideoRow.plateforme_cible
+                                })}
+                                className="flex items-center gap-2 px-4 py-2 bg-indigo-600 hover:bg-indigo-700 text-white text-sm font-medium rounded-xl shadow transition"
+                            >
+                                <Play className="w-4 h-4" fill="currentColor" /> Visionner
+                            </button>
+                            {publishedVideoRow.video_url && (
+                                <button
+                                    onClick={async () => {
+                                        try {
+                                            setDownloading(true);
+                                            // Récupérer l'URL de streaming présignée via l'API pipeline
+                                            const data = await getVideoStreamUrl(publishedVideoRow.row_id);
+                                            if (!data.url) throw new Error('URL de téléchargement non disponible');
+                                            
+                                            // Récupérer le blob vidéo
+                                            const response = await fetch(data.url);
+                                            if (!response.ok) throw new Error(`Erreur HTTP: ${response.status}`);
+                                            const blob = await response.blob();
+                                            
+                                            // Déclencher le téléchargement dans le navigateur
+                                            const blobUrl = window.URL.createObjectURL(blob);
+                                            const link = document.createElement('a');
+                                            link.href = blobUrl;
+                                            link.setAttribute('download', `${publishedVideoRow.id_video || 'video'}.mp4`);
+                                            document.body.appendChild(link);
+                                            link.click();
+                                            document.body.removeChild(link);
+                                            window.URL.revokeObjectURL(blobUrl);
+                                        } catch (err) {
+                                            console.error('Erreur téléchargement:', err);
+                                            alert('Erreur lors du téléchargement de la vidéo');
+                                        } finally {
+                                            setDownloading(false);
+                                        }
+                                    }}
+                                    disabled={downloading}
+                                    className="flex items-center gap-2 px-4 py-2 bg-gray-100 hover:bg-gray-200 text-gray-800 text-sm font-medium rounded-xl border border-gray-300 transition disabled:opacity-50"
+                                >
+                                    {downloading ? (
+                                        <>
+                                            <Loader2 className="w-4 h-4 animate-spin" /> Téléchargement...
+                                        </>
+                                    ) : (
+                                        <>
+                                            <Download className="w-4 h-4" /> Télécharger MP4
+                                        </>
+                                    )}
+                                </button>
+                            )}
                         </div>
                     </div>
                 )}

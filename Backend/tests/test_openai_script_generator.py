@@ -49,8 +49,9 @@ class TestOpenAIScriptGenerator(unittest.IsolatedAsyncioTestCase):
         result = await self.generator.generate_script(self.source_text, self.generation_params)
 
         # 3. Vérifications (Assertions)
-        # Vérifie que le contenu retourné correspond bien
-        self.assertEqual(result, expected_json_script.strip())
+        # Vérifie que le contenu retourné correspond bien au JSON parsé
+        import json
+        self.assertEqual(json.loads(result), json.loads(expected_json_script))
         
         # Vérifie que la requête HTTP a bien été envoyée 1 fois
         mock_post.assert_called_once()

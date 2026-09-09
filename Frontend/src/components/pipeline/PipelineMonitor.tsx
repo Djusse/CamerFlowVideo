@@ -10,9 +10,11 @@
  * Requirements: 15.1, 15.3, 15.4
  */
 
-import { useState, useEffect, useCallback, useRef, Fragment } from 'react';
-import { Loader2, ChevronDown, ChevronRight, AlertCircle, CheckCircle2, Clock, Zap, Film, CalendarClock, Download } from 'lucide-react';
+import { useState, useEffect, useCallback } from 'react';
+import { Loader2, ChevronDown, ChevronRight, AlertCircle, CheckCircle2, Clock, Zap, Film, CalendarClock } from 'lucide-react';
 import { getPipelineStatus, getPipelineLogs, type PipelineRowStatus, type RowLog } from '../../api/pipeline';
+
+export type { PipelineRowStatus };
 
 // ─── Types ───────────────────────────────────────────────────────────────────
 
@@ -84,7 +86,6 @@ export default function PipelineMonitor({ batchId, onVideoView, onRowsChange }: 
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [expandedRows, setExpandedRows] = useState<Set<string>>(new Set());
-  const intervalRef = useRef<ReturnType<typeof setInterval> | null>(null);
 
   const loadData = useCallback(async () => {
     try {
@@ -262,59 +263,23 @@ export default function PipelineMonitor({ batchId, onVideoView, onRowsChange }: 
                         {logData && (
                           <button
                             onClick={() => toggleExpand(row.row_id)}
-                            className="p-2 bg-gray-100  hover:bg-gray-200  rounded-lg transition-colors"
+                            className="p-2 bg-gray-100 hover:bg-gray-200 rounded-lg transition-colors"
                             aria-label={isExpanded ? 'Réduire les logs' : 'Voir les logs'}
                             aria-expanded={isExpanded}
+                            title="Logs"
                           >
                             {isExpanded ? <ChevronDown className="w-4 h-4" /> : <ChevronRight className="w-4 h-4" />}
                           </button>
                         )}
                         {showViewer && (
-                          <>
-                            <button
-                              onClick={() => onVideoView(row.row_id, row.id_video, row.plateforme_cible)}
-                              className="p-2 bg-indigo-600 hover:bg-indigo-700 text-white rounded-lg transition-colors shadow-md hover:shadow-lg"
-                              aria-label="Visionner la vidéo"
-                            >
-                              <Film className="w-4 h-4" />
-                            </button>
-                            {row.video_url && (
-                              <button
-                                onClick={() => {
-                                  const token = localStorage.getItem('token');
-                                  const downloadUrl = `http://localhost:8000/files/download?object_name=${encodeURIComponent(row.video_url)}`;
-                                  // Créer un lien temporaire pour télécharger
-                                  const link = document.createElement('a');
-                                  link.href = downloadUrl;
-                                  link.setAttribute('download', `${row.id_video || 'video'}.mp4`);
-                                  // Ajouter le header Authorization via fetch
-                                  fetch(downloadUrl, {
-                                    headers: {
-                                      'Authorization': `Bearer ${token}`
-                                    }
-                                  })
-                                  .then(response => response.blob())
-                                  .then(blob => {
-                                    const url = window.URL.createObjectURL(blob);
-                                    link.href = url;
-                                    document.body.appendChild(link);
-                                    link.click();
-                                    document.body.removeChild(link);
-                                    window.URL.revokeObjectURL(url);
-                                  })
-                                  .catch(error => {
-                                    console.error('Erreur lors du téléchargement:', error);
-                                    alert('Erreur lors du téléchargement de la vidéo');
-                                  });
-                                }}
-                                className="p-2 bg-green-600 hover:bg-green-700 text-white rounded-lg transition-colors shadow-md hover:shadow-lg"
-                                aria-label="Télécharger la vidéo"
-                                title="Télécharger la vidéo"
-                              >
-                                <Download className="w-4 h-4" />
-                              </button>
-                            )}
-                          </>
+                          <button
+                            onClick={() => onVideoView(row.row_id, row.id_video ?? '', row.plateforme_cible)}
+                            className="flex items-center gap-1.5 px-3 py-2 bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-medium rounded-lg transition-colors shadow-sm"
+                            aria-label="Visionner la vidéo"
+                          >
+                            <Film className="w-3.5 h-3.5" />
+                            <span>Lire</span>
+                          </button>
                         )}
                       </div>
                     </div>

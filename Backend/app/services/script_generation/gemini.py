@@ -19,7 +19,7 @@ class GeminiScriptGenerator(BaseScriptGenerator):
                               generation_params: Dict[str, Any]) -> str:
         system_prompt = (
             "Tu es un expert scénariste vidéo spécialisé dans le marketing digital. "
-            "Tu dois générer des scripts structurés sous forme d'un tableau JSON strictement valide."
+            "Tu dois générer des scripts structurés sous forme d'un tableau JSON strictement valide. RÈGLE STRICTE : AUCUN HASHTAG (#...) DANS LA NARRATION. Les hashtags sont réservés à la publication."
         )
 
         previous_scripts = generation_params.get("previous_scripts", [])
@@ -60,6 +60,9 @@ class GeminiScriptGenerator(BaseScriptGenerator):
         [
           {{"index": 1, "title": "Titre séquence 1", "narration": "Texte lu par la voix off et affiché..."}}
         ]
+        INSTRUCTIONS IMPORTANTES :
+        - Narration percutante et naturelle pour la voix off.
+        - INTERDICTION STRICTE d'inclure des hashtags (#...) ou des légendes dans la narration.
         """
 
         raw_response = await self.connector.async_generate_text(user_prompt, system_prompt=system_prompt)
@@ -67,7 +70,17 @@ class GeminiScriptGenerator(BaseScriptGenerator):
         raw_response = raw_response.strip()
         match = re.search(r'\[.*\]', raw_response, re.DOTALL)
         if match:
-            return match.group(0).strip()
+            candidate_text = match.group(0).strip()
+            try:
+                parsed = json.loads(candidate_text)
+                if isinstance(parsed, list):
+                    for item in parsed:
+                        if isinstance(item, dict) and "narration" in item:
+                            item["narration"] = re.sub(r"#\w+", "", str(item["narration"])).strip()
+                    return json.dumps(parsed, ensure_ascii=False)
+            except Exception:
+                pass
+            return candidate_text
         return raw_response
 
     async def generate_post(self, 

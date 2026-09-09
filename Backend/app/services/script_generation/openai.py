@@ -24,7 +24,7 @@ class OpenAIScriptGenerator(BaseScriptGenerator):
         Prend en compte l'historique des versions pour éviter les répétitions.
         """
         
-        system_prompt = "Tu es un expert scénariste vidéo spécialisé dans le marketing digital. Tu dois générer des scripts structurés en JSON."
+        system_prompt = "Tu es un expert scénariste vidéo spécialisé dans le marketing digital. Tu dois générer des scripts structurés en JSON. RÈGLE STRICTE : AUCUN HASHTAG (#...) DANS LA NARRATION. Les hashtags sont réservés à la publication."
         
         # --- Gestion de l'antériorité (Eviter de refaire la même chose) ---
         previous_scripts = generation_params.get("previous_scripts", [])
@@ -95,7 +95,16 @@ class OpenAIScriptGenerator(BaseScriptGenerator):
             match = re.search(r'\[.*\]', content, re.DOTALL)
             if match:
                 content = match.group(0)
-                
+            
+            try:
+                parsed = json.loads(content.strip())
+                if isinstance(parsed, list):
+                    for item in parsed:
+                        if isinstance(item, dict) and "narration" in item:
+                            item["narration"] = re.sub(r"#\w+", "", str(item["narration"])).strip()
+                    return json.dumps(parsed, ensure_ascii=False)
+            except Exception:
+                pass
             return content.strip()
             
         except Exception as e:

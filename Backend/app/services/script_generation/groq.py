@@ -22,7 +22,9 @@ class GroqScriptGenerator(BaseScriptGenerator):
             "Ta mission : générer de VRAIS scripts percutants, accrocheurs et professionnels. "
             "Tu réponds UNIQUEMENT avec un tableau JSON valide, sans aucun texte avant ou après. "
             "Chaque élément du tableau est une scène avec 'index', 'title', et 'narration'. "
-            "Le champ 'narration' doit contenir le texte réel et complet à lire — jamais un placeholder."
+            "Le champ 'narration' doit contenir le texte réel et complet destiné à la VOIX OFF — jamais un placeholder. "
+            "RÈGLE STRICTE : AUCUN HASHTAG (#...) ET AUCUNE MENTION DE RÉSEAU SOCIAL DANS LA NARRATION. "
+            "Les hashtags et légendes sont réservés à la publication et sont STRICTEMENT INTERDITS dans la narration de la vidéo."
         )
 
         duration = generation_params.get("duration_target_sec", 30)
@@ -61,9 +63,10 @@ CONTENU SOURCE À EXPLOITER :
 
 INSTRUCTIONS IMPORTANTES :
 - Chaque scène doit avoir une narration RÉELLE, complète, percutante et professionnelle.
-- Utilise un langage dynamique, émotionnel et persuasif adapté aux réseaux sociaux.
+- Utilise un langage dynamique, émotionnel et persuasif.
 - La narration totale doit correspondre à environ {duration} secondes de parole.
 - NE METS PAS de placeholder, de texte générique ou d'instruction dans le champ 'narration'.
+- RÈGLE ABSOLUE : INTERDICTION FORMELLE D'INCLURE DES HASHTAGS (#...) OU DES LÉGENDES DANS LA NARRATION. La narration ne contient que les phrases parlées.
 
 FORMAT DE RÉPONSE STRICT (JSON UNIQUEMENT, aucun texte autour) :
 [
@@ -110,6 +113,8 @@ Génère maintenant le tableau JSON complet pour ce projet :
             for idx, item in enumerate(parsed_script, 1):
                 if isinstance(item, dict):
                     narration = str(item.get("narration") or "").strip()
+                    # Nettoyage automatique de tout hashtag résiduel dans la narration
+                    narration = re.sub(r'#\w+', '', narration).strip()
                     title = str(item.get("title") or f"Séquence {idx}").strip()
                     if narration and narration != "Texte voix off et défilant":
                         cleaned_scenes.append({

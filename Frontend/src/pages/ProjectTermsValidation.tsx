@@ -4,7 +4,7 @@
  * Une vraie page (pas une modal) pour valider les termes marketing avant génération du script
  */
 
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useRef } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
 import Sidebar from '../components/dashboard/Sidebar';
 import { ArrowLeft, Sparkles, CheckCircle2, Loader2, Zap, AlertCircle } from 'lucide-react';
@@ -40,9 +40,11 @@ const ProjectTermsValidation = () => {
     const [error, setError] = useState<string | null>(null);
     const [mandatory, setMandatory] = useState<TermField[]>([]);
     const [optional, setOptional] = useState<TermField[]>([]);
+    const extractionStartedRef = useRef(false);
 
     useEffect(() => {
-        if (projectId) {
+        if (projectId && !extractionStartedRef.current) {
+            extractionStartedRef.current = true;
             loadProjectAndExtractTerms();
         }
     }, [projectId]);
@@ -53,9 +55,11 @@ const ProjectTermsValidation = () => {
             const project = await getProject(projectId || '');
             setProjectName(project.name);
             
+            let currentCat = 'LOGICIEL';
             const gen = (project as any).generation_params;
             if (gen) {
                 const cat = gen.category || 'LOGICIEL';
+                currentCat = cat;
                 setCategory(cat);
                 
                 // Si termes déjà extraits, les charger
@@ -93,13 +97,15 @@ const ProjectTermsValidation = () => {
                 }
             }
             
+            let currentPlatform = 'TIKTOK';
             if (project.platforms && project.platforms.length > 0) {
                 setPlatforms(project.platforms);
-                setPlatform(project.platforms[0]);
+                currentPlatform = project.platforms[0];
+                setPlatform(currentPlatform);
             }
             
-            // Extraire les termes
-            await handleExtractTerms();
+            // Extraire les termes directement avec les métadonnées résolues
+            await executeExtraction(currentCat, currentPlatform, project.name);
             
         } catch (error) {
             console.error('Erreur:', error);
@@ -140,13 +146,14 @@ const ProjectTermsValidation = () => {
         return labels[key] || key;
     };
 
-    const handleExtractTerms = async () => {
+    const executeExtraction = async (targetCat: string, targetPlat: string, currentProjName?: string) => {
         setIsExtracting(true);
+        setError(null);
         
         try {
             const result = await extractProjectTerms(projectId || '', {
-                category: category.toUpperCase(),
-                platform: platform.toUpperCase()
+                category: targetCat.toUpperCase(),
+                platform: targetPlat.toUpperCase()
             });
             
             const mandatoryFields = (result.mandatory || []).map((item: any) => ({
@@ -161,14 +168,23 @@ const ProjectTermsValidation = () => {
             
             setMandatory(mandatoryFields);
             setOptional(optionalFields);
+
+            // Persister immédiatement en base pour éviter de recalculer si l'utilisateur recharge
+            const termsDict: Record<string, string> = {};
+            mandatoryFields.forEach((f: any) => { termsDict[f.key] = f.value; });
+            optionalFields.forEach((f: any) => { termsDict[f.key] = f.value; });
+            saveProjectTerms(projectId || '', {
+                category: targetCat,
+                terms: termsDict
+            }).catch(e => console.warn('Sauvegarde termes automatique ignorée:', e));
             
         } catch (error) {
             console.error('Erreur extraction:', error);
             setError('Impossible d\'extraire les termes automatiquement');
             
-            // Créer des champs vides
+            // Créer des champs vides par défaut
             setMandatory([
-                { key: 'nom_produit', label: 'Nom du produit/service', placeholder: '', value: projectName || '', required: true },
+                { key: 'nom_produit', label: 'Nom du produit/service', placeholder: '', value: currentProjName || projectName || '', required: true },
                 { key: 'probleme', label: 'Problème résolu', placeholder: '', value: '', required: true },
                 { key: 'solution', label: 'Solution proposée', placeholder: '', value: '', required: true },
                 { key: 'benefice', label: 'Bénéfice principal', placeholder: '', value: '', required: true },
@@ -178,6 +194,10 @@ const ProjectTermsValidation = () => {
         } finally {
             setIsExtracting(false);
         }
+    };
+
+    const handleExtractTerms = async () => {
+        await executeExtraction(category, platform, projectName);
     };
 
     const handleMandatoryChange = (index: number, value: string) => {

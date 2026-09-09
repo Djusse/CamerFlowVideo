@@ -94,11 +94,11 @@ export const getPipelineLogs = async (batchId: string): Promise<RowLog[]> => {
 };
 
 /**
- * Générer une URL présignée pour le streaming vidéo d'une PipelineRow
+ * Générer une URL présignée pour le streaming/téléchargement vidéo d'une PipelineRow
  * @param rowId - ID de la ligne de pipeline
- * @returns Promise<{ stream_url: string }> - URL de streaming
+ * @returns Promise<{ url: string; expires_at: string }> - URL de streaming et date d'expiration
  */
-export const getVideoStreamUrl = async (rowId: string): Promise<{ stream_url: string }> => {
+export const getVideoStreamUrl = async (rowId: string): Promise<{ url: string; expires_at: string }> => {
   const response = await api.get(`/v1/pipeline/video/${rowId}/stream-url`);
   return response.data;
 };
