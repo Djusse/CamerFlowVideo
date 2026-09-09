@@ -1,0 +1,4 @@
+# file: /home/delta/Stage/projet/CamerFlow/CamerFlowVideo/Backend/app/services/script_generation/gemini.py
+# hypothesis_version: 6.167.1
+
+['\n---\n', '#\\w+', '\\[.*\\]', 'duration_target_sec', 'extracted_terms', 'narration', 'previous_scripts', 'professional', 'user_notes']

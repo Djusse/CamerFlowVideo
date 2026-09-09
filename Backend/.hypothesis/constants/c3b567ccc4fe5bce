@@ -1,0 +1,4 @@
+# file: /home/delta/Stage/projet/CamerFlow/CamerFlowVideo/Backend/app/services/script_generation/groq.py
+# hypothesis_version: 6.167.1
+
+['\n---\n', '#\\w+', '<think>.*?</think>', '\\[.*\\]', '\\[[\\s\\S]*?\\]', 'duration_target_sec', 'extracted_terms', 'index', 'narration', 'previous_scripts', 'professional', 'title', 'user_notes']

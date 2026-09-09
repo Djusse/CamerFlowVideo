@@ -1,0 +1,4 @@
+# file: /home/delta/Stage/projet/CamerFlow/CamerFlowVideo/Backend/app/services/ai_service_v2.py
+# hypothesis_version: 6.167.1
+
+[150, 'AIServiceV2', 'GeminiConnector', 'GroqConnector', 'OllamaConnector', '\\{.*\\}', 'gemini', 'groq', 'legende', 'légende', 'message', 'message_linkedin', 'ollama', 'script', 'video', '…']

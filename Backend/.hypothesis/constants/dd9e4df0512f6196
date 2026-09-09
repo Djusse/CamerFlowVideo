@@ -1,0 +1,4 @@
+# file: /home/delta/Stage/projet/CamerFlow/CamerFlowVideo/Backend/app/services/tts_service.py
+# hypothesis_version: 6.167.1
+
+[60.0, 120, 10000, 'WordBoundary', 'application/json', 'audio', 'audio/mpeg', 'avec', 'ce', 'dans', 'data', 'de', 'des', 'du', 'duration', 'elle', 'elles', 'en', 'en-US-JennyNeural', 'est', 'et', 'fr', 'fr-FR-DeniseNeural', 'il', 'ils', 'je', 'la', 'le', 'les', 'ne', 'nous', 'offset', 'par', 'pas', 'pour', 'que', 'qui', 'se', 'sur', 'text', 'tu', 'type', 'un', 'une', 'utf-8', 'vous', 'àâäéèêëîïôùûüç']

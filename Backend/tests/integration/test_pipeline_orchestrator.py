@@ -40,7 +40,11 @@ from app.models.project import Project
 from app.models.script_version import ScriptVersion
 from app.models.user import User
 from app.services.excel_importer import ExcelRowV2
-from app.services.pipeline_orchestrator import PipelineOrchestrator, extract_narration_text
+from app.services.pipeline_orchestrator import (
+    PipelineOrchestrator,
+    extract_narration_text,
+    sanitize_narration_for_tts,
+)
 
 
 def test_extract_narration_text_uses_validated_scene_narrations_only():
@@ -53,6 +57,58 @@ def test_extract_narration_text_uses_validated_scene_narrations_only():
 def test_extract_narration_text_keeps_legacy_plain_text():
     """Les anciennes versions stockées en texte brut restent compatibles."""
     assert extract_narration_text("Script validé historique.") == "Script validé historique."
+
+
+# ---------------------------------------------------------------------------
+# Tests pour sanitize_narration_for_tts — suppression des marqueurs structurels
+# ---------------------------------------------------------------------------
+
+
+def test_sanitize_strips_dash_markers():
+    """---SCRIPT--- / ---LEGENDE--- : seule la narration entre les deux est conservée."""
+    text = "---SCRIPT---\nBonjour, voici notre produit.\nIl résout vos problèmes.\n---LEGENDE---\n#marketing #video"
+    assert sanitize_narration_for_tts(text) == "Bonjour, voici notre produit.\nIl résout vos problèmes."
+
+
+def test_sanitize_strips_colon_markers():
+    """SCRIPT: / LEGENDE: : seule la narration entre les deux est conservée."""
+    text = "SCRIPT:\nBonjour, voici notre produit.\nLEGENDE:\n#marketing"
+    assert sanitize_narration_for_tts(text) == "Bonjour, voici notre produit."
+
+
+def test_sanitize_no_markers_passthrough():
+    """Sans marqueurs, le texte est retourné tel quel."""
+    assert sanitize_narration_for_tts("Juste du texte brut.") == "Juste du texte brut."
+
+
+def test_sanitize_only_legende_marker():
+    """Sans marqueur SCRIPT, tout ce qui précède ---LEGENDE--- est conservé."""
+    text = "Du texte avant.\n---LEGENDE---\n#hashtag"
+    assert sanitize_narration_for_tts(text) == "Du texte avant."
+
+
+def test_sanitize_only_script_marker():
+    """Sans marqueur LEGENDE, tout ce qui suit ---SCRIPT--- est conservé."""
+    text = "---SCRIPT---\nDu texte après."
+    assert sanitize_narration_for_tts(text) == "Du texte après."
+
+
+def test_sanitize_empty_input():
+    """Entrées vides ou None retournent une chaîne vide."""
+    assert sanitize_narration_for_tts("") == ""
+    assert sanitize_narration_for_tts(None) == ""
+
+
+def test_extract_narration_text_strips_markers_from_plain_text():
+    """extract_narration_text nettoie aussi les marqueurs dans le texte brut."""
+    text = "---SCRIPT---\nNarration validée.\n---LEGENDE---\n#test"
+    assert extract_narration_text(text) == "Narration validée."
+
+
+def test_extract_narration_text_strips_markers_from_json_narrations():
+    """extract_narration_text nettoie les marqueurs dans les narrations JSON."""
+    content = '[{"narration": "---SCRIPT---\\nScène un.\\n---LEGENDE---\\n#tag"}, {"narration": "Scène deux."}]'
+    assert extract_narration_text(content) == "Scène un. Scène deux."
 
 
 # ─── Data classes locaux pour éviter les imports transitifs lourds ────────────

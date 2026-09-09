@@ -52,6 +52,12 @@ export default function ExcelUploadModalV2({ isOpen, onClose }: ExcelUploadModal
         setError('Format de fichier non supporté. Utilisez .xlsx ou .xls.');
         return;
       }
+      if (res.status === 401) {
+        localStorage.removeItem('token');
+        setError('Session expirée. Veuillez vous reconnecter.');
+        window.location.href = '/login';
+        return;
+      }
       if (res.status === 422) {
         const data = await res.json() as { detail?: string };
         setError(data.detail ?? 'Aucune ligne valide trouvée dans le fichier.');

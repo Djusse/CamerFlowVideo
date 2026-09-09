@@ -301,11 +301,35 @@ class AIServiceV2:
         self, raw_text: str
     ) -> Tuple[Optional[str], Optional[str]]:
         """
-        Tente de parser le texte en cherchant les marqueurs SCRIPT: et LEGENDE:.
+        Tente de parser le texte en cherchant les marqueurs de section.
+
+        Deux familles de marqueurs sont reconnues :
+          - ``---SCRIPT---`` / ``---LEGENDE---``  (dash-style, seuls sur leur ligne)
+          - ``SCRIPT:``       / ``LEGENDE:``      (colon-style)
 
         Returns:
-            (script, legende) si le marqueur SCRIPT: est trouvé, (None, None) sinon.
+            (script, legende) si le marqueur SCRIPT est trouvé, (None, None) sinon.
         """
+        # --- Stratégie dash-style : ---SCRIPT--- ... ---LEGENDE--- ---
+        dash_script = re.search(
+            r"(?im)^\s*-{2,}\s*script\s*-{2,}\s*$", raw_text
+        )
+        dash_legende = re.search(
+            r"(?im)^\s*-{2,}\s*l[eé]gende\s*-{2,}\s*$", raw_text
+        )
+        if dash_script:
+            start = dash_script.end()
+            end = dash_legende.start() if dash_legende and dash_legende.start() > start else len(raw_text)
+            script = raw_text[start:end].strip()
+            legende = (
+                raw_text[dash_legende.end():].strip()
+                if dash_legende and dash_legende.end() > start
+                else None
+            )
+            if script:
+                return script, legende
+
+        # --- Stratégie colon-style : SCRIPT: ... LEGENDE: ---
         # Accepte les variantes : SCRIPT:, Script:, script:, LEGENDE:, Légende:, etc.
         script_match = re.search(
             r"(?i)script\s*:\s*(.*?)(?=(?:l[eé]gende|legende)\s*:|$)",

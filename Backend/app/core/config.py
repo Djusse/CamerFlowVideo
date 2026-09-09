@@ -14,7 +14,7 @@ class Settings(BaseSettings):
     # --- Sécurité & Authentification (JWT) ---
     SECRET_KEY: str = "changeme_secret_key_12345" # Clé secrète pour signer les tokens
     ALGORITHM: str = "HS256"
-    ACCESS_TOKEN_EXPIRE_MINUTES: int = 15        # Durée de validité du token d'accès
+    ACCESS_TOKEN_EXPIRE_MINUTES: int = 480       # Durée de validité du token d'accès (8h en dev)
     REFRESH_TOKEN_EXPIRE_DAYS: int = 7           # Durée de validité du refresh token
 
     # --- Persistance des Données (SQL) ---

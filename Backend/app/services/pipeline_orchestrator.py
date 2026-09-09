@@ -43,12 +43,91 @@ if TYPE_CHECKING:
 logger = logging.getLogger(__name__)
 
 
+import re as _re
+
+# ---------------------------------------------------------------------------
+# Sanitisation TTS — suppression des marqueurs structurels AI
+# ---------------------------------------------------------------------------
+
+# Marqueurs de section que l'IA peut inclure dans sa sortie brute.
+# Le TTS ne doit jamais prononcer ces balises ni le contenu de la légende.
+_MARKER_SCRIPT_RE = _re.compile(
+    r"^\s*-{2,}\s*script\s*-{2,}\s*$", _re.IGNORECASE | _re.MULTILINE
+)
+_MARKER_LEGENDE_RE = _re.compile(
+    r"^\s*-{2,}\s*l[eé]gende\s*-{2,}\s*$", _re.IGNORECASE | _re.MULTILINE
+)
+# Variantes « clé : valeur » (SCRIPT: … LEGENDE: …) sur une seule ligne.
+_COLON_SCRIPT_RE = _re.compile(
+    r"(?im)^\s*script\s*:\s*$"
+)
+_COLON_LEGENDE_RE = _re.compile(
+    r"(?im)^\s*l[eé]gende\s*:\s*$"
+)
+
+
+def sanitize_narration_for_tts(text: str) -> str:
+    """Supprime les marqueurs structurels (---SCRIPT---, ---LEGENDE---, etc.)
+    et ne conserve que la narration destinée à la synthèse vocale.
+
+    Gère deux familles de marqueurs :
+      - ``---SCRIPT---`` / ``---LEGENDE---`` (dash-style, sur leur propre ligne)
+      - ``SCRIPT:`` / ``LEGENDE:`` (colon-style, en-tête seul sur une ligne)
+
+    Si aucun marqueur n'est trouvé, le texte est retourné tel quel (strip).
+    Si seul un marqueur SCRIPT est trouvé, tout ce qui suit est retourné.
+    Si seul un marqueur LEGENDE est trouvé, tout ce qui précède est retourné.
+    """
+    if not text:
+        return ""
+
+    result = text.strip()
+
+    # --- Dash-style : ---SCRIPT--- ... ---LEGENDE--- ---
+    script_m = _MARKER_SCRIPT_RE.search(result)
+    legende_m = _MARKER_LEGENDE_RE.search(result)
+
+    if script_m and legende_m:
+        # Prendre le texte entre les deux marqueurs
+        start = script_m.end()
+        end = legende_m.start()
+        if start < end:
+            return result[start:end].strip()
+        # Marqueurs dans le mauvais ordre — retourner ce qui suit ---SCRIPT---
+        return result[start:].strip()
+    if legende_m:
+        # Pas de marqueur SCRIPT : retourner tout ce qui précède ---LEGENDE---
+        return result[: legende_m.start()].strip()
+    if script_m:
+        # Marqueur SCRIPT sans LEGENDE : tout ce qui suit
+        return result[script_m.end():].strip()
+
+    # --- Colon-style : SCRIPT:\n...\nLEGENDE:\n... ---
+    script_c = _COLON_SCRIPT_RE.search(result)
+    legende_c = _COLON_LEGENDE_RE.search(result)
+
+    if script_c and legende_c:
+        start = script_c.end()
+        end = legende_c.start()
+        if start < end:
+            return result[start:end].strip()
+        return result[start:].strip()
+    if legende_c:
+        return result[: legende_c.start()].strip()
+    if script_c:
+        return result[script_c.end():].strip()
+
+    return result
+
+
 def extract_narration_text(script_content: str) -> str:
     """Retourne uniquement la narration d'un script validé.
 
     Les scripts de l'interface sont souvent stockés comme une liste JSON de
     scènes. Le JSON complet (notamment les descriptions visuelles) ne doit pas
     être envoyé au TTS. Les anciens scripts en texte brut restent supportés.
+    Les éventuels marqueurs structurels (---SCRIPT---, ---LEGENDE---) sont
+    également supprimés.
     """
     if not script_content:
         return ""
@@ -56,7 +135,7 @@ def extract_narration_text(script_content: str) -> str:
     try:
         payload = json.loads(script_content)
     except (TypeError, json.JSONDecodeError):
-        return str(script_content).strip()
+        return sanitize_narration_for_tts(str(script_content))
 
     if isinstance(payload, dict):
         scenes = payload.get("scenes")
@@ -66,24 +145,24 @@ def extract_narration_text(script_content: str) -> str:
             for key in ("narration", "script", "text", "texte"):
                 value = payload.get(key)
                 if isinstance(value, str) and value.strip():
-                    return value.strip()
-            return str(script_content).strip()
+                    return sanitize_narration_for_tts(value)
+            return sanitize_narration_for_tts(str(script_content))
 
     if isinstance(payload, list):
         narrations = []
         for scene in payload:
             if isinstance(scene, str) and scene.strip():
-                narrations.append(scene.strip())
+                narrations.append(sanitize_narration_for_tts(scene))
             elif isinstance(scene, dict):
                 for key in ("narration", "script", "text", "texte"):
                     value = scene.get(key)
                     if isinstance(value, str) and value.strip():
-                        narrations.append(value.strip())
+                        narrations.append(sanitize_narration_for_tts(value))
                         break
         if narrations:
-            return " ".join(narrations)
+            return " ".join(n for n in narrations if n)
 
-    return str(script_content).strip()
+    return sanitize_narration_for_tts(str(script_content))
 
 
 def utc_now() -> datetime:
@@ -849,7 +928,7 @@ class PipelineOrchestrator:
                 "=" * 80
             )
             generation = await self._ai_service.generate(prompt, "video")
-            script = generation.script or ""
+            script = sanitize_narration_for_tts(generation.script or "")
             legende = generation.legende or ""
             _log_step("SCRIPT_RETRIEVAL", {
                 "status": "ok",
