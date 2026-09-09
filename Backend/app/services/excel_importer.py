@@ -574,6 +574,8 @@ class ExcelImporter:
             hashtags_suggeres=_opt_str("hashtags_suggeres"),
             url_image_illustration=_opt_str("url_image_illustration"),
             longueur_message=parsed_enums.get("longueur_message"),
+            project_id=_opt_str("project_id"),
+            script_version_id=_opt_str("script_version_id"),
             row_number=row_number,
             warnings=warnings,
         )

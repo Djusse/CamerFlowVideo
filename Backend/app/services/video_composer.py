@@ -631,14 +631,10 @@ class VideoComposer:
         # découpage uniforme donnait un décalage dès que les mots n'avaient pas
         # tous la même durée.
         if script_segments:
-            total_dur = 10.0
-            if timings:
-                total_dur = (
-                    _timing_value(timings[-1], "offset_ms")
-                    + _timing_value(timings[-1], "duration_ms", 1000)
-                ) / 1000.0
-            if audio_duration_ms and audio_duration_ms > 0:
-                total_dur = audio_duration_ms / 1000.0
+            if not timings:
+                raise ValueError(
+                    "Les timings TTS sont requis pour générer des sous-titres synchronisés."
+                )
             sub_y = int(height * 0.65) if height > width else int(height * 0.68)
 
             word_cursor = 0
@@ -705,36 +701,23 @@ class VideoComposer:
                     draw.text(((width - tw) // 2, y_l), line, font=subtitle_font, fill=(*_hex_to_rgb(text_color), 255))
                     y_l += lh + 10
 
-                if timings:
-                    # Les sous-titres visibles doivent suivre exactement la même
-                    # timeline que le SRT. Les timings TTS sont la source de
-                    # vérité ; le découpage en blocs ne doit jamais inventer une
-                    # durée ni lire au-delà du dernier mot reconnu.
-                    if word_cursor >= len(timings):
-                        logger.warning(
-                            "VideoComposer: %d mot(s) du script sans timing TTS",
-                            len(words),
-                        )
-                        continue
+                # Les sous-titres visibles suivent exactement la même timeline
+                # TTS que le SRT, sans extension à la durée du fichier audio.
+                if word_cursor >= len(timings):
+                    logger.warning(
+                        "VideoComposer: %d mot(s) du script sans timing TTS",
+                        len(words),
+                    )
+                    continue
 
-                    first_word = word_cursor
-                    last_word = min(word_cursor + len(words) - 1, len(timings) - 1)
-                    start = _timing_value(timings[first_word], "offset_ms") / 1000.0
-                    end = (
-                        _timing_value(timings[last_word], "offset_ms")
-                        + _timing_value(timings[last_word], "duration_ms", 1000)
-                    ) / 1000.0
-                    word_cursor = last_word + 1
-
-                    # Edge TTS peut fournir une durée audio légèrement plus
-                    # longue que la dernière WordBoundary. Le dernier bloc doit
-                    # rester affiché jusqu'à la fin réelle de la narration,
-                    # sinon le texte disparaît prématurément.
-                    if word_cursor >= len(timings) and audio_duration_ms and audio_duration_ms > 0:
-                        end = max(end, audio_duration_ms / 1000.0)
-                else:
-                    start = i * total_dur / len(script_segments)
-                    end = (i + 1) * total_dur / len(script_segments)
+                first_word = word_cursor
+                last_word = min(word_cursor + len(words) - 1, len(timings) - 1)
+                start = _timing_value(timings[first_word], "offset_ms") / 1000.0
+                end = (
+                    _timing_value(timings[last_word], "offset_ms")
+                    + _timing_value(timings[last_word], "duration_ms", 1000)
+                ) / 1000.0
+                word_cursor = last_word + 1
 
                 # Créer le clip avec les bornes réelles du TTS.
                 clip = ImageClip(np.array(img)).set_start(start).set_duration(max(0.05, end - start)).fx(fadein, 0.15).set_position((0, sub_y))

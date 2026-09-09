@@ -261,6 +261,11 @@ class PipelineOrchestrator:
                 id=str(uuid.uuid4()),
                 batch_id=batch_id,
                 user_id=user_id,
+                # Le projet choisi dans le workflow manuel est la source de
+                # vérité dès la création. Cela évite qu'une ligne soit liée à
+                # un projet historique avant la résolution stricte de la
+                # version de script demandée.
+                project_id=excel_row.project_id,
                 row_number=excel_row.row_number,
                 id_video=excel_row.id_video,
                 type_publication=excel_row.type_publication,
@@ -739,6 +744,11 @@ class PipelineOrchestrator:
         script = ""
         legende = ""
         requested_version_id = (getattr(excel_row, "script_version_id", None) or "").strip()
+        logger.info(
+            "_run_video_pipeline : script selection — project_id=%s requested_version_id=%s",
+            pipeline_row.project_id if pipeline_row else None,
+            requested_version_id or None,
+        )
         
         if pipeline_row and pipeline_row.project_id:
             if requested_version_id:
@@ -768,6 +778,14 @@ class PipelineOrchestrator:
             # utiliser uniquement les narrations validées, jamais les champs
             # visuels ou la représentation JSON elle-même.
             script = extract_narration_text(script_version.content)
+            logger.info(
+                "_run_video_pipeline : script resolved — requested_version_id=%s "
+                "resolved_version_id=%s narration_length=%d narration_prefix=%r",
+                requested_version_id or None,
+                script_version.id,
+                len(script),
+                script[:120],
+            )
             logger.info(
                 "=" * 80
             )

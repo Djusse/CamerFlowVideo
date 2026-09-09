@@ -167,6 +167,8 @@ const ProjectScript = () => {
             return;
         }
         
+        const selectedVersionId = vId ?? localActiveVersionId;
+
         if (vId) {
             setLocalActiveVersionId(vId);
         }
@@ -179,7 +181,10 @@ const ProjectScript = () => {
             console.error('Erreur mise à jour statut:', error);
         }
         
-        navigate(`/projects/${projectId}/video`);
+        const versionQuery = selectedVersionId
+            ? `?versionId=${encodeURIComponent(selectedVersionId)}`
+            : '';
+        navigate(`/projects/${projectId}/video${versionQuery}`);
     };
 
     return (

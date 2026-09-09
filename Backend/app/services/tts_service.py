@@ -1,5 +1,6 @@
 import json
 import asyncio
+import logging
 from dataclasses import dataclass, asdict
 from io import BytesIO
 from typing import List, Optional
@@ -7,6 +8,13 @@ from typing import List, Optional
 import edge_tts
 
 from app.services.storage_service import StorageService
+
+
+logger = logging.getLogger(__name__)
+
+
+class TTSSynthesisError(RuntimeError):
+    """Raised when Edge TTS cannot provide synchronized audio and word timings."""
 
 
 @dataclass
@@ -75,7 +83,11 @@ class TTSService:
         )
 
         # 2 — Streaming synthesis (20s timeout)
-        communicate = edge_tts.Communicate(text, voice)
+        communicate = edge_tts.Communicate(
+            text,
+            voice,
+            boundary="WordBoundary",
+        )
         audio_chunks: List[bytes] = []
         timings: List[WordTiming] = []
 
@@ -94,18 +106,43 @@ class TTSService:
 
         try:
             await asyncio.wait_for(_stream_tts(), timeout=60.0)
-        except Exception as e:
-            print(f"⚠️ TTSService : Edge TTS timeout/erreur : {e}")
+        except Exception as exc:
+            logger.exception(
+                "TTSService: Edge TTS synthesis failed — batch_id=%s row_id=%s",
+                batch_id,
+                row_id,
+            )
+            raise TTSSynthesisError("La synthèse vocale Edge TTS a échoué.") from exc
 
         # 3 — Assemble MP3
         audio_bytes = b"".join(audio_chunks)
 
+        # Audio and WordBoundary events are an indivisible result: allowing one
+        # without the other would force the SRT/composer to invent a timeline.
+        if not audio_bytes:
+            raise TTSSynthesisError("Edge TTS n'a retourné aucune donnée audio.")
+        if not timings:
+            raise TTSSynthesisError(
+                "Edge TTS n'a retourné aucun timing de mot (WordBoundary)."
+            )
+
         # 4 — Compute total duration
-        if timings:
-            duration_ms = timings[-1].offset_ms + timings[-1].duration_ms
-        else:
-            # Rough estimate: MP3 at ~128 kbps → 16 bytes/ms
-            duration_ms = len(audio_bytes) // 16 if audio_bytes else 0
+        duration_ms = timings[-1].offset_ms + timings[-1].duration_ms
+        logger.info(
+            "TTSService: synthesis complete — batch_id=%s row_id=%s "
+            "language=%s voice=%s text_length=%d text_prefix=%r boundaries=%d "
+            "timing_start_ms=%d timing_end_ms=%d audio_bytes=%d",
+            batch_id,
+            row_id,
+            effective_language,
+            voice,
+            len(text),
+            text[:120],
+            len(timings),
+            timings[0].offset_ms,
+            duration_ms,
+            len(audio_bytes),
+        )
 
         # 5 — MinIO keys
         mp3_key = f"pipeline/batches/{batch_id}/{row_id}/audio.mp3"

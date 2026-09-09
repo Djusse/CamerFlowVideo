@@ -36,6 +36,8 @@ for _mod in [
 # ─── Imports applicatifs (après patch) ───────────────────────────────────────
 from app.models.base import Base
 from app.models.pipeline import PipelineBatch, PipelineRow, PipelineStatus
+from app.models.project import Project
+from app.models.script_version import ScriptVersion
 from app.models.user import User
 from app.services.excel_importer import ExcelRowV2
 from app.services.pipeline_orchestrator import PipelineOrchestrator, extract_narration_text
@@ -513,4 +515,87 @@ def test_video_pipeline_steps_executed_in_order():
         f"La ligne devrait être PUBLISHED, statut actuel : {row_record.status}"
     )
 
+    db.close()
+
+
+def _attach_project_with_scripts(db, user_id, pipeline_row, scripts):
+    project = Project(
+        id=str(uuid.uuid4()),
+        name="Projet sélection version",
+        platforms=["TikTok"],
+        user_id=user_id,
+    )
+    db.add(project)
+    db.flush()
+    for script in scripts:
+        script.project_id = project.id
+        db.add(script)
+    pipeline_row.project_id = project.id
+    db.commit()
+    return project
+
+
+def test_video_pipeline_uses_explicit_validated_script_version():
+    db = Session()
+    batch_id = str(uuid.uuid4())
+    user_id = str(uuid.uuid4())
+    excel_row = make_excel_row()
+    pipeline_row = _create_db_fixtures(db, batch_id, user_id, [excel_row])[0]
+
+    selected = ScriptVersion(
+        id=str(uuid.uuid4()), version=1, content="Narration sélectionnée.", is_validated=True
+    )
+    latest = ScriptVersion(
+        id=str(uuid.uuid4()), version=2, content="Narration plus récente.", is_validated=True
+    )
+    project = _attach_project_with_scripts(
+        db, user_id, pipeline_row, [selected, latest]
+    )
+    excel_row.project_id = project.id
+    excel_row.script_version_id = selected.id
+
+    tts = MagicMock()
+    tts.synthesize = AsyncMock(
+        return_value=TTSResult("http://storage/audio.mp3", [], 1000)
+    )
+    orchestrator = make_orchestrator(tts_mock=tts)
+
+    asyncio.run(
+        orchestrator._run_video_pipeline(excel_row, pipeline_row.id, batch_id, db)
+    )
+
+    assert tts.synthesize.await_args.kwargs["text"] == "Narration sélectionnée."
+    orchestrator._ai_service.generate.assert_not_awaited()
+    db.close()
+
+
+def test_video_pipeline_rejects_explicit_unvalidated_script_version():
+    db = Session()
+    batch_id = str(uuid.uuid4())
+    user_id = str(uuid.uuid4())
+    excel_row = make_excel_row()
+    pipeline_row = _create_db_fixtures(db, batch_id, user_id, [excel_row])[0]
+
+    requested = ScriptVersion(
+        id=str(uuid.uuid4()), version=1, content="Brouillon.", is_validated=False
+    )
+    fallback = ScriptVersion(
+        id=str(uuid.uuid4()), version=2, content="Version validée.", is_validated=True
+    )
+    project = _attach_project_with_scripts(
+        db, user_id, pipeline_row, [requested, fallback]
+    )
+    excel_row.project_id = project.id
+    excel_row.script_version_id = requested.id
+    orchestrator = make_orchestrator()
+
+    with pytest.raises(ValueError, match="introuvable, non validée"):
+        asyncio.run(
+            orchestrator._run_video_pipeline(
+                excel_row, pipeline_row.id, batch_id, db
+            )
+        )
+
+    orchestrator._tts_service.synthesize.assert_not_awaited()
+    orchestrator._ai_service.generate.assert_not_awaited()
     db.close()

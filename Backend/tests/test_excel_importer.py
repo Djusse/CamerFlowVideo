@@ -107,6 +107,24 @@ class TestExcelImporterValidRows:
         assert vr.ton_souhaite == "Dynamique"
         assert vr.nom_entreprise == "Megasoft"
 
+    def test_manual_workflow_ids_are_preserved(self):
+        """Le projet et la version choisis doivent atteindre le pipeline."""
+        project_id = "e9c6d585-e1dd-4f41-bdab-4866064e0ca9"
+        version_id = "f6f31e8d-5325-4e22-8dda-7ff293ab5b05"
+        row = _valid_row(project_id=project_id, script_version_id=version_id)
+
+        result = ExcelImporter().parse(
+            _make_xlsx(
+                [row],
+                extra_headers=["project_id", "script_version_id"],
+            ),
+            "test.xlsx",
+        )
+
+        assert len(result.valid_rows) == 1
+        assert result.valid_rows[0].project_id == project_id
+        assert result.valid_rows[0].script_version_id == version_id
+
 
 class TestExcelImporterTypeContenuInvalid:
     def test_invalid_type_contenu_goes_to_skipped_rows(self):

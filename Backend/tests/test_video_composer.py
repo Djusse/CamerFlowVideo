@@ -294,6 +294,52 @@ class TestScriptSegments:
         assert _build_script_segments("texte original", timings) == []
 
 
+class TestSynchronizedTextLayer:
+    def test_rejects_subtitles_without_tts_timings(self):
+        composer = VideoComposer()
+
+        with pytest.raises(ValueError, match="timings TTS sont requis"):
+            composer._build_text_layer(
+                width=1080,
+                height=1920,
+                script_segments=["Sous-titre non synchronisé"],
+                timings=[],
+                font_path=None,
+                audio_duration_ms=10_000,
+            )
+
+    def test_final_subtitle_ends_at_word_boundary_not_audio_duration(self):
+        composer = VideoComposer()
+        created_clips = []
+
+        def make_recording_clip(*args, **kwargs):
+            clip = _make_clip_mock("RecordedSubtitle")
+            clip.set_start.side_effect = lambda value: setattr(clip, "recorded_start", value) or clip
+            clip.set_duration.side_effect = lambda value: setattr(clip, "recorded_duration", value) or clip
+            created_clips.append(clip)
+            return clip
+
+        with patch(
+            "app.services.video_composer.ImageClip",
+            side_effect=make_recording_clip,
+        ):
+            composer._build_text_layer(
+                width=1080,
+                height=1920,
+                script_segments=["Bonjour monde"],
+                timings=[
+                    {"word": "Bonjour", "offset_ms": 500, "duration_ms": 300},
+                    {"word": "monde", "offset_ms": 1000, "duration_ms": 400},
+                ],
+                font_path=None,
+                audio_duration_ms=5000,
+            )
+
+        subtitle = created_clips[0]
+        assert subtitle.recorded_start == 0.5
+        assert abs(subtitle.recorded_duration - 0.9) < 1e-9
+
+
 class TestBuildBackground:
     """Tests pour VideoComposer._build_background."""
 
