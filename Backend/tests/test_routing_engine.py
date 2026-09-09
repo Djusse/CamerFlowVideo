@@ -557,6 +557,32 @@ class TestPlatformInstructions:
         assert any("Instagram" in msg for msg in warning_messages)
 
 
+class TestDurationInstructions:
+    def test_custom_duration_adds_duration_and_dynamic_scene_instructions(self):
+        template = _make_template(category="doc1", body="Script pour {{nom_produit}}.")
+        engine, _ = _make_routing_engine(find_for_row_return=template)
+
+        prompt = engine.route(_make_excel_row(duree_souhaitee=90), _make_db())
+
+        assert "90 secondes" in prompt
+        assert "10 scènes" in prompt
+        assert "25 mots" not in prompt
+        assert "50 mots" not in prompt
+        assert "100 mots" not in prompt
+
+    def test_template_duration_is_not_duplicated(self):
+        template = _make_template(
+            category="doc1",
+            body="Durée cible : {{duree}} secondes. Script.",
+        )
+        engine, _ = _make_routing_engine(find_for_row_return=template)
+
+        prompt = engine.route(_make_excel_row(duree_souhaitee=90), _make_db())
+
+        assert prompt.count("Durée cible") == 1
+        assert "10 scènes" in prompt
+
+
 # ---------------------------------------------------------------------------
 # Test supplémentaire — TemplateNotFoundError levée si aucun template trouvé
 # ---------------------------------------------------------------------------

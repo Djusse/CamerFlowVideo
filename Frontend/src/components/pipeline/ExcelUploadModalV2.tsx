@@ -172,6 +172,8 @@ export default function ExcelUploadModalV2({ isOpen, onClose }: ExcelUploadModal
                   </div>
                   <p>
                     <code>date_publication</code> est obligatoire (ex. <code>2026-12-01</code>).
+                    <code>duree_souhaitee</code> accepte toute durée entière strictement positive
+                    (par exemple <code>90</code> secondes).
                     Pour <code>message_linkedin</code>, la plateforme doit être LinkedIn et
                     <code> duree_souhaitee</code> peut rester vide.
                   </p>

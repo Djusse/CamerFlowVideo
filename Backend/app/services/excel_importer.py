@@ -156,8 +156,6 @@ class ExcelImporter:
 
     VALID_PLATFORMS = {"TikTok", "Facebook", "LinkedIn", "YouTube"}
 
-    VALID_DURATIONS = {15, 30, 60}
-
     VALID_CATEGORIE_PRODUIT = {
         "ERP",
         "Securite/Risques",
@@ -483,14 +481,16 @@ class ExcelImporter:
         duree_souhaitee = 0
         try:
             if duree_raw is not None and str(duree_raw).strip() != "":
-                duree_souhaitee = int(float(str(duree_raw).strip()))
+                parsed_duration = float(str(duree_raw).strip())
+                if parsed_duration.is_integer():
+                    duree_souhaitee = int(parsed_duration)
         except (ValueError, TypeError):
             duree_souhaitee = 0
 
-        if type_publication == "video" and duree_souhaitee not in self.VALID_DURATIONS:
+        if type_publication == "video" and duree_souhaitee <= 0:
             reason = (
-                f"Valeur '{duree_raw}' invalide pour duree_souhaitee (type_publication=video). "
-                f"Valeurs acceptées : {sorted(self.VALID_DURATIONS)}"
+                f"Valeur '{duree_raw}' invalide pour duree_souhaitee "
+                "(type_publication=video). La durée doit être un entier strictement positif."
             )
             logger.warning("Ligne %d ignorée — %s", row_number, reason)
             return None, {"row": row_number, "reason": reason, "column": "duree_souhaitee"}

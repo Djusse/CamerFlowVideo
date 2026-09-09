@@ -18,9 +18,7 @@ Adaptations :
     plateforme_cible=LinkedIn  → ton professionnel, accroche 140-210 chars
     plateforme_cible=YouTube   → accroche dans les 5 secondes, structure narrative
 
-    duree_souhaitee=15  → script ~25 mots
-    duree_souhaitee=30  → script ~50 mots
-    duree_souhaitee=60  → script ~100 mots
+    duree_souhaitee     → durée cible et nombre de scènes calculé dynamiquement
 
     categorie_produit ou categorie_formation renseignées → instructions
     supplémentaires ajoutées au prompt.
@@ -84,28 +82,6 @@ _PLATFORM_INSTRUCTIONS: dict = {
         "- Structure narrative claire : Problème → Solution → Bénéfice → Call-to-action.\n"
         "- Ton éducatif et informatif, optimisé pour la rétention.\n"
         "- Phrases de longueur moyenne (8-12 mots), expliquant clairement le concept.\n"
-    ),
-}
-
-# ---------------------------------------------------------------------------
-# Constantes — instructions d'adaptation par durée
-# ---------------------------------------------------------------------------
-
-_DURATION_INSTRUCTIONS: dict = {
-    15: (
-        "\n\n---\n"
-        "Contrainte de durée :\n"
-        "Le script doit être court : environ 25 mots au total (vidéo de 15 secondes).\n"
-    ),
-    30: (
-        "\n\n---\n"
-        "Contrainte de durée :\n"
-        "Le script doit être concis : environ 50 mots au total (vidéo de 30 secondes).\n"
-    ),
-    60: (
-        "\n\n---\n"
-        "Contrainte de durée :\n"
-        "Le script doit être développé : environ 100 mots au total (vidéo de 60 secondes).\n"
     ),
 }
 
@@ -271,7 +247,7 @@ class RoutingEngine:
 
         prompt = self._inject_variables(template.body, row)
         prompt = self._add_platform_instructions(prompt, row.plateforme_cible)
-        prompt = self._add_duration_instructions(prompt, row.duree_souhaitee)
+        prompt = self._add_duration_and_scene_instructions(prompt, row.duree_souhaitee)
         prompt = self._add_category_instructions(prompt, row)
 
         logger.info(
@@ -411,34 +387,33 @@ class RoutingEngine:
             return prompt
         return prompt + instruction
 
-    def _add_duration_instructions(self, prompt: str, duration_sec: int) -> str:
+    def _add_duration_and_scene_instructions(self, prompt: str, duration_sec: int) -> str:
+        """Ajoute les consignes interactives manquantes au template Excel.
+
+        Les templates restent éditables par les administrateurs. Pour éviter de
+        créer deux contraintes concurrentes, la durée n'est ajoutée que si le
+        template final ne la mentionne pas déjà. Le nombre de scènes est calculé
+        comme dans le mode interactif Gemini, sans imposer de nombre de mots.
         """
-        Ajoute les instructions de contrainte de durée à la fin du prompt.
-
-        Mapping :
-            15 s → ~25 mots
-            30 s → ~50 mots
-            60 s → ~100 mots
-
-        Si la durée n'est pas dans le mapping (ex: 0 pour message_linkedin),
-        le prompt est retourné tel quel.
-
-        Args:
-            prompt:       Prompt en cours d'assemblage.
-            duration_sec: Valeur numérique de duree_souhaitee.
-
-        Returns:
-            Prompt enrichi des instructions de durée.
-        """
-        instruction = _DURATION_INSTRUCTIONS.get(duration_sec)
-        if instruction is None:
-            logger.debug(
-                "_add_duration_instructions : durée %d s non mappée — "
-                "aucune instruction ajoutée.",
-                duration_sec,
-            )
+        if duration_sec <= 0:
             return prompt
-        return prompt + instruction
+
+        scenes_count = max(2, min(int(duration_sec / 4), 10))
+        additions = []
+
+        if not re.search(r"\b\d+(?:[.,]\d+)?\s*secondes?\b|durée\s*(?:cible|totale)", prompt, re.IGNORECASE):
+            additions.append(f"- Durée totale cible : {duration_sec} secondes.")
+
+        if not re.search(r"\bsc[eè]ne(?:s)?\b", prompt, re.IGNORECASE):
+            additions.append(
+                f"- Découpe le script en environ {scenes_count} scènes pour couvrir "
+                f"la durée totale de {duration_sec} secondes."
+            )
+
+        if not additions:
+            return prompt
+
+        return prompt + "\n\n---\nInstructions de durée et de découpage :\n" + "\n".join(additions) + "\n"
 
     def _add_category_instructions(self, prompt: str, row: ExcelRowV2) -> str:
         """

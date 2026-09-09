@@ -32,7 +32,7 @@ VALID_CONTENT_TYPES = [
 ]
 VALID_PUBLICATION_TYPES = ["video", "message_linkedin"]
 VALID_PLATFORMS = ["TikTok", "Facebook", "LinkedIn", "YouTube"]
-VALID_DURATIONS = [15, 30, 60]
+VALID_DURATIONS = [1, 15, 30, 60, 90, 300]
 
 REQUIRED_COLS = [
     "id_video", "type_contenu", "type_publication", "plateforme_cible",
@@ -300,16 +300,14 @@ def test_property3_invalid_plateforme_cible_rejects_row(invalid_platform):
     assert len(result.skipped_rows) >= 1
 
 
-@given(
-    invalid_duration=st.integers().filter(lambda n: n not in VALID_DURATIONS)
-)
+@given(invalid_duration=st.integers(max_value=0))
 @settings(max_examples=100)
 def test_property3_invalid_duree_souhaitee_rejects_video_row(invalid_duration):
     """
     **Validates: Requirements 1.6**
 
     Property 3d — Pour type_publication = 'video', toute valeur de
-    duree_souhaitee hors de {15, 30, 60} doit provoquer le rejet de la ligne.
+    duree_souhaitee nulle ou négative doit provoquer le rejet de la ligne.
     """
     row = _make_valid_row_dict()
     row["type_publication"] = "video"
@@ -321,7 +319,7 @@ def test_property3_invalid_duree_souhaitee_rejects_video_row(invalid_duration):
 
     assert len(result.errors) == 0, f"Unexpected errors: {result.errors}"
     assert len(result.valid_rows) == 0, (
-        f"duree_souhaitee={invalid_duration} (invalid for video) should be rejected, "
+        f"duree_souhaitee={invalid_duration} (non-positive for video) should be rejected, "
         f"but valid_rows={result.valid_rows}"
     )
     assert len(result.skipped_rows) >= 1

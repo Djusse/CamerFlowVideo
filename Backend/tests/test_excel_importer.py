@@ -62,6 +62,15 @@ def _valid_row(**overrides) -> dict:
 # ─── Tests ────────────────────────────────────────────────────────────────────
 
 class TestExcelImporterValidRows:
+    def test_custom_positive_duration_is_accepted(self):
+        result = ExcelImporter().parse(
+            _make_xlsx([_valid_row(duree_souhaitee=90)]), "test.xlsx"
+        )
+
+        assert result.errors == []
+        assert len(result.valid_rows) == 1
+        assert result.valid_rows[0].duree_souhaitee == 90
+
     def test_all_required_columns_produces_valid_rows(self):
         rows = [
             _valid_row(id_video="V1"),
