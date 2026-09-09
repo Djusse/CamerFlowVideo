@@ -11,7 +11,7 @@ import Sidebar from '../components/dashboard/Sidebar';
 import { ArrowLeft, Download, Eye, FileText, Share2, CheckCircle2, ExternalLink, Music, Linkedin as LinkedinIcon, Facebook as FacebookIcon, Youtube as YoutubeIcon } from 'lucide-react';
 import { getProject, type Project } from '../api/projects';
 import { getScript } from '../api/scripts';
-import VideoPlayer from '../components/pipeline/VideoPlayer';
+import type { Scene } from '../components/project/ScriptEditor/SceneCard';
 
 const ProjectSummary = () => {
     const { projectId } = useParams<{ projectId: string }>();
@@ -19,7 +19,7 @@ const ProjectSummary = () => {
     const [isSidebarCollapsed, setIsSidebarCollapsed] = useState(false);
     
     const [project, setProject] = useState<Project | null>(null);
-    const [script, setScript] = useState<any[]>([]);
+    const [script, setScript] = useState<Scene[]>([]);
     const [videoUrl, setVideoUrl] = useState<string | null>(null);
     const [publishedUrl, setPublishedUrl] = useState<string | null>(null);
     const [platform, setPlatform] = useState<string | null>(null);
@@ -38,15 +38,17 @@ const ProjectSummary = () => {
             // Charger le projet
             const proj = await getProject(projectId || '');
             setProject(proj);
+            // L'URL de la vidéo est directement disponible sur le projet
+            if (proj.video_url) {
+                setVideoUrl(proj.video_url);
+            }
             
             // Charger le script si disponible
-            if (proj.active_script_version_id) {
-                try {
-                    const scriptData = await getScript(proj.active_script_version_id);
-                    setScript(scriptData.segments || []);
-                } catch (error) {
-                    console.error('Erreur chargement script:', error);
-                }
+            try {
+                const scenes = await getScript(projectId || '');
+                setScript(scenes || []);
+            } catch (error) {
+                console.error('Erreur chargement script:', error);
             }
             
             // Récupérer l'URL de la vidéo depuis localStorage ou depuis le projet
@@ -194,10 +196,14 @@ const ProjectSummary = () => {
                             
                             {videoUrl ? (
                                 <div className="relative aspect-[9/16] bg-black rounded-xl overflow-hidden">
-                                    <VideoPlayer
-                                        videoUrl={videoUrl}
-                                        onError={(err) => console.error('Erreur lecteur:', err)}
-                                    />
+                                    <video
+                                        src={videoUrl}
+                                        controls
+                                        className="w-full h-full"
+                                        aria-label="Aperçu vidéo du projet"
+                                    >
+                                        Votre navigateur ne supporte pas la lecture vidéo HTML5.
+                                    </video>
                                 </div>
                             ) : (
                                 <div className="relative aspect-[9/16] bg-gray-100  rounded-xl flex items-center justify-center">
@@ -215,24 +221,24 @@ const ProjectSummary = () => {
                             
                             <div className="space-y-4 max-h-[600px] overflow-y-auto pr-2">
                                 {script.length > 0 ? (
-                                    script.map((segment, index) => (
-                                        <div key={index} className="p-4 bg-gray-50  rounded-xl border border-gray-100 ">
+                                    script.map((scene, index) => (
+                                        <div key={scene.id ?? index} className="p-4 bg-gray-50  rounded-xl border border-gray-100 ">
                                             <div className="flex items-center gap-2 mb-2">
                                                 <span className="px-2 py-0.5 bg-purple-100  text-purple-700  text-xs font-bold rounded">
-                                                    Segment {index + 1}
+                                                    Scène {index + 1}
                                                 </span>
-                                                {segment.voice_over && (
-                                                    <span className="text-xs text-gray-500 ">
-                                                        Voix: {segment.voice_over}
+                                                {scene.title && (
+                                                    <span className="text-xs font-medium text-gray-600 ">
+                                                        {scene.title}
                                                     </span>
                                                 )}
                                             </div>
                                             <p className="text-sm text-gray-700  leading-relaxed">
-                                                {segment.text}
+                                                {scene.narration}
                                             </p>
-                                            {segment.visual_instructions && (
+                                            {scene.visual_description && (
                                                 <p className="text-xs text-gray-500  mt-2 italic">
-                                                    Visuel: {segment.visual_instructions}
+                                                    Visuel: {scene.visual_description}
                                                 </p>
                                             )}
                                         </div>

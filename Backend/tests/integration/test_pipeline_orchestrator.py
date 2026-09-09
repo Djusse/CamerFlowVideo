@@ -43,6 +43,7 @@ from app.services.excel_importer import ExcelRowV2
 from app.services.pipeline_orchestrator import (
     PipelineOrchestrator,
     extract_narration_text,
+    normalize_generated_script,
     sanitize_narration_for_tts,
 )
 
@@ -57,6 +58,18 @@ def test_extract_narration_text_uses_validated_scene_narrations_only():
 def test_extract_narration_text_keeps_legacy_plain_text():
     """Les anciennes versions stockées en texte brut restent compatibles."""
     assert extract_narration_text("Script validé historique.") == "Script validé historique."
+
+
+def test_normalize_generated_script_preserves_all_scenes_and_tts_only_narration():
+    raw = '[{"index": 1, "title": "Problème", "narration": "Premier texte.", "visual_description": "Ne pas lire."}, {"index": 2, "title": "Solution", "narration": "Deuxième texte."}]'
+
+    narration, scenes = normalize_generated_script(raw, title="Produit")
+
+    assert narration == "Premier texte. Deuxième texte."
+    assert len(scenes) == 2
+    assert [scene["index"] for scene in scenes] == [1, 2]
+    assert scenes[0]["visual_description"] == "Ne pas lire."
+    assert "Ne pas lire" not in narration
 
 
 # ---------------------------------------------------------------------------

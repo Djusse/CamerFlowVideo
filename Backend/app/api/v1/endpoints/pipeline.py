@@ -24,6 +24,7 @@ from app.api.deps import get_current_user, get_current_user_from_query, get_db
 from app.models.pipeline import PipelineBatch, PipelineRow
 from app.models.user import User
 from app.services.pipeline_orchestrator import PipelineOrchestrator
+from app.services.excel_importer import ExcelImporter, excel_row_to_preview
 
 logger = logging.getLogger(__name__)
 
@@ -36,6 +37,16 @@ router = APIRouter()
 class RunBatchResponse(BaseModel):
     """Réponse retournée après le démarrage d'un batch."""
     batch_id: str
+
+
+class ComplianceResponse(BaseModel):
+    valid: bool
+    total_rows: int
+    valid_rows: int
+    rows: list[dict]
+    skipped_rows: list[dict]
+    errors: list[str]
+    warnings: list[str]
 
 
 class RowStatusItem(BaseModel):
@@ -128,6 +139,28 @@ async def run_pipeline(
     )
 
     return RunBatchResponse(batch_id=batch_id)
+
+
+@router.post("/validate", response_model=ComplianceResponse)
+async def validate_pipeline_file(
+    file: UploadFile = File(...),
+    current_user: User = Depends(get_current_user),
+):
+    """Valide un Excel sans lancer le pipeline ni appeler de provider IA."""
+    filename = file.filename or ""
+    if not filename.lower().endswith((".xlsx", ".xls")):
+        raise HTTPException(status_code=400, detail="Format de fichier non supporté. Seuls les fichiers .xlsx et .xls sont acceptés.")
+    result = ExcelImporter().parse(await file.read(), filename)
+    warnings = [warning for row in result.valid_rows for warning in row.warnings]
+    return ComplianceResponse(
+        valid=not result.errors and bool(result.valid_rows),
+        total_rows=len(result.valid_rows) + len(result.skipped_rows),
+        valid_rows=len(result.valid_rows),
+        rows=[excel_row_to_preview(row) for row in result.valid_rows],
+        skipped_rows=result.skipped_rows,
+        errors=result.errors,
+        warnings=warnings,
+    )
 
 
 # ---------------------------------------------------------------------------

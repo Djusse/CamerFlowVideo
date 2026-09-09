@@ -39,6 +39,20 @@ class SpreadsheetResponse(BaseModel):
     error: Optional[str] = None
 
 
+def _compliance_data(result: GoogleSheetsParseResult) -> dict:
+    warnings = list(result.warnings)
+    warnings.extend(warning for row in result.excel_rows for warning in row.warnings)
+    return {
+        "valid": not result.errors and bool(result.excel_rows),
+        "total_rows": result.total_rows,
+        "valid_rows": result.valid_rows,
+        "rows": [excel_row_to_preview(row) for row in result.excel_rows],
+        "skipped_rows": result.skipped_rows,
+        "errors": result.errors,
+        "warnings": warnings,
+    }
+
+
 class AutoPublishConfigRequest(BaseModel):
     range_name: str = "A:Z"
     is_active: bool = True
@@ -292,6 +306,32 @@ async def get_spreadsheet_data(
     except Exception as e:
         logger.error("Erreur get_spreadsheet_data: %s", e, exc_info=True)
         raise HTTPException(status_code=500, detail=f"Erreur inattendue: {e}") from e
+
+
+@router.post("/spreadsheet/{spreadsheet_id}/validate")
+async def validate_spreadsheet_data(
+    spreadsheet_id: str,
+    request: SpreadsheetRequest,
+    current_user: User = Depends(get_current_user),
+    oauth_service: OAuthService = Depends(get_oauth_service),
+    db: Session = Depends(get_db),
+):
+    """Vérifie la conformité Document 0 sans démarrer de batch."""
+    try:
+        service = await _get_google_service(current_user, oauth_service, db)
+        result = await google_sheets_service.get_spreadsheet_data(
+            service, spreadsheet_id, request.range_name or "A:Z"
+        )
+        if request.selected_rows:
+            selected = set(request.selected_rows)
+            result.excel_rows = [row for row in result.excel_rows if row.row_number in selected]
+            result.valid_rows = len(result.excel_rows)
+        return SpreadsheetResponse(success=not result.errors and bool(result.excel_rows), data=_compliance_data(result))
+    except HTTPException:
+        raise
+    except Exception as exc:
+        logger.error("Erreur validate_spreadsheet_data: %s", exc, exc_info=True)
+        raise HTTPException(status_code=500, detail=f"Erreur inattendue: {exc}") from exc
 
 
 @router.post("/spreadsheet/{spreadsheet_id}/process")

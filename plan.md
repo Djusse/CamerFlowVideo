@@ -328,6 +328,14 @@ Les prompts `message_linkedin` reprennent les sections dédiées des Documents 1
 | 6.5 | Mettre à jour `fonctionnement_application.md` et `.kiro/specs/` | ✅ |
 | 6.6 | Fournir un fichier Excel exemple `exemple_pipeline_v2.xlsx` à la racine et dans `Documentation/` | ✅ |
 
+#### Pré-validation et lancement contrôlé
+
+Les trois entrées structurées doivent suivre le même principe : **importer → valider → prévisualiser → lancer**.
+
+- Excel local : `POST /api/v1/pipeline/validate` contrôle le fichier sans créer de batch ; le lancement reste effectué par `POST /api/v1/pipeline/run` uniquement après validation positive.
+- Google Sheets : `POST /api/v1/google-sheets/spreadsheet/{spreadsheet_id}/validate` contrôle la plage et les lignes sélectionnées ; `POST /api/v1/google-sheets/spreadsheet/{spreadsheet_id}/process` ne doit être appelé qu'après confirmation dans l'aperçu.
+- La réponse de validation expose les lignes valides, les lignes ignorées, les erreurs et les avertissements afin de rendre les corrections visibles avant toute génération.
+
 ---
 
 ### Phase 7 — Publication OAuth réelle (reportée)

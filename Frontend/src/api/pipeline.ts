@@ -55,6 +55,38 @@ export interface RunBatchResponse {
   batch_id: string;
 }
 
+export interface ExcelPreviewRow {
+  row_number: number;
+  id_video: string;
+  type_contenu: string;
+  type_publication: string;
+  plateforme_cible: string;
+  duree_souhaitee: number;
+  nom_produit: string;
+  probleme_resolu: string;
+  date_publication: string | null;
+  appel_action: string;
+  warnings: string[];
+}
+
+export interface ExcelSkippedRow {
+  row?: number;
+  row_number?: number;
+  reason?: string;
+  column?: string;
+  [key: string]: unknown;
+}
+
+export interface ExcelValidationResponse {
+  valid: boolean;
+  total_rows: number;
+  valid_rows: number;
+  rows: ExcelPreviewRow[];
+  skipped_rows: ExcelSkippedRow[];
+  errors: string[];
+  warnings: string[];
+}
+
 // ========================================
 // FONCTIONS API PIPELINE V2
 // ========================================
@@ -68,6 +100,16 @@ export const runPipeline = async (file: File): Promise<RunBatchResponse> => {
   const form = new FormData();
   form.append('file', file);
   const response = await api.post('/v1/pipeline/run', form, {
+    headers: { 'Content-Type': 'multipart/form-data' },
+  });
+  return response.data;
+};
+
+/** Valider un fichier Excel sans créer de batch ni lancer de génération. */
+export const validateExcel = async (file: File): Promise<ExcelValidationResponse> => {
+  const form = new FormData();
+  form.append('file', file);
+  const response = await api.post('/v1/pipeline/validate', form, {
     headers: { 'Content-Type': 'multipart/form-data' },
   });
   return response.data;

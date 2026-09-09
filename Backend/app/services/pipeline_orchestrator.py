@@ -165,6 +165,52 @@ def extract_narration_text(script_content: str) -> str:
     return sanitize_narration_for_tts(str(script_content))
 
 
+def normalize_generated_script(script_content: str, title: str = "Vidéo") -> tuple[str, list[dict]]:
+    """Normalise une sortie IA en narration TTS et scènes persistables."""
+    if not script_content:
+        return "", []
+    try:
+        payload = json.loads(script_content)
+    except (TypeError, json.JSONDecodeError):
+        return sanitize_narration_for_tts(str(script_content)), []
+
+    if isinstance(payload, dict) and isinstance(payload.get("scenes"), list):
+        payload = payload["scenes"]
+    if not isinstance(payload, list):
+        return extract_narration_text(script_content), []
+
+    scenes: list[dict] = []
+    for position, item in enumerate(payload, start=1):
+        if isinstance(item, str):
+            narration = sanitize_narration_for_tts(item)
+            scene = {"index": position, "title": f"Scène {position}", "narration": narration}
+        elif isinstance(item, dict):
+            narration = next(
+                (sanitize_narration_for_tts(item[key]) for key in ("narration", "script", "text", "texte")
+                 if isinstance(item.get(key), str) and item[key].strip()),
+                "",
+            )
+            if not narration:
+                continue
+            scene = {
+                "index": item.get("index", position),
+                "title": item.get("title") or f"Scène {position}",
+                "narration": narration,
+            }
+            if item.get("visual_description") is not None:
+                scene["visual_description"] = str(item["visual_description"])
+        else:
+            continue
+        if scene["narration"]:
+            scene["id"] = item.get("id") if isinstance(item, dict) and item.get("id") else str(uuid.uuid4())
+            scene["is_dirty"] = False
+            scenes.append(scene)
+
+    if not scenes:
+        return extract_narration_text(script_content), []
+    return " ".join(scene["narration"] for scene in scenes), scenes
+
+
 def utc_now() -> datetime:
     """Horloge injectable (patchable dans les tests)."""
     return datetime.utcnow()
@@ -928,7 +974,10 @@ class PipelineOrchestrator:
                 "=" * 80
             )
             generation = await self._ai_service.generate(prompt, "video")
-            script = sanitize_narration_for_tts(generation.script or "")
+            script, generated_scenes = normalize_generated_script(
+                generation.script or "",
+                title=(excel_row.nom_produit or excel_row.id_video or "Vidéo"),
+            )
             legende = generation.legende or ""
             _log_step("SCRIPT_RETRIEVAL", {
                 "status": "ok",
@@ -948,7 +997,46 @@ class PipelineOrchestrator:
             pipeline_row.script = script
             pipeline_row.caption = legende
             db.commit()
-        
+
+        # CORRECTION : persister un ScriptVersion pour les vidéos générées par Excel.
+        # Sans ceci, la page /summary (GET /projects/{id}/script) renvoie une liste
+        # vide car elle lit la table script_versions, qui n'était alimentée que par
+        # le workflow manuel (workflow_orchestrator.generate_script).
+        if pipeline_row and pipeline_row.project_id and script and script_version is None:
+            try:
+                scenes = generated_scenes or [{
+                    "id": str(uuid.uuid4()),
+                    "index": 1,
+                    "title": (excel_row.nom_produit or excel_row.id_video or "Vidéo"),
+                    "narration": script,
+                    "visual_description": "",
+                    "is_dirty": False,
+                }]
+                scenes_payload = json.dumps(scenes, ensure_ascii=False)
+                existing = db.query(ScriptVersion).filter(
+                    ScriptVersion.project_id == pipeline_row.project_id
+                ).order_by(ScriptVersion.version.desc()).first()
+                new_version_num = (existing.version + 1) if existing else 1
+
+                script_version = ScriptVersion(
+                    project_id=pipeline_row.project_id,
+                    version=new_version_num,
+                    content=scenes_payload,
+                    is_validated=True,
+                )
+                db.add(script_version)
+                db.commit()
+                logger.info(
+                    "_run_video_pipeline : ScriptVersion créé (pipeline Excel) — project_id=%s version=%d length=%d",
+                    pipeline_row.project_id,
+                    new_version_num,
+                    len(script),
+                )
+            except Exception as exc:
+                logger.warning(
+                    "_run_video_pipeline : échec création ScriptVersion (non bloquant) : %s", exc
+                )
+
         # Sync projet → SCRIPT_VALIDATED (script prêt)
         _sync_project_status(WorkflowStatus.SCRIPT_VALIDATED)
 

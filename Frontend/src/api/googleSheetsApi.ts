@@ -183,6 +183,24 @@ export const googleSheetsApi = {
   },
 
   /**
+   * Valide un spreadsheet sans créer de batch ni démarrer la génération.
+   * @param spreadsheetId - ID du spreadsheet source
+   * @param rangeName - Plage à valider (défaut: 'A:Z')
+   * @param selectedRows - Lignes à valider (optionnel)
+   */
+  validateSpreadsheetData: async (
+    spreadsheetId: string,
+    rangeName: string = 'A:Z',
+    selectedRows: number[] | null = null
+  ): Promise<GoogleSheetsResult> => {
+    const response = await api.post(`/v1/google-sheets/spreadsheet/${spreadsheetId}/validate`, {
+      range_name: rangeName,
+      selected_rows: selectedRows,
+    });
+    return response.data;
+  },
+
+  /**
    * Traite les données d'un spreadsheet pour créer des projets
    * @param spreadsheetId - ID du spreadsheet à traiter
    * @param rangeName - Plage de données à traiter (défaut: 'A:Z')

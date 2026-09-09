@@ -375,11 +375,16 @@ const ProjectsTable = () => {
         return tabMatch && statusMatch && searchMatch;
     });
 
+    // Tri par date de création (du plus récent au plus ancien)
+    const sortedProjects = [...filteredProjects].sort(
+        (a, b) => new Date(b.created_at).getTime() - new Date(a.created_at).getTime()
+    );
+
     // Pagination
-    const totalPages = Math.ceil(filteredProjects.length / itemsPerPage);
+    const totalPages = Math.ceil(sortedProjects.length / itemsPerPage);
     const startIndex = (currentPage - 1) * itemsPerPage;
     const endIndex = startIndex + itemsPerPage;
-    const paginatedProjects = filteredProjects.slice(startIndex, endIndex);
+    const paginatedProjects = sortedProjects.slice(startIndex, endIndex);
 
     // Réinitialiser la page quand on change de filtre
     useEffect(() => {

@@ -11,6 +11,16 @@
 
 import { useState, useRef } from 'react';
 import { X, Upload, FileSpreadsheet, Loader2, AlertCircle } from 'lucide-react';
+import { runPipeline, validateExcel, type ExcelValidationResponse } from '../../api/pipeline';
+import ExcelValidationPreview from './ExcelValidationPreview';
+
+const getApiError = (error: unknown, fallback: string): string => {
+  if (typeof error === 'object' && error !== null && 'response' in error) {
+    const response = (error as { response?: { data?: { detail?: string } } }).response;
+    if (response?.data?.detail) return response.data.detail;
+  }
+  return error instanceof Error ? error.message : fallback;
+};
 import PipelineMonitor from './PipelineMonitor';
 import VideoPlayer from './VideoPlayer';
 
@@ -23,6 +33,8 @@ export default function ExcelUploadModalV2({ isOpen, onClose }: ExcelUploadModal
   const [file, setFile] = useState<File | null>(null);
   const [batchId, setBatchId] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
+  const [validating, setValidating] = useState(false);
+  const [validationResult, setValidationResult] = useState<ExcelValidationResponse | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [viewingRow, setViewingRow] = useState<{ rowId: string; idVideo: string; platFormeCible?: string } | null>(null);
   const inputRef = useRef<HTMLInputElement>(null);
@@ -30,44 +42,32 @@ export default function ExcelUploadModalV2({ isOpen, onClose }: ExcelUploadModal
   if (!isOpen) return null;
 
   const handleFile = (f: File | null) => {
+    if (f && !/\.(xlsx|xls)$/i.test(f.name)) {
+      setError('Format de fichier non supporté. Utilisez .xlsx ou .xls.');
+      return;
+    }
     setFile(f);
     setError(null);
     setBatchId(null);
+    setValidationResult(null);
+    if (f) {
+      setValidating(true);
+      void validateExcel(f)
+        .then(setValidationResult)
+        .catch((err: unknown) => setError(getApiError(err, 'Impossible de vérifier le fichier Excel.')))
+        .finally(() => setValidating(false));
+    }
   };
 
   const handleSubmit = async () => {
-    if (!file) return;
+    if (!file || !validationResult?.valid) return;
     setLoading(true);
     setError(null);
     try {
-      const token = localStorage.getItem('token') ?? '';
-      const form = new FormData();
-      form.append('file', file);
-      const res = await fetch('/api/v1/pipeline/run', {
-        method: 'POST',
-        headers: { Authorization: `Bearer ${token}` },
-        body: form,
-      });
-      if (res.status === 400) {
-        setError('Format de fichier non supporté. Utilisez .xlsx ou .xls.');
-        return;
-      }
-      if (res.status === 401) {
-        localStorage.removeItem('token');
-        setError('Session expirée. Veuillez vous reconnecter.');
-        window.location.href = '/login';
-        return;
-      }
-      if (res.status === 422) {
-        const data = await res.json() as { detail?: string };
-        setError(data.detail ?? 'Aucune ligne valide trouvée dans le fichier.');
-        return;
-      }
-      if (!res.ok) throw new Error(`Erreur ${res.status}`);
-      const data = await res.json() as { batch_id: string };
+      const data = await runPipeline(file);
       setBatchId(data.batch_id);
     } catch (e: unknown) {
-      setError(e instanceof Error ? e.message : 'Erreur lors du lancement du pipeline.');
+      setError(getApiError(e, 'Erreur lors du lancement du pipeline.'));
     } finally {
       setLoading(false);
     }
@@ -77,6 +77,8 @@ export default function ExcelUploadModalV2({ isOpen, onClose }: ExcelUploadModal
     setFile(null);
     setBatchId(null);
     setError(null);
+    setValidationResult(null);
+    setValidating(false);
     setViewingRow(null);
     onClose();
   };
@@ -176,6 +178,9 @@ export default function ExcelUploadModalV2({ isOpen, onClose }: ExcelUploadModal
                 </div>
               </details>
 
+              {validating && <div className="flex items-center gap-2 rounded-xl bg-indigo-50 px-4 py-3 text-sm text-indigo-700"><Loader2 className="h-4 w-4 animate-spin" /> Vérification de conformité du fichier…</div>}
+              {validationResult && <ExcelValidationPreview result={validationResult} onRun={() => void handleSubmit()} onReset={() => handleFile(null)} loading={loading} />}
+
               {/* Error */}
               {error && (
                 <div className="flex items-start gap-2 px-4 py-3 bg-red-50  text-red-700  rounded-lg text-sm" role="alert">
@@ -185,9 +190,9 @@ export default function ExcelUploadModalV2({ isOpen, onClose }: ExcelUploadModal
               )}
 
               {/* Submit */}
-              <button
+              {!validationResult && <button
                 onClick={() => void handleSubmit()}
-                disabled={!file || loading}
+                disabled={!file || validating || loading}
                 className="w-full py-3 px-6 bg-indigo-600 hover:bg-indigo-700 disabled:bg-indigo-300  text-white font-bold rounded-xl transition-all flex items-center justify-center gap-2"
                 aria-disabled={!file || loading}
               >
@@ -196,7 +201,7 @@ export default function ExcelUploadModalV2({ isOpen, onClose }: ExcelUploadModal
                 ) : (
                   <><FileSpreadsheet className="w-4 h-4" /> Lancer le pipeline</>
                 )}
-              </button>
+              </button>}
             </>
           ) : (
             <PipelineMonitor

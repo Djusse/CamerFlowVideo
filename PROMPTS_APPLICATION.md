@@ -47,6 +47,11 @@ Affiche uniquement le tableau final demandé par le prompt, sans introduction, c
 7. Vérifier que chaque colonne est correctement séparée.  
 8. Enregistrer le fichier au format .xlsx, par exemple  
  campagne_videos_megasoft.xlsx.  
+
+**1 bis. Pré-valider avant de lancer le pipeline**
+Dans l'interface CamerFlow, l'import Excel suit le flux **upload → validation → aperçu → lancement**. La validation appelle `POST /api/v1/pipeline/validate` et ne crée aucun batch : elle affiche les lignes conformes, les lignes ignorées, les erreurs et les avertissements. Le pipeline ne doit être lancé qu'après confirmation de l'aperçu, via `POST /api/v1/pipeline/run`.
+
+Pour une source Google Sheets, le flux équivalent est **import → validation → aperçu → lancement**. La validation appelle `POST /api/v1/google-sheets/spreadsheet/{spreadsheet_id}/validate` avec la plage et, si nécessaire, les numéros de lignes sélectionnés. Le lancement est ensuite effectué par `POST /api/v1/google-sheets/spreadsheet/{spreadsheet_id}/process`. Une validation invalide doit être corrigée avant de lancer la génération.
 **2. Choisir le prompt avec les trois colonnes**  
 Pour chaque ligne, relever type_contenu, plateforme_cible et  
    

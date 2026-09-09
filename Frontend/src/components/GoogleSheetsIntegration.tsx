@@ -265,7 +265,10 @@ export const GoogleSheetsIntegration: React.FC = () => {
 
     try {
       setState(prev => ({ ...prev, loading: true, error: '', success: '' }));
-      const data: GoogleSheetsResult = await googleSheetsApi.getSpreadsheetData(state.spreadsheetId, state.rangeName);
+      const data: GoogleSheetsResult = await googleSheetsApi.validateSpreadsheetData(
+        state.spreadsheetId,
+        state.rangeName,
+      );
 
       // Sauvegarder dans le cache local
       localStorage.setItem('megaFlow_spreadsheetData', JSON.stringify(data));
