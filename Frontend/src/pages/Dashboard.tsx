@@ -31,6 +31,19 @@ import { useNavigate } from 'react-router-dom';
 import { getDashboardStats, type DashboardStats } from '../api/logs';
 
 /**
+ * Formate un volume d'octets en unité lisible (B, KB, MB, GB).
+ * @param bytes - Taille en octets
+ * @returns Chaîne formatée, ex: "12.4 MB"
+ */
+const formatBytes = (bytes: number): string => {
+    if (!bytes || bytes <= 0) return '0 MB';
+    const units = ['B', 'KB', 'MB', 'GB', 'TB'];
+    const exponent = Math.min(Math.floor(Math.log(bytes) / Math.log(1024)), units.length - 1);
+    const value = bytes / Math.pow(1024, exponent);
+    return `${value.toFixed(value >= 100 || exponent === 0 ? 0 : 1)} ${units[exponent]}`;
+};
+
+/**
  * Composant Dashboard principal
  * 
  * Page complète du tableau de bord avec statistiques,
@@ -248,31 +261,78 @@ const Dashboard = () => {
                     <div>
                         <div className="flex items-center gap-3 mb-4">
                             <FolderOpen className="w-5 h-5 text-gray-400" />
-                            <h2 className="text-base font-bold text-gray-700 ">Projets récents</h2>
+                            <h2 className="text-base font-bold text-gray-700 ">{t('dashboard.sections.recentProjects')}</h2>
                         </div>
                         <ProjectsTable />
                     </div>
 
                     {/* ── Statistiques ─────────────────────────────────── */}
-                    <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
-                        <MetricCard
-                            label={t('dashboard.metrics.videosGenerated')}
-                            value={stats?.videosGenerated?.toString() || '0'}
-                            icon="video"
-                            description=""
-                        />
-                        <MetricCard
-                            label="Temps moyen de génération"
-                            value={stats?.avgGenTime || '—'}
-                            icon="clock"
-                            description=""
-                        />
-                        <MetricCard
-                            label="Stockage utilisé"
-                            value={stats?.storageUsed ? `${(stats.storageUsed / 1024 / 1024).toFixed(1)} MB` : '0 MB'}
-                            icon="storage"
-                            description=""
-                        />
+                    <div>
+                        <div className="flex items-center gap-3 mb-4">
+                            <Sparkles className="w-5 h-5 text-gray-400" />
+                            <h2 className="text-base font-bold text-gray-700 ">{t('dashboard.sections.statistics')}</h2>
+                        </div>
+
+                        {/* Production */}
+                        <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 mb-4">
+                            <MetricCard
+                                label={t('dashboard.metrics.videosGenerated')}
+                                value={stats?.videosGenerated?.toString() || '0'}
+                                icon="video"
+                                description={t('dashboard.metrics.videosGenerated.desc')}
+                            />
+                            <MetricCard
+                                label={t('dashboard.metrics.scriptsGenerated')}
+                                value={stats?.scriptsGenerated?.toString() || '0'}
+                                icon="script"
+                                description={t('dashboard.metrics.scriptsGenerated.desc')}
+                            />
+                            <MetricCard
+                                label={t('dashboard.metrics.avgTargetDuration')}
+                                value={stats?.avgTargetDuration || '—'}
+                                icon="clock"
+                                description={t('dashboard.metrics.avgTargetDuration.desc')}
+                            />
+                        </div>
+
+                        {/* Publications */}
+                        <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4 mb-4">
+                            <MetricCard
+                                label={t('dashboard.metrics.publicationsPublished')}
+                                value={stats?.publicationsPublished?.toString() || '0'}
+                                icon="published"
+                                description={t('dashboard.metrics.publicationsPublished.desc')}
+                            />
+                            <MetricCard
+                                label={t('dashboard.metrics.publicationsFailed')}
+                                value={stats?.publicationsFailed?.toString() || '0'}
+                                icon="failed"
+                                description={t('dashboard.metrics.publicationsFailed.desc')}
+                            />
+                            <MetricCard
+                                label={t('dashboard.metrics.publicationsScheduled')}
+                                value={stats?.publicationsScheduled?.toString() || '0'}
+                                icon="send"
+                                description={t('dashboard.metrics.publicationsScheduled.desc')}
+                            />
+                            <MetricCard
+                                label={t('dashboard.metrics.successRate')}
+                                value={stats ? `${stats.successRate}%` : '0%'}
+                                icon="target"
+                                description={t('dashboard.metrics.successRate.desc')}
+                                progress={stats?.successRate ?? 0}
+                            />
+                        </div>
+
+                        {/* Ressources */}
+                        <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+                            <MetricCard
+                                label={t('dashboard.metrics.storageUsed')}
+                                value={formatBytes(stats?.storageUsed ?? 0)}
+                                icon="storage"
+                                description={t('dashboard.metrics.storageUsed.desc')}
+                            />
+                        </div>
                     </div>
 
                 </div>

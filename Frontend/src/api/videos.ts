@@ -2,7 +2,7 @@
  * API Videos - Gestion complète des vidéos et génération IA
  * 
  * Ce fichier gère toutes les opérations liées aux vidéos :
- * 1. Génération de vidéos via IA (Sora, JSON2Video)
+ * 1. Génération de vidéos via le Pipeline V2 (VideoComposer local)
  * 2. Suivi du statut de traitement en temps réel
  * 3. Gestion des versions et historique de vidéos
  * 4. Duplication et suppression de versions
@@ -11,7 +11,7 @@
  * Fonctionnalités principales :
  * - Génération asynchrone avec multiples providers
  * - Monitoring du workflow de traitement
- * - Support de Sora AI et JSON2Video
+ * - Rendu local via le VideoComposer (MoviePy)
  * - Gestion des métadonnées vidéo (durée, qualité, format)
  * - Historique complet des vidéos générées
  * 
@@ -102,34 +102,6 @@ export const generateVideo = async (projectId: string, scriptVersionId: string):
         script_version_id: scriptVersionId
     });
     return response.data;
-};
-
-/**
- * Génère une vidéo avec un provider IA spécifique et options avancées
- * @param projectId - ID du projet contenant le script
- * @param scriptVersionId - ID de la version du script source
- * @param provider - Provider IA à utiliser ('sora' ou 'json2video')
- * @param voice - Voix à utiliser pour la narration (optionnel)
- * @returns Promise<{ message: string; video_version_id: number; provider: string }> - Détails de la génération
- */
-export const generateVideoWithProvider = async (
-    projectId: string,
-    scriptVersionId: string,
-    provider: 'sora' | 'json2video',
-    voice?: string
-): Promise<{ message: string; video_version_id: number; provider: string }> => {
-    const response = await api.post('/workflow/generate-video', {
-        project_id: projectId,
-        script_version_id: scriptVersionId,
-        provider: provider,
-        voice: voice
-    });
-
-    return {
-        message: response.data.message,
-        video_version_id: response.data.video_version_id,
-        provider: provider
-    };
 };
 
 // ========================================

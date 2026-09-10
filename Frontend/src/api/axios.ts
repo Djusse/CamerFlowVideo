@@ -46,7 +46,7 @@ api.interceptors.request.use(
     }
 
     // Liste des endpoints publics qui ne nécessitent pas d'authentification
-    const publicEndpoints = ['/external-services', '/json2video/voices'];
+    const publicEndpoints = ['/external-services'];
     const isPublicEndpoint = publicEndpoints.some(endpoint => config.url!.includes(endpoint));
 
     // Ajout du token JWT pour les endpoints privés uniquement

@@ -32,7 +32,7 @@ import api from './axios';
 export interface ServiceConfig {
     id: string;                              // Identifiant unique du service
     name: string;                            // Nom affiché du service
-    provider: string;                         // Provider (openai, sora, etc.)
+    provider: string;                         // Provider (openai, gemini, groq, etc.)
     configured: boolean;                      // État de configuration
     api_key_present: boolean;                 // Présence de la clé API
     additional_config?: Record<string, any>;   // Configuration additionnelle

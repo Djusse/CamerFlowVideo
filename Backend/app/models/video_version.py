@@ -19,8 +19,8 @@ class VideoVersion(Base):
     version = Column(Integer, nullable=False, default=1)
     video_url = Column(Text, nullable=True) 
     
-    # Identifiant de tâche chez le fournisseur (ex: JobID JSON2Video)
-    job_id = Column(String(100), nullable=True) 
+    # Identifiant de tâche chez un éventuel fournisseur asynchrone
+    job_id = Column(String(100), nullable=True)
     
     # État actuel (ex: GENERATING, READY, FAILED)
     status = Column(SqEnum(VideoStatus), default=VideoStatus.GENERATING, nullable=False)
@@ -34,7 +34,7 @@ class VideoVersion(Base):
     data = Column(LargeBinary(length=4294967295), nullable=True)
     
     # Fournisseur utilisé et données de tracking additionnelles
-    provider = Column(String(50), nullable=True) # sora, json2video, etc.
+    provider = Column(String(50), nullable=True) # local, mock, etc.
     metadata_json = Column(JSON, nullable=True)
     
     created_at = Column(DateTime, default=datetime.utcnow)

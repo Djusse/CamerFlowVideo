@@ -17,6 +17,9 @@ from app.models.user import User
 from app.models.video_version import VideoVersion
 from app.models.project import Project
 from app.models.generation_params import GenerationParams
+from app.models.publication import Publication
+from app.models.script_version import ScriptVersion
+from app.models.enums import PublishStatus, VideoStatus
 
 logger = logging.getLogger(__name__)
 router = APIRouter()
@@ -24,7 +27,7 @@ router = APIRouter()
 @router.get("/status", response_model=List[ServiceStatus])
 async def get_services_status(db: Session = Depends(get_db)):
     """
-    Interroge en temps réel tous les composants externes (MinIO, OpenAI, JSON2Video).
+    Interroge en temps réel tous les composants externes (MinIO, OpenAI, etc.).
     Retourne un bilan de santé (UP/DOWN) pour chaque service.
     """
     try:
@@ -127,35 +130,66 @@ async def get_dashboard_stats(
 ):
     """
     Calcule les agrégats de données pour la vue d'accueil personnalisée.
-    Fournit le volume de vidéos, le temps moyen et l'occupation du stockage.
+
+    Toutes les métriques sont scopées à l'utilisateur authentifié via la chaîne
+    ``Project.user_id`` (les publications passent par ``VideoVersion -> Project``).
     """
-    # 1. Total des vidéos produites (Valides)
+    user_id = current_user.id
+
+    # 1. Vidéos réellement produites (statut READY)
     videos_count = db.query(VideoVersion).join(Project).filter(
-        Project.user_id == current_user.id,
-        VideoVersion.status == "READY"
+        Project.user_id == user_id,
+        VideoVersion.status == VideoStatus.READY
     ).count()
 
-    # 2. Temps moyen estimé (basé sur la durée cible demandée)
+    # 2. Scripts générés (toutes versions confondues)
+    scripts_count = db.query(ScriptVersion).join(Project).filter(
+        Project.user_id == user_id
+    ).count()
+
+    # 3. Publications par statut (Publication -> VideoVersion -> Project)
+    publications_query = (
+        db.query(Publication.status, func.count(Publication.id))
+        .join(VideoVersion, Publication.video_version_id == VideoVersion.id)
+        .join(Project, VideoVersion.project_id == Project.id)
+        .filter(Project.user_id == user_id)
+        .group_by(Publication.status)
+    )
+    status_counts = {
+        status: count for status, count in publications_query.all()
+    }
+
+    publications_published = status_counts.get(PublishStatus.PUBLISHED, 0)
+    publications_failed = status_counts.get(PublishStatus.FAILED, 0)
+    publications_scheduled = status_counts.get(PublishStatus.SCHEDULED, 0)
+
+    # Taux de réussite : on ne considère que les publications terminées
+    # (PUBLISHED + FAILED) afin de ne pas pénaliser les planifications en attente.
+    finished = publications_published + publications_failed
+    success_rate = round((publications_published / finished) * 100, 1) if finished else 0.0
+
+    # 4. Durée cible moyenne des vidéos demandées (à ne pas confondre avec un
+    #    temps de génération : il s'agit du paramètre `duration_target_sec`).
     avg_duration = db.query(func.avg(GenerationParams.duration_target_sec)).join(Project).filter(
-        Project.user_id == current_user.id
+        Project.user_id == user_id
     ).scalar() or 0
-    
+
     minutes = int(avg_duration // 60)
     seconds = int(avg_duration % 60)
-    avg_time_str = f"{minutes}m {seconds:02d}s"
+    avg_duration_str = f"{minutes}m {seconds:02d}s"
 
-    # 3. Baromètre d'utilisation du stockage
-    # On additionne le poids de tous les fichiers mp4 générés 
+    # 5. Stockage réellement occupé (somme des poids de fichiers, en octets)
     total_size = db.query(func.sum(VideoVersion.file_size)).join(Project).filter(
-        Project.user_id == current_user.id
+        Project.user_id == user_id
     ).scalar() or 0
-    
-    # Seuil arbitraire de quota (1 Go pour cet utilisateur)
-    quota = 1024 * 1024 * 1024
-    storage_percent = min(round((total_size / quota) * 100, 1), 100.0)
 
     return DashboardStats(
         videosGenerated=videos_count,
-        avgGenTime=avg_time_str,
-        storageUsed=storage_percent
+        scriptsGenerated=scripts_count,
+        publicationsPublished=publications_published,
+        publicationsFailed=publications_failed,
+        publicationsScheduled=publications_scheduled,
+        successRate=success_rate,
+        avgTargetDuration=avg_duration_str,
+        storageUsed=float(total_size),
     )

@@ -69,7 +69,7 @@ class OpenAIScriptGenerator(BaseScriptGenerator):
         FORMAT DE RÉPONSE (JSON UNIQUEMENT) :
         Une liste d'objets scènes :
         [
-          {{"index": 1, "title": "Titre accrocheur", "narration": "Texte complet du script...", "visual_description": "Description visuelle précise..."}},
+          {{"index": 1, "title": "Titre accrocheur", "narration": "Texte complet du script..."}},
           ...
         ]
         """

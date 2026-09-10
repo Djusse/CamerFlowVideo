@@ -411,9 +411,6 @@ class AIServiceV2:
                 "title": item.get("title") or f"Scène {position}",
                 "narration": narration.strip(),
             }
-            visual = item.get("visual_description") or item.get("description")
-            if isinstance(visual, str) and visual.strip():
-                scene["visual_description"] = visual.strip()
             scenes.append(scene)
 
         return scenes or None

@@ -9,13 +9,32 @@
  */
 
 import { useState, Suspense, lazy } from 'react';
-import { Loader2 } from 'lucide-react';
+import { Loader2, Sparkles, Wand2, SlidersHorizontal } from 'lucide-react';
 import Sidebar from '../components/dashboard/Sidebar';
 
 const PromptTemplateEditor = lazy(() => import('../components/settings/PromptTemplateEditor'));
 
 const TemplatesPage = () => {
     const [isSidebarCollapsed, setIsSidebarCollapsed] = useState(false);
+
+    // Repères pédagogiques affichés sous le titre.
+    const highlights = [
+        {
+            icon: Wand2,
+            title: 'Consignes sur mesure',
+            text: "Adaptez le ton, la structure et les contraintes de chaque prompt.",
+        },
+        {
+            icon: SlidersHorizontal,
+            title: 'Ciblage automatique',
+            text: 'Le bon template est choisi selon le contenu, la plateforme et le format.',
+        },
+        {
+            icon: Sparkles,
+            title: 'Variables dynamiques',
+            text: 'Injectez vos données via les variables et prévisualisez le rendu.',
+        },
+    ];
 
     return (
         <div className="flex min-h-screen bg-[#F8F9FC]  transition-colors duration-300">
@@ -28,22 +47,49 @@ const TemplatesPage = () => {
             >
                 <div className="max-w-7xl mx-auto">
                     {/* Header */}
-                    <div className="flex items-center justify-between mb-8">
-                        <div>
-                            <h1 className="text-2xl font-bold text-gray-900  tracking-tight">
-                                Templates de prompts
-                            </h1>
-                            <p className="text-sm text-gray-500  mt-1">
-                                Personnalisez les prompts envoyés à l'IA pour chaque type de contenu
-                            </p>
-                        </div>
-                        <div className="flex items-center gap-2 text-sm text-gray-500">
-                            <span className="font-mono bg-gray-100   px-2 py-1 rounded">
-                                {'</>'}
+                    <header className="mb-8">
+                        <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+                            <div className="flex items-center gap-3">
+                                <div className="w-11 h-11 rounded-2xl bg-indigo-100  flex items-center justify-center flex-shrink-0">
+                                    <Sparkles className="w-5 h-5 text-indigo-600 " />
+                                </div>
+                                <div>
+                                    <h1 className="text-2xl font-bold text-gray-900  tracking-tight">
+                                        Bibliothèque de prompts
+                                    </h1>
+                                    <p className="text-sm text-gray-500  mt-0.5">
+                                        Le cœur de la génération IA du Pipeline V2
+                                    </p>
+                                </div>
+                            </div>
+                            <span className="self-start rounded-full border border-indigo-200  bg-indigo-50  px-3 py-1 text-xs font-medium text-indigo-700  sm:self-auto">
+                                Pipeline V2
                             </span>
-                            <span>prompts</span>
                         </div>
-                    </div>
+
+                        <p className="mt-4 max-w-3xl text-sm text-gray-500  leading-relaxed">
+                            Chaque prompt est un modèle réutilisable, associé à un type de contenu, une
+                            plateforme et un format de publication. Personnalisez-le pour orienter précisément
+                            la rédaction de vos scripts et de vos messages LinkedIn.
+                        </p>
+
+                        <div className="mt-5 grid grid-cols-1 gap-3 sm:grid-cols-3">
+                            {highlights.map(({ icon: Icon, title, text }) => (
+                                <div
+                                    key={title}
+                                    className="flex items-start gap-3 rounded-2xl border border-gray-100  bg-white  p-4 shadow-sm"
+                                >
+                                    <div className="w-9 h-9 rounded-xl bg-indigo-50  flex items-center justify-center flex-shrink-0">
+                                        <Icon className="w-4 h-4 text-indigo-600 " />
+                                    </div>
+                                    <div>
+                                        <p className="text-sm font-semibold text-gray-800 ">{title}</p>
+                                        <p className="text-xs text-gray-500  mt-0.5 leading-relaxed">{text}</p>
+                                    </div>
+                                </div>
+                            ))}
+                        </div>
+                    </header>
 
                     {/* Template Editor */}
                     <Suspense

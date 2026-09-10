@@ -62,9 +62,24 @@ interface TranslationBundle {
   'dashboard.newProject': string;
   'dashboard.searchPlaceholder': string;
   'dashboard.allProjects': string;
+  'dashboard.sections.recentProjects': string;
+  'dashboard.sections.statistics': string;
   'dashboard.metrics.videosGenerated': string;
-  'dashboard.metrics.avgGenTime': string;
+  'dashboard.metrics.videosGenerated.desc': string;
+  'dashboard.metrics.scriptsGenerated': string;
+  'dashboard.metrics.scriptsGenerated.desc': string;
+  'dashboard.metrics.avgTargetDuration': string;
+  'dashboard.metrics.avgTargetDuration.desc': string;
+  'dashboard.metrics.publicationsPublished': string;
+  'dashboard.metrics.publicationsPublished.desc': string;
+  'dashboard.metrics.publicationsFailed': string;
+  'dashboard.metrics.publicationsFailed.desc': string;
+  'dashboard.metrics.publicationsScheduled': string;
+  'dashboard.metrics.publicationsScheduled.desc': string;
+  'dashboard.metrics.successRate': string;
+  'dashboard.metrics.successRate.desc': string;
   'dashboard.metrics.storageUsed': string;
+  'dashboard.metrics.storageUsed.desc': string;
 
   // Projets
   'projects.name': string;
@@ -351,9 +366,24 @@ const translations: Record<Language, TranslationBundle> = {
     'dashboard.newProject': 'Nouveau Projet',
     'dashboard.searchPlaceholder': 'Rechercher des projets...',
     'dashboard.allProjects': 'Tous les projets',
+    'dashboard.sections.recentProjects': 'Projets récents',
+    'dashboard.sections.statistics': 'Statistiques',
     'dashboard.metrics.videosGenerated': 'Vidéos générées',
-    'dashboard.metrics.avgGenTime': 'Temps de gén. moyen',
+    'dashboard.metrics.videosGenerated.desc': 'Vidéos prêtes à publier',
+    'dashboard.metrics.scriptsGenerated': 'Scripts générés',
+    'dashboard.metrics.scriptsGenerated.desc': 'Toutes versions confondues',
+    'dashboard.metrics.avgTargetDuration': 'Durée cible moyenne',
+    'dashboard.metrics.avgTargetDuration.desc': 'Durée demandée par vidéo',
+    'dashboard.metrics.publicationsPublished': 'Publications réussies',
+    'dashboard.metrics.publicationsPublished.desc': 'Diffusées avec succès',
+    'dashboard.metrics.publicationsFailed': 'Publications échouées',
+    'dashboard.metrics.publicationsFailed.desc': 'Erreurs de diffusion',
+    'dashboard.metrics.publicationsScheduled': 'Publications planifiées',
+    'dashboard.metrics.publicationsScheduled.desc': "En attente d'envoi",
+    'dashboard.metrics.successRate': 'Taux de réussite',
+    'dashboard.metrics.successRate.desc': 'Publiées / (publiées + échecs)',
     'dashboard.metrics.storageUsed': 'Stockage utilisé',
+    'dashboard.metrics.storageUsed.desc': 'Espace occupé par vos vidéos',
     'projects.name': 'Nom du projet',
     'projects.searchPlaceholder': 'Rechercher des projets...',
     'projects.status': 'Statut',
@@ -627,9 +657,24 @@ const translations: Record<Language, TranslationBundle> = {
     'dashboard.newProject': 'New Project',
     'dashboard.searchPlaceholder': 'Search projects...',
     'dashboard.allProjects': 'All Projects',
+    'dashboard.sections.recentProjects': 'Recent projects',
+    'dashboard.sections.statistics': 'Statistics',
     'dashboard.metrics.videosGenerated': 'Videos generated',
-    'dashboard.metrics.avgGenTime': 'Avg. gen time',
+    'dashboard.metrics.videosGenerated.desc': 'Videos ready to publish',
+    'dashboard.metrics.scriptsGenerated': 'Scripts generated',
+    'dashboard.metrics.scriptsGenerated.desc': 'All versions combined',
+    'dashboard.metrics.avgTargetDuration': 'Average target duration',
+    'dashboard.metrics.avgTargetDuration.desc': 'Requested duration per video',
+    'dashboard.metrics.publicationsPublished': 'Successful publications',
+    'dashboard.metrics.publicationsPublished.desc': 'Published successfully',
+    'dashboard.metrics.publicationsFailed': 'Failed publications',
+    'dashboard.metrics.publicationsFailed.desc': 'Publishing errors',
+    'dashboard.metrics.publicationsScheduled': 'Scheduled publications',
+    'dashboard.metrics.publicationsScheduled.desc': 'Waiting to be sent',
+    'dashboard.metrics.successRate': 'Success rate',
+    'dashboard.metrics.successRate.desc': 'Published / (published + failures)',
     'dashboard.metrics.storageUsed': 'Storage used',
+    'dashboard.metrics.storageUsed.desc': 'Space used by your videos',
     'projects.name': 'Project Name',
     'projects.searchPlaceholder': 'Search projects...',
     'projects.status': 'Status',

@@ -75,7 +75,7 @@ const Logs = () => {
     const getIcon = (name: string) => {
         const n = name.toLowerCase();
         if (n.includes('gemini') || n.includes('openai') || n.includes('groq') || n.includes('ollama') || n.includes('ia')) return Cpu;
-        if (n.includes('video') || n.includes('sora') || n.includes('moviepy') || n.includes('json2video')) return Film;
+        if (n.includes('video') || n.includes('moviepy') || n.includes('composer')) return Film;
         if (n.includes('tts') || n.includes('edge') || n.includes('voice') || n.includes('audio') || n.includes('elevenlabs')) return Mic2;
         if (n.includes('social') || n.includes('tiktok') || n.includes('linkedin') || n.includes('youtube') || n.includes('facebook')) return Share2;
         return Cpu;

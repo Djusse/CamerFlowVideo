@@ -25,6 +25,7 @@
 import React, { useMemo, useState, useEffect, useCallback } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { AlertCircle, CheckCircle2 } from 'lucide-react';
+import Button from '../../Button';
 
 import { usePublicationDraft } from './hooks/usePublicationDraft';
 import { useSocialPlatforms } from './hooks/useSocialPlatforms';
@@ -48,7 +49,6 @@ import SchedulePicker from './components/SchedulePicker';
 import PublicationPreview from './components/PublicationPreview';
 import PublicationResult from './components/PublicationResult';
 import HistorySection from './components/HistorySection';
-import PublicationFooter from './components/PublicationFooter';
 
 import type { PublishVideoRequest } from '../../../types/social';
 
@@ -202,6 +202,14 @@ const PublicationManager: React.FC<PublicationManagerProps> = ({
         enabledPlatforms.length === 0 ||
         (scheduleMode === 'LATER' && !scheduleValidation.valid);
 
+    const primaryLabel = isImmediate
+        ? isPublishing
+            ? 'Publication en cours…'
+            : 'Lancer la publication'
+        : isPublishing
+            ? 'Planification en cours…'
+            : 'Planifier la publication';
+
     // État de chargement initial : évite tout affichage vide déroutant.
     if (draft.loading) {
         return (
@@ -217,7 +225,8 @@ const PublicationManager: React.FC<PublicationManagerProps> = ({
 
     return (
         <div
-            className="flex min-h-[600px] flex-col gap-6 p-4 pb-28 lg:p-6 lg:pb-28"
+            className={`flex min-h-[600px] flex-col gap-6 p-4 lg:p-6 ${isLinkedInMessage ? 'pb-28 lg:pb-28' : ''
+                }`}
             style={
                 {
                     '--sidebar-offset': isSidebarCollapsed ? OFFSET_COLLAPSED : OFFSET_EXPANDED,
@@ -285,6 +294,33 @@ const PublicationManager: React.FC<PublicationManagerProps> = ({
                             />
                         </>
                     )}
+
+                    {!isLinkedInMessage && (
+                        <div className="flex flex-col gap-3 rounded-2xl border border-gray-100 bg-white p-4 shadow-sm sm:flex-row sm:items-center sm:justify-between">
+                            <div className="flex flex-col gap-1 text-center sm:text-left">
+                                <span className="text-sm font-semibold text-gray-800">
+                                    {isImmediate ? 'Publication immédiate' : `Planifiée pour ${scheduleLabel}`}
+                                </span>
+                                {missingVideo && (
+                                    <span className="flex items-center justify-center gap-1 text-xs font-medium text-red-500 sm:justify-start">
+                                        <AlertCircle className="h-3.5 w-3.5" />
+                                        Validez une vidéo avant de pouvoir publier.
+                                    </span>
+                                )}
+                            </div>
+                            <Button
+                                onClick={handlePublish}
+                                disabled={disablePrimary}
+                                loading={isPublishing}
+                                className={`w-full px-4 py-2 text-sm text-white sm:w-auto ${isImmediate
+                                        ? 'bg-primary hover:bg-primary-hover'
+                                        : 'bg-amber-500 hover:bg-amber-600'
+                                    }`}
+                            >
+                                {primaryLabel}
+                            </Button>
+                        </div>
+                    )}
                 </div>
 
                 {/* Colonne latérale : aperçu, résultat, historique */}
@@ -329,7 +365,7 @@ const PublicationManager: React.FC<PublicationManagerProps> = ({
                 </div>
             )}
 
-            {isLinkedInMessage ? (
+            {isLinkedInMessage && (
                 <div
                     className="fixed bottom-0 right-0 z-40 border-t border-gray-100 bg-white/85 backdrop-blur-md"
                     style={{ left: 'var(--sidebar-offset, 0px)' }}
@@ -347,16 +383,6 @@ const PublicationManager: React.FC<PublicationManagerProps> = ({
                         </button>
                     </div>
                 </div>
-            ) : (
-                <PublicationFooter
-                    selectedCount={enabledPlatforms.length}
-                    isPublishing={isPublishing}
-                    isScheduled={!isImmediate}
-                    missingVideo={missingVideo}
-                    disablePrimary={disablePrimary}
-                    onCancel={() => navigate(`/projects/${projectId}`)}
-                    onPublish={handlePublish}
-                />
             )}
         </div>
     );

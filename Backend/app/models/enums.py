@@ -10,7 +10,7 @@ class SourceType(str, enum.Enum):
 
 class VideoFormat(str, enum.Enum):
     """Formats de sortie vidéo supportés par les différents processeurs."""
-    # ── Nouvelles valeurs (JSON2Video) ────────────────────────────────────────
+    # ── Valeurs de sortie (rendu local PipelineV2 / VideoComposer) ────────────
     LANDSCAPE_HD     = "LANDSCAPE_HD"      # 1280×720  — YouTube / Réseaux HD
     LANDSCAPE_FHD    = "LANDSCAPE_FHD"     # 1920×1080 — Full HD / Présentations
     PORTRAIT_HD      = "PORTRAIT_HD"       # 720×1280  — TikTok / Reels HD

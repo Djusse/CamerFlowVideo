@@ -3,7 +3,7 @@ from typing import Dict, Any, Optional
 
 class VideoProvider(ABC):
     """
-    Classe de Base Abstraite pour les fournisseurs de génération vidéo (D-ID, JSON2Video, etc.)
+    Classe de Base Abstraite pour les fournisseurs de génération vidéo externes.
     """
 
     @abstractmethod

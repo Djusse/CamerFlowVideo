@@ -1,6 +1,6 @@
 """
 Schémas Pydantic pour les scènes de script vidéo.
-Structure les données de narration et description visuelle.
+Structure les données de narration.
 Utilisé pour l'organisation du contenu en séquences.
 """
 
@@ -14,6 +14,5 @@ class Scene(BaseModel):
     index: int
     title: str
     narration: str
-    visual_description: Optional[str] = ""
     updated_at: Optional[datetime] = None
     is_dirty: bool = False

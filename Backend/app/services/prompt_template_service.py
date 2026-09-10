@@ -31,23 +31,22 @@ Format de sortie obligatoire — un unique objet JSON, sans texte autour :
         {
             "index": 1,
             "title": "titre court de la scène",
-            "narration": "voix-off narrée uniquement, prête pour le TTS — pas de didascalies",
-            "visual_description": "description de l'illustration ou de l'action à l'écran"
+            "narration": "voix-off narrée uniquement, prête pour le TTS — pas de didascalies"
         }
     ],
     "legende": "légende / caption pour {{plateforme}}"
 }
 
 Contraintes de découpage :
-- Découpe le script en plusieurs scènes successives (au minimum 2, davantage si la durée le permet) : chaque scène couvre une idée et correspond à un plan visuel distinct.
+- Découpe le script en plusieurs scènes successives (au minimum 2, davantage si la durée le permet) : chaque scène couvre une idée et correspond à un temps de narration distinct.
 - La somme des narrations couvre l'intégralité du message dans l'ordre : accroche, développement, appel à l'action.
-- Chaque scène est un objet complet avec ses quatre clés ``index``, ``title``, ``narration`` et ``visual_description``.
+- Chaque scène est un objet complet avec ses trois clés ``index``, ``title`` et ``narration``.
 - ``narration`` ne contient aucun marqueur technique (pas de ---SCRIPT---, pas de ---LEGENDE---, pas de didascalies).
 - ``legende`` est un texte unique destiné à la publication, distinct des narrations.
 """
 
 # ---------------------------------------------------------------------------
-# Document 1 — Logiciel (vidéo)
+# Logiciel (vidéo)
 # ---------------------------------------------------------------------------
 
 _DOC1_VIDEO_DATA = """\
@@ -81,7 +80,7 @@ En tant qu'expert en marketing vidéo pour logiciels B2B, génère un SCRIPT de 
 
 {_DOC1_SCRIPT_STRUCTURE}
 
-Instructions complémentaires TikTok (Document 1) :
+Instructions complémentaires TikTok :
 - L'accroche doit être une question ou un constat choc, formulée en moins de 3 mots, dès la première demi-seconde.
 - Rythme : chaque phrase dure maximum 2 secondes.
 - Le problème en 1 phrase percutante ; la solution en 1 phrase avec un visuel fort.
@@ -99,7 +98,7 @@ En tant qu'expert en marketing vidéo pour logiciels B2B, génère un SCRIPT de 
 
 {_DOC1_SCRIPT_STRUCTURE}
 
-Instructions complémentaires Facebook (Document 1) :
+Instructions complémentaires Facebook :
 - L'accroche doit capter l'attention dans les 3 premières secondes.
 - Structure : problème (5 s) → solution et bénéfice (15 s) → preuve (5 s) → CTA (5 s).
 - Le message doit être compréhensible sans le son : les sous-titres portent le sens.
@@ -116,7 +115,7 @@ En tant qu'expert en marketing vidéo B2B, génère un SCRIPT de voix-off et une
 
 {_DOC1_SCRIPT_STRUCTURE}
 
-Instructions complémentaires LinkedIn vidéo (Document 1) :
+Instructions complémentaires LinkedIn vidéo :
 - Accroche : question ou affirmation forte, moins agressive que sur TikTok.
 - Développement approfondi du problème (contexte métier).
 - Insister sur la preuve chiffrée et le témoignage client si disponibles.
@@ -145,7 +144,7 @@ Utilise strictement les informations suivantes :
 - Hashtags : {{hashtags}}
 - Longueur souhaitée : {{longueur_message}} (court = 100-200 mots, développé = 200-400 mots)
 
-Règles strictes (Document 1) :
+Règles strictes :
 1. Accroche : les 140 à 210 premiers caractères doivent constituer une phrase percutante (question, chiffre, affirmation forte).
 2. Structure : Accroche → Contexte (1 paragraphe) → Problème (1 paragraphe) → Solution et bénéfice (1-2 paragraphes) → Appel à l'action conversationnel.
 3. Interdictions : aucun lien externe ; pas de formules génériques ; pas d'incitation artificielle.
@@ -156,7 +155,7 @@ Génère le message LinkedIn maintenant.
 """
 
 # ---------------------------------------------------------------------------
-# Document 2 — Formation (vidéo)
+# Formation (vidéo)
 # ---------------------------------------------------------------------------
 
 _DOC2_VIDEO_DATA = """\
@@ -191,7 +190,7 @@ En tant qu'expert en marketing vidéo pour formations professionnelles, génère
 
 {_DOC2_SCRIPT_STRUCTURE}
 
-Instructions complémentaires TikTok (Document 2) :
+Instructions complémentaires TikTok :
 - Accroche émotionnelle ou question identitaire (« Vous stagnez ? ») dès la 1re seconde.
 - Problème en 1 phrase très courte ; transformation en 1 phrase avec promesse forte.
 - CTA sur 2 secondes, invitant à l'action et à l'interaction (suivre, commenter).
@@ -208,7 +207,7 @@ En tant qu'expert en marketing vidéo pour formations professionnelles, génère
 
 {_DOC2_SCRIPT_STRUCTURE}
 
-Instructions complémentaires Facebook (Document 2) :
+Instructions complémentaires Facebook :
 - Accroche dans les 3 premières secondes (frustration ou objectif).
 - Structure : problème (5 s) → transformation et bénéfice (15 s) → preuve/témoignage (5 s) → CTA (5 s).
 - Message compréhensible sans le son ; sous-titres portent le sens.
@@ -225,7 +224,7 @@ En tant qu'expert en marketing vidéo pour formations professionnelles, génère
 
 {_DOC2_SCRIPT_STRUCTURE}
 
-Instructions complémentaires LinkedIn vidéo (Document 2) :
+Instructions complémentaires LinkedIn vidéo :
 - Accroche : question professionnelle ou affirmation forte sur un enjeu de carrière.
 - Contexte métier et conséquences du manque de compétence.
 - Insister sur l'expertise du formateur ({{formateur}}) et les résultats des anciens participants.
@@ -254,7 +253,7 @@ Utilise strictement les informations suivantes :
 - Hashtags : {{hashtags}}
 - Longueur souhaitée : {{longueur_message}} (court = 100-200 mots, développé = 200-400 mots)
 
-Règles strictes (Document 2) :
+Règles strictes :
 1. Accroche (140-210 caractères) : phrase percutante liée à un enjeu de carrière ou de compétence.
 2. Structure : Accroche → Contexte → Problème/conséquences → Solution (formation, transformation, formateur) → Preuve sociale → Question ouverte.
 3. Interdictions : aucun lien externe ; pas de formules génériques ; pas d'incitation artificielle.
@@ -265,7 +264,7 @@ Génère le message LinkedIn maintenant.
 """
 
 # ---------------------------------------------------------------------------
-# Document 3 — Branding / Éducatif (vidéo)
+# Branding / Éducatif (vidéo)
 # ---------------------------------------------------------------------------
 
 _DOC3_VIDEO_DATA = """\
@@ -312,7 +311,7 @@ En tant que spécialiste en communication de marque, génère un SCRIPT de voix-
 
 {_DOC3_SCRIPT_STRUCTURE}
 
-Instructions complémentaires TikTok (Document 3) :
+Instructions complémentaires TikTok :
 - Accroche visuelle ou sonore dès la 1re demi-seconde (chiffre choc, question).
 - Transitions rapides, texte animé, rythme soutenu.
 - CTA incluant une incitation à interagir (suivre, commenter).
@@ -329,7 +328,7 @@ En tant que spécialiste en communication de marque, génère un SCRIPT de voix-
 
 {_DOC3_SCRIPT_STRUCTURE}
 
-Instructions complémentaires Facebook (Document 3) :
+Instructions complémentaires Facebook :
 - Accroche dans les 3 premières secondes, avec texte à l'écran.
 - Sous-titres indispensables, message compréhensible sans le son.
 - Ton plus posé que TikTok, mais dynamique.
@@ -345,7 +344,7 @@ En tant que spécialiste en communication institutionnelle, génère un SCRIPT d
 
 {_DOC3_SCRIPT_STRUCTURE}
 
-Instructions complémentaires LinkedIn vidéo (Document 3) :
+Instructions complémentaires LinkedIn vidéo :
 - Ton professionnel, crédible ; accent sur l'expertise et les résultats concrets.
 - CTA orienté conversation ou prise de contact.
 
@@ -375,7 +374,7 @@ Utilise strictement les informations suivantes :
 - Type de contenu : {{type_contenu}}
 - Longueur souhaitée : {{longueur_message}} (court = 100-200 mots, développé = 200-400 mots)
 
-Règles strictes (Document 3) :
+Règles strictes :
 1. Accroche (140-210 caractères) : chiffre frappant, question ou affirmation forte.
 2. Structure selon le type :
    - Projet / Success story : Accroche → Contexte client → Défi → Solution Megasoft → Résultat chiffré → CTA.
@@ -393,9 +392,9 @@ Génère le message LinkedIn maintenant.
 # ---------------------------------------------------------------------------
 
 _DEFAULT_TEMPLATES: List[dict] = [
-    # ── Document 1 — Logiciel (vidéo) ──────────────────────────────────
+    # ── Logiciel (vidéo) ──────────────────────────────────
     {
-        "name": "Document 1 — Logiciel × TikTok (vidéo)",
+        "name": "Logiciel × TikTok (vidéo)",
         "category": "doc1",
         "content_type": "logiciel",
         "platform": "TikTok",
@@ -404,7 +403,7 @@ _DEFAULT_TEMPLATES: List[dict] = [
         "default_body": _DOC1_TIKTOK_BODY,
     },
     {
-        "name": "Document 1 — Logiciel × Facebook (vidéo)",
+        "name": "Logiciel × Facebook (vidéo)",
         "category": "doc1",
         "content_type": "logiciel",
         "platform": "Facebook",
@@ -413,7 +412,7 @@ _DEFAULT_TEMPLATES: List[dict] = [
         "default_body": _DOC1_FACEBOOK_BODY,
     },
     {
-        "name": "Document 1 — Logiciel × LinkedIn (vidéo)",
+        "name": "Logiciel × LinkedIn (vidéo)",
         "category": "doc1",
         "content_type": "logiciel",
         "platform": "LinkedIn",
@@ -422,7 +421,7 @@ _DEFAULT_TEMPLATES: List[dict] = [
         "default_body": _DOC1_LINKEDIN_BODY,
     },
     {
-        "name": "Document 1 — Logiciel × Message LinkedIn",
+        "name": "Logiciel × Message LinkedIn",
         "category": "doc1",
         "content_type": "logiciel",
         "platform": "LinkedIn",
@@ -430,9 +429,9 @@ _DEFAULT_TEMPLATES: List[dict] = [
         "body": _DOC1_MESSAGE_LINKEDIN_BODY,
         "default_body": _DOC1_MESSAGE_LINKEDIN_BODY,
     },
-    # ── Document 2 — Formation (vidéo) ─────────────────────────────────
+    # ── Formation (vidéo) ─────────────────────────────────
     {
-        "name": "Document 2 — Formation × TikTok (vidéo)",
+        "name": "Formation × TikTok (vidéo)",
         "category": "doc2",
         "content_type": "formation",
         "platform": "TikTok",
@@ -441,7 +440,7 @@ _DEFAULT_TEMPLATES: List[dict] = [
         "default_body": _DOC2_TIKTOK_BODY,
     },
     {
-        "name": "Document 2 — Formation × Facebook (vidéo)",
+        "name": "Formation × Facebook (vidéo)",
         "category": "doc2",
         "content_type": "formation",
         "platform": "Facebook",
@@ -450,7 +449,7 @@ _DEFAULT_TEMPLATES: List[dict] = [
         "default_body": _DOC2_FACEBOOK_BODY,
     },
     {
-        "name": "Document 2 — Formation × LinkedIn (vidéo)",
+        "name": "Formation × LinkedIn (vidéo)",
         "category": "doc2",
         "content_type": "formation",
         "platform": "LinkedIn",
@@ -459,7 +458,7 @@ _DEFAULT_TEMPLATES: List[dict] = [
         "default_body": _DOC2_LINKEDIN_BODY,
     },
     {
-        "name": "Document 2 — Formation × Message LinkedIn",
+        "name": "Formation × Message LinkedIn",
         "category": "doc2",
         "content_type": "formation",
         "platform": "LinkedIn",
@@ -467,9 +466,9 @@ _DEFAULT_TEMPLATES: List[dict] = [
         "body": _DOC2_MESSAGE_LINKEDIN_BODY,
         "default_body": _DOC2_MESSAGE_LINKEDIN_BODY,
     },
-    # ── Document 3 — Branding / Éducatif ─────────────────────────────
+    # ── Branding / Éducatif ─────────────────────────────
     {
-        "name": "Document 3 — Branding/Éducatif × TikTok (vidéo)",
+        "name": "Branding & Éducatif × TikTok (vidéo)",
         "category": "doc3",
         "content_type": "all",
         "platform": "TikTok",
@@ -478,7 +477,7 @@ _DEFAULT_TEMPLATES: List[dict] = [
         "default_body": _DOC3_TIKTOK_BODY,
     },
     {
-        "name": "Document 3 — Branding/Éducatif × Facebook (vidéo)",
+        "name": "Branding & Éducatif × Facebook (vidéo)",
         "category": "doc3",
         "content_type": "all",
         "platform": "Facebook",
@@ -487,7 +486,7 @@ _DEFAULT_TEMPLATES: List[dict] = [
         "default_body": _DOC3_FACEBOOK_BODY,
     },
     {
-        "name": "Document 3 — Branding/Éducatif × LinkedIn (vidéo)",
+        "name": "Branding & Éducatif × LinkedIn (vidéo)",
         "category": "doc3",
         "content_type": "all",
         "platform": "LinkedIn",
@@ -496,7 +495,7 @@ _DEFAULT_TEMPLATES: List[dict] = [
         "default_body": _DOC3_LINKEDIN_BODY,
     },
     {
-        "name": "Document 3 — Branding/Éducatif × Message LinkedIn",
+        "name": "Branding & Éducatif × Message LinkedIn",
         "category": "doc3",
         "content_type": "all",
         "platform": "LinkedIn",

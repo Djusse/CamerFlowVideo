@@ -440,7 +440,7 @@ défaut. Le processus est :
 | `DELETE` | `/branding/logo/{logo_id}` | Supprime un logo précis de la galerie |
 
 Le logo actif est automatiquement synchronisé avec `CompanyBranding.logo_url`,
-qui reste la référence utilisée par le compositeur vidéo et JSON2Video
+qui reste la référence utilisée par le compositeur vidéo local
 (rétro-compatibilité garantie).
 
 ---

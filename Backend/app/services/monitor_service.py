@@ -20,53 +20,11 @@ class ExternalServiceMonitor:
             "database": self._check_database,
             "minio": self._check_minio,
             "openai": self._check_openai,
-            "sora": self._check_sora,
             "did": self._check_did,
             "youtube": self._check_youtube,
             "linkedin": self._check_linkedin,
             "tiktok": self._check_tiktok,
-            "json2video": self._check_json2video
         }
-    
-    async def _check_json2video(self, db: Session) -> Dict[str, Any]:
-        """Vérifier la connexion à JSON2Video"""
-        try:
-            api_key = os.getenv("JSON2VIDEO_API_KEY")
-            if not api_key:
-                return None
-            
-            headers = {"x-api-key": api_key}
-            # Un appel simple pour vérifier la clé - Pas de paramètre project pour éviter le 400
-            response = requests.get("https://api.json2video.com/v2/movies", headers=headers, timeout=10)
-            
-            # JSON2Video retourne souvent 200 même si le projet n'existe pas, 
-            # ce qui nous importe c'est que la clé soit acceptée (pas de 401/403)
-            if response.status_code in [200, 404]: 
-                return {
-                    "id": "json2video",
-                    "name": "JSON2Video",
-                    "provider": "JSON2Video",
-                    "status": "operational",
-                    "last_check": datetime.now(timezone.utc).isoformat()
-                }
-            else:
-                return {
-                    "id": "json2video",
-                    "name": "JSON2Video",
-                    "provider": "JSON2Video",
-                    "status": "degraded",
-                    "last_check": datetime.now(timezone.utc).isoformat(),
-                    "error": f"HTTP {response.status_code}"
-                }
-        except Exception as e:
-            return {
-                "id": "json2video",
-                "name": "JSON2Video",
-                "provider": "JSON2Video",
-                "status": "down",
-                "last_check": datetime.now(timezone.utc).isoformat(),
-                "error": str(e)
-            }
     
     async def get_all_services_status(self, db: Session) -> List[Dict[str, Any]]:
         """Obtenir le statut de tous les services configurés"""
@@ -98,12 +56,10 @@ class ExternalServiceMonitor:
             "database": True,  # Toujours configuré
             "minio": True,  # Toujours configuré
             "openai": bool(settings.OPENAI_API_KEY),
-            "sora": bool(os.getenv("SORA_API_KEY") or settings.OPENAI_API_KEY),
             "did": bool(settings.DID_API_KEY),
             "youtube": bool(settings.YOUTUBE_CLIENT_ID and settings.YOUTUBE_CLIENT_SECRET),
             "linkedin": bool(settings.LINKEDIN_CLIENT_ID and settings.LINKEDIN_CLIENT_SECRET),
             "tiktok": bool(settings.TIKTOK_CLIENT_ID and settings.TIKTOK_CLIENT_SECRET),
-            "json2video": bool(os.getenv("JSON2VIDEO_API_KEY"))
         }
         return config_checks.get(service_name, False)
     
@@ -113,12 +69,10 @@ class ExternalServiceMonitor:
             "database": "Base de données MySQL",
             "minio": "Stockage S3/MinIO",
             "openai": "OpenAI (GPT)",
-            "sora": "OpenAI Sora",
             "did": "D-ID",
             "youtube": "YouTube",
             "linkedin": "LinkedIn",
             "tiktok": "TikTok",
-            "json2video": "JSON2Video"
         }
         return display_names.get(service_name, service_name.title())
     
@@ -128,12 +82,10 @@ class ExternalServiceMonitor:
             "database": "MySQL",
             "minio": os.getenv("MINIO_ENDPOINT", "MinIO"),
             "openai": "OpenAI",
-            "sora": "OpenAI",
             "did": "D-ID",
             "youtube": "Google",
             "linkedin": "Microsoft",
             "tiktok": "ByteDance",
-            "json2video": "JSON2Video"
         }
         return providers.get(service_name, "Unknown")
     
@@ -229,45 +181,6 @@ class ExternalServiceMonitor:
                 "last_check": datetime.now(timezone.utc).isoformat(),
                 "error": str(e)
             }
-    
-    async def _check_sora(self, db: Session) -> Dict[str, Any]:
-        """Vérifier la connexion à Sora (via OpenAI)"""
-        try:
-            sora_key = os.getenv("SORA_API_KEY") or settings.OPENAI_API_KEY
-            if not sora_key:
-                return None
-            
-            # Sora utilise la même API qu'OpenAI
-            headers = {"Authorization": f"Bearer {sora_key}"}
-            response = requests.get("https://api.openai.com/v1/models", headers=headers, timeout=10)
-            
-            if response.status_code == 200:
-                return {
-                    "id": "sora",
-                    "name": "OpenAI Sora",
-                    "provider": "OpenAI",
-                    "status": "operational",
-                    "last_check": datetime.now(timezone.utc).isoformat()
-                }
-            else:
-                return {
-                    "id": "sora",
-                    "name": "OpenAI Sora",
-                    "provider": "OpenAI",
-                    "status": "degraded",
-                    "last_check": datetime.now(timezone.utc).isoformat(),
-                    "error": f"HTTP {response.status_code}"
-                }
-        except Exception as e:
-            return {
-                "id": "sora",
-                "name": "OpenAI Sora",
-                "provider": "OpenAI",
-                "status": "down",
-                "last_check": datetime.now(timezone.utc).isoformat(),
-                "error": str(e)
-            }
-    
     
     async def _check_did(self, db: Session) -> Dict[str, Any]:
         """Vérifier la connexion à D-ID"""

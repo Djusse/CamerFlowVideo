@@ -6,7 +6,7 @@ logger = logging.getLogger(__name__)
 
 def save_video_to_local(cdn_url: str, project_id: str, video_id: int) -> str:
     """
-    Télécharge une vidéo depuis son URL distante (ex: CDN JSON2Video) 
+    Télécharge une vidéo depuis son URL distante
     et la sauvegarde dans le dossier local du serveur.
     Retourne l'URL locale d'accès à la vidéo.
     """

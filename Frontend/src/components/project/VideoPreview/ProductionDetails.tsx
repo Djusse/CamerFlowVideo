@@ -12,7 +12,7 @@
  * - Affichage du statut de production
  * - Informations techniques du format vidéo
  * - Actions contextuelles selon le statut
- * - Support des formats JSON2Video
+ * - Support des formats vidéo (HD/FHD, Portrait/Paysage)
  * - Design responsive et accessible
  * 
  * @author CamerFlowVideo Team
@@ -27,7 +27,7 @@ import { Video, Music, Type, CheckCircle2, AlertCircle, Loader2 } from 'lucide-r
  */
 interface ProductionDetailsProps {
     status: 'READY' | 'PROCESSING' | 'FAILED' | 'PENDING';  // Statut de production
-    format: string;                          // Format vidéo (JSON2Video)
+    format: string;                          // Format vidéo (HD/FHD, Portrait/Paysage)
     onExport: () => void;                    // Callback d'export
     onPlayDirect?: () => void;               // Callback lecture directe (optionnel)
 }
@@ -51,11 +51,11 @@ const ProductionDetails = ({
 }: ProductionDetailsProps) => {
 
     /**
-     * Mapping des formats JSON2Video vers les informations complètes
+     * Mapping des formats vidéo vers les informations complètes
      * Contient les spécifications techniques pour chaque format
      */
     const formatInfo: Record<string, { size: string; label: string; usage: string; ratio: string }> = {
-        // ── Nouvelles valeurs JSON2Video ───────────────────────────────────────
+        // ── Valeurs de format (sortie VideoComposer) ──────────────────────────
         "LANDSCAPE_HD": {
             size: "1280x720",
             label: "Paysage HD (16:9)",

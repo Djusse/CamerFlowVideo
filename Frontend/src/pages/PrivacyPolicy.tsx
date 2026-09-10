@@ -85,7 +85,7 @@ const PrivacyPolicy: React.FC = () => {
                         title: '5. Partage des Données',
                         content: `Nous ne partageons vos données qu'avec :
             • TikTok : pour publier vos vidéos via leur API
-            • Fournisseurs d'IA (OpenAI, JSON2Video) : pour générer le contenu
+            • Fournisseurs d'IA (Gemini, Groq, OpenAI) : pour générer le contenu
             Ces tiers ont leurs propres politiques de confidentialité.`
                     },
                     {

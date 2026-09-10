@@ -80,7 +80,6 @@ class FallbackScriptGenerator(BaseScriptGenerator):
                 "index": i + 1,
                 "title": f"Séquence {i + 1}",
                 "narration": narration,
-                "visual_description": f"Visuel illustrant la séquence {i + 1} : {narration}"
             })
 
         return json.dumps(scenes, ensure_ascii=False)

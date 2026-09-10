@@ -11,7 +11,7 @@ from app.core.db import engine, get_db, init_db
 from app.core.minio_client import minio_client, MINIO_BUCKET, get_presigned_url
 from app.crud.video_version import create_video_version, get_video_version, get_all_video_versions
 from app.schemas.video_version import VideoVersionCreate, VideoVersionResponse
-from app.api.v1.endpoints import auth, projects, users, source_documents, generation_params, script_versions, publications, workflow, monitor, project_actions, scripts, external_services, json2video, social, branding, batch, google_sheets, linkedin, pipeline, prompt_templates, video_settings
+from app.api.v1.endpoints import auth, projects, users, source_documents, generation_params, script_versions, publications, workflow, monitor, project_actions, scripts, external_services, social, branding, batch, google_sheets, linkedin, pipeline, prompt_templates, video_settings
 from fastapi.responses import JSONResponse, StreamingResponse, RedirectResponse
 from app.models.enums import VideoStatus
 from app.core.exceptions import AppError
@@ -57,8 +57,8 @@ async def lifespan(app: FastAPI):
     except Exception as e:
         print(f"⚠️ Impossible de télécharger les polices : {e}")
 
-    # Rendre le préfixe branding/ public-read pour que JSON2Video puisse télécharger les logos
-    # Ceci est nécessaire pour que les services tiers accèdent aux ressources statiques.
+    # Rendre le préfixe branding/ public-read pour que les ressources statiques
+    # (logos) soient accessibles depuis les supports de publication externes.
     try:
         if not minio_client.bucket_exists(MINIO_BUCKET):
             minio_client.make_bucket(MINIO_BUCKET)
@@ -152,7 +152,6 @@ app.include_router(publications.router, prefix="/publications", tags=["publicati
 app.include_router(workflow.router, prefix="/workflow", tags=["workflow"])
 app.include_router(monitor.router, prefix="/monitor", tags=["monitor"])
 app.include_router(external_services.router, prefix="/external-services", tags=["external-services"])
-app.include_router(json2video.router, prefix="/json2video", tags=["json2video"])
 app.include_router(social.router, prefix="/social", tags=["social"])
 app.include_router(scripts.router, prefix="/projects", tags=["projects-scripts"])
 app.include_router(branding.router, prefix="/branding", tags=["branding"])
@@ -389,12 +388,10 @@ def get_video(video_id: int, db: Session = Depends(get_db), current_user: UserMo
         raise HTTPException(status_code=404, detail="Vidéo non trouvée")
     
     # Si la vidéo est prête et stockée dans MinIO/S3, on s'assure d'avoir une URL fraîche
-    # (Ne pas écraser les URLs des providers externes comme JSON2Video)
     if (
-        video.status == VideoStatus.READY 
-        and video.bucket_name 
+        video.status == VideoStatus.READY
+        and video.bucket_name
         and video.bucket_name not in ["internal", "database_fallback", "MYSQL_INTERNAL"]
-        and video.provider != "json2video"
         and not (video.video_url and (video.video_url.startswith("http://") or video.video_url.startswith("https://")) and "localhost" not in video.video_url and "127.0.0.1" not in video.video_url)
     ):
         try:
@@ -488,14 +485,12 @@ def stream_video(
 ):
     """
     Proxy de streaming intelligent pour les vidéos.
-    Tente de servir la vidéo depuis 3 sources par ordre de priorité :
+    Tente de servir la vidéo depuis 2 sources par ordre de priorité :
     1. MinIO/S3 (via redirection vers URL présignée)
-    2. Sora API (via streaming de la réponse de l'API OpenAI si job_id présent)
-    3. Base de données MySQL (via streaming du contenu binaire stocké)
+    2. Base de données MySQL (via streaming du contenu binaire stocké)
     """
     from jose import JWTError, jwt as jose_jwt
     from app.core.config import settings
-    import requests as http_requests
 
     # 1. Validation du Token JWT passé en paramètre de requête
     try:
@@ -518,18 +513,6 @@ def stream_video(
                 return RedirectResponse(url=presigned_url)
         except Exception as e:
             logger.error(f"S3 Stream Error: {e}")
-
-    # Source Sora : Si un ID de job OpenAI/Sora est présent, on streame le contenu
-    if video.job_id:
-        api_key = os.getenv("SORA_API_KEY") or os.getenv("OPENAI_API_KEY")
-        if api_key:
-            sora_url = f"https://api.openai.com/v1/videos/{video.job_id}/content"
-            try:
-                resp = http_requests.get(sora_url, headers={"Authorization": f"Bearer {api_key}"}, stream=True, timeout=60)
-                if resp.status_code == 200:
-                    return StreamingResponse(resp.iter_content(chunk_size=65536), media_type=resp.headers.get("Content-Type", "video/mp4"))
-            except Exception as e:
-                logger.error(f"Sora Stream Error: {e}")
 
     # Source DB : Repli final sur les données binaires en base de données
     if video.data:

@@ -293,11 +293,6 @@ const ProjectSummary = () => {
                                             <p className="text-sm text-gray-700  leading-relaxed">
                                                 {scene.narration}
                                             </p>
-                                            {scene.visual_description && (
-                                                <p className="text-xs text-gray-500  mt-2 italic">
-                                                    Visuel: {scene.visual_description}
-                                                </p>
-                                            )}
                                         </div>
                                     ))
                                 ) : (

@@ -6,7 +6,7 @@ class BaseVideoProvider(ABC):
     @property
     @abstractmethod
     def provider_type(self) -> str:
-        """Retourne le type de fournisseur (sora, json2video, etc.)"""
+        """Retourne le type de fournisseur (mock, local, etc.)"""
         pass
 
     @abstractmethod

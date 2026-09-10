@@ -91,7 +91,7 @@ Contrainte forte : **aucune régression**.
 
 - Ajout d'un champ JSON `logos` à `CompanyBranding` : liste de `{ id, url, name, uploaded_at, is_default }`.
 - Ajout d'un champ `default_logo_id` désignant le logo utilisé pour les vidéos.
-- **Rétro-compatibilité** : `logo_url` reste la source de vérité consommée par le compositeur et les intégrations JSON2Video. Toute opération (upload, sélection du défaut, suppression) **synchronise** `logo_url` avec le logo par défaut.
+- **Rétro-compatibilité** : `logo_url` reste la source de vérité consommée par le compositeur vidéo local. Toute opération (upload, sélection du défaut, suppression) **synchronise** `logo_url` avec le logo par défaut.
 - **Seed des deux logos par défaut pour tous les utilisateurs**, avec `logo_pour_fond_blanc.png` comme logo actif.
 - Migration de données idempotente : si `logos` est vide, initialiser avec les deux logos standards.
 

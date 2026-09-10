@@ -202,7 +202,6 @@ def _split_narration_into_scenes(narration: str, title: str = "Vidéo") -> list[
             "index": position,
             "title": f"{title} — Scène {position}",
             "narration": " ".join(group),
-            "visual_description": "",
             "is_dirty": False,
         }
         for position, group in enumerate(groups, start=1)
@@ -242,8 +241,6 @@ def normalize_generated_script(script_content: str, title: str = "Vidéo") -> tu
                 "title": item.get("title") or f"Scène {position}",
                 "narration": narration,
             }
-            if item.get("visual_description") is not None:
-                scene["visual_description"] = str(item["visual_description"])
         else:
             continue
         if scene["narration"]:
@@ -1155,7 +1152,6 @@ class PipelineOrchestrator:
                     "index": 1,
                     "title": (excel_row.nom_produit or excel_row.id_video or "Vidéo"),
                     "narration": script,
-                    "visual_description": "",
                     "is_dirty": False,
                 }]
                 scenes_payload = json.dumps(scenes, ensure_ascii=False)

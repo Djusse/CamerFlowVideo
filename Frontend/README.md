@@ -26,7 +26,7 @@ Interface utilisateur moderne, réactive et complète de la plateforme de créat
 - **Workspace à 4 étapes** avec stepper visuel
 - **Étape 1 - Sources** : Upload fichiers, scraping URLs, textes libres
 - **Étape 2 - Script Editor** : Éditeur scène par scène avec IA itérative
-- **Étape 3 - Vidéo** : Rendu multi-moteurs (Sora, JSON2Video) avec streaming S3
+- **Étape 3 - Vidéo** : Rendu local (VideoComposer/MoviePy) avec streaming S3
 - **Étape 4 - Publication** : Distribution multi-plateformes (TikTok, LinkedIn, YouTube)
 
 #### 📈 Historiques & Traçabilité
@@ -284,9 +284,8 @@ Un éditeur extrêmement avancé découpant la création sous forme de scènes :
 
 #### Étape 3 : Rendu et Prévisualisation Vidéo (`VideoPreview`)
 Le hub de rendu final et diffusion :
-- **Moteurs Multiples :** Support abstrait des IA de génération (JSON2Video formellement testé, Sora en mode simulation/proxy, module "Mock" de test).
+- **Rendu local :** Composition vidéo 100 % locale via le PipelineV2 (MoviePy), module "Mock" pour les tests.
 - **Streaming S3 (MinIO) Hautes-Performances :** Diffusion fluide et immédiate des vidéos directement depuis le bucket S3 local via la génération persistante de liens pré-signés pour d'excellentes performances.
-- **Proxy Sora de Secours (Fallback) :** En cas d'indisponibilité du CDN MinIO, la vidéo est re-routée via le Proxy Sora du backend.
 - **Génération & Statuts :** Interface interactive de chargement de la vidéo avec indicateur visuel.
 
 #### Étape 4 : Publication Multi-Plateforme (`PublicationManager`)
@@ -305,7 +304,7 @@ Un ensemble de tableaux de suivi pour l'audit complet du cycle d'un projet :
 ### ⚙️ 6. Paramètres de l'Application (`Settings`)
 L'interface de configuration pour un ajustement personnalisé :
 - **Profil & Identifiants :** Mise à jour et changement de mot de passe.
-- **Diagnostic des Services d'API Externes :** Un panneau de "Santé Système" vérifiant la validité et la disponibilité des fournisseurs d'IA configurés au Backend (Sora, JSON2Video, OpenAI GPT, MinIO). Signale les clés API manquantes ou inopérantes en temps réel.
+- **Diagnostic des Services d'API Externes :** Un panneau de "Santé Système" vérifiant la validité et la disponibilité des fournisseurs d'IA configurés au Backend (OpenAI GPT, MinIO, D-ID, réseaux sociaux). Signale les clés API manquantes ou inopérantes en temps réel.
 - **Configuration locale de Clés :** Formulaire pour configurer dynamiquement une Clé API en session sans modifier les variables du serveur.
 - **Mode Sombre / Clair (`ThemeContext`) :** Basculement dynamique de charte graphique.
 - **Internationalisation (`LanguageContext`) :** i18n native (Français / Anglais). Toutes les chaînes hardcodées (tableaux, statuts, historique) s'actualisent sans rafraichissement lors du changement de langue.

@@ -9,7 +9,7 @@ sys.path.append(os.getcwd())
 
 from app.core.db import SessionLocal
 from app.models.auto_publish_config import AutoPublishConfig
-from app.services.scheduler_service import _check_auto_publish_sheets, _check_video_processing_status
+from app.services.scheduler_service import _check_auto_publish_sheets
 from app.services.google_sheets_service import google_sheets_service
 from app.models.social_oauth import SocialPost
 from app.models.video_version import VideoVersion
@@ -41,14 +41,9 @@ async def run_demonstration():
             project_name = post.project.name if post.project else "Sans projet"
             print(f"✅ Post planifié : ID={post.id} | Projet={project_name} | Plateforme={post.provider_name} | Programmé pour={post.scheduled_at}")
 
-        # ÉTAPE 3 : Monitoring du rendu Vidéo (Simulation d'un cycle)
-        # Cette fonction interroge l'API JSON2Video pour mettre à jour les statuts PROCESSING -> READY
-        print("\n--- ÉTAPE 3 : Vérification du statut des rendus (API JSON2Video) ---")
-        await _check_video_processing_status()
-
-        # ÉTAPE 4 : Cycle de Vie et Publication Automatique
+        # ÉTAPE 3 : Cycle de Vie et Publication Automatique
         # Cette étape vérifie si des vidéos READY ont atteint leur heure de publication
-        print("\n--- ÉTAPE 4 : Exécution du moteur de publication ---")
+        print("\n--- ÉTAPE 3 : Exécution du moteur de publication ---")
         # On traite tous les utilisateurs ayant une config
         configs = db.query(AutoPublishConfig).filter(AutoPublishConfig.is_active == True).all()
         

@@ -31,7 +31,7 @@ class TestOpenAIScriptGenerator(unittest.IsolatedAsyncioTestCase):
         
         # Faux script JSON retourné par OpenAI
         expected_json_script = '''[
-            {"index": 1, "title": "Introduction", "narration": "L'IA transforme la santé", "visual_description": "Images d'un hôpital moderne"}
+            {"index": 1, "title": "Introduction", "narration": "L'IA transforme la santé"}
         ]'''
         
         mock_response.json.return_value = {

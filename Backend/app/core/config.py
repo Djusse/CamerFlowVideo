@@ -33,8 +33,6 @@ class Settings(BaseSettings):
 
     # --- Production Vidéo (API Tierces) ---
     DID_API_KEY: Optional[str] = None            # API D-ID pour les avatars parlants
-    SORA_API_KEY: Optional[str] = None           # Conservé pour la compatibilité v1 (non utilisé en V2)
-    JSON2VIDEO_API_KEY: Optional[str] = None     # Conservé pour la compatibilité v1 (non utilisé en V2)
 
     # --- Intégrations Réseaux Sociaux (Publication) ---
     YOUTUBE_CLIENT_ID: Optional[str] = None

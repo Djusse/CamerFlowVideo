@@ -351,10 +351,8 @@ class TestLinkedInPublicationType:
 
 _SCENES_RESPONSE = (
     '{"scenes": ['
-    '{"index": 1, "title": "Accroche", "narration": "Première narration.", '
-    '"visual_description": "Logo"}, '
-    '{"index": 2, "title": "Solution", "narration": "Deuxième narration.", '
-    '"visual_description": "Démo"}'
+    '{"index": 1, "title": "Accroche", "narration": "Première narration."}, '
+    '{"index": 2, "title": "Solution", "narration": "Deuxième narration."}'
     '], "legende": "Légende multi-scènes"}'
 )
 _BARE_SCENES_RESPONSE = (

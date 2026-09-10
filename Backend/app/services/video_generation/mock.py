@@ -26,7 +26,7 @@ class MockVideoProvider(BaseVideoProvider):
             scenes = json.loads(script_content)
             print(f"[MOCK] {len(scenes)} scènes trouvées dans le script.")
             for s in scenes[:2]: # Logue les 2 premières scènes comme échantillon
-                print(f"[MOCK]  - Scène {s.get('index')}: {s.get('visual_description')[:50]}...")
+                print(f"[MOCK]  - Scène {s.get('index')}: {(s.get('narration') or '')[:50]}...")
         except:
             print(f"[MOCK] Le contenu du script n'est pas du JSON (Longueur: {len(script_content)})")
         

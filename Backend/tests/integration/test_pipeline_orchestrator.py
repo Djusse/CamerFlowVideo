@@ -68,8 +68,8 @@ def test_linkedin_public_url_converts_urn_to_public_link():
 
 
 def test_extract_narration_text_uses_validated_scene_narrations_only():
-    """Le TTS ne doit jamais recevoir les descriptions visuelles du script."""
-    content = '[{"index": 1, "narration": "Texte validé un.", "visual_description": "Ancien script généré."}, {"index": 2, "narration": "Texte validé deux.", "visual_description": "Autre visuel."}]'
+    """Le TTS ne reçoit que les narrations validées du script."""
+    content = '[{"index": 1, "title": "Un", "narration": "Texte validé un."}, {"index": 2, "title": "Deux", "narration": "Texte validé deux."}]'
 
     assert extract_narration_text(content) == "Texte validé un. Texte validé deux."
 
@@ -80,15 +80,15 @@ def test_extract_narration_text_keeps_legacy_plain_text():
 
 
 def test_normalize_generated_script_preserves_all_scenes_and_tts_only_narration():
-    raw = '[{"index": 1, "title": "Problème", "narration": "Premier texte.", "visual_description": "Ne pas lire."}, {"index": 2, "title": "Solution", "narration": "Deuxième texte."}]'
+    raw = '[{"index": 1, "title": "Problème", "narration": "Premier texte."}, {"index": 2, "title": "Solution", "narration": "Deuxième texte."}]'
 
     narration, scenes = normalize_generated_script(raw, title="Produit")
 
     assert narration == "Premier texte. Deuxième texte."
     assert len(scenes) == 2
     assert [scene["index"] for scene in scenes] == [1, 2]
-    assert scenes[0]["visual_description"] == "Ne pas lire."
-    assert "Ne pas lire" not in narration
+    assert all("visual_description" not in scene for scene in scenes)
+    assert scenes[0]["title"] == "Problème"
 
 
 # ---------------------------------------------------------------------------

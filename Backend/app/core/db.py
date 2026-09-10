@@ -73,7 +73,7 @@ def init_db():
 
         # ── Migration VideoFormat enum (generation_params.format) ────────────
         # S'assure que la colonne ENUM MySQL contient TOUTES les valeurs supportées.
-        # Utile lors de l'intégration de nouveaux fournisseurs comme JSON2Video.
+        # Utile lors de l'ajout de nouveaux formats de sortie vidéo.
         target_enum = (
             "'LANDSCAPE_HD','LANDSCAPE_FHD',"
             "'PORTRAIT_HD','PORTRAIT_FHD',"

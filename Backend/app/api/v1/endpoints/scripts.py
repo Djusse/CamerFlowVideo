@@ -51,7 +51,7 @@ def get_script_scenes(
         result = []
         for s in scenes_data:
             if isinstance(s, dict):
-                s.setdefault("visual_description", "")
+                s.pop("visual_description", None)
                 result.append(Scene(**s))
         return result
     except Exception as e:
@@ -67,7 +67,7 @@ def update_scene(
     db: Session = Depends(get_db)
 ):
     """
-    Modifie le contenu (narration ou visuel) d'une scène précise.
+    Modifie la narration d'une scène précise.
     Si le script était déjà validé, une nouvelle version est créée automatiquement 
     pour préserver l'historique de validation.
     """
@@ -92,8 +92,8 @@ def update_scene(
     new_scenes_data = []
     for s in scenes:
         if s.get('index') == scene_index:
+            s.pop('visual_description', None)
             s['narration'] = scene_update.narration
-            s['visual_description'] = scene_update.visual_description
             s['updated_at'] = datetime.utcnow().isoformat()
             s['is_dirty'] = True # Marque que la scène a été éditée manuellement
             updated = True

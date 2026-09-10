@@ -165,8 +165,9 @@ class WorkflowOrchestrator:
 
     def generate_video(self, db: Session, project_id: str, script_version_id: str, provider: Optional[str] = None, voice: Optional[str] = None) -> Optional[VideoVersion]:
         """
-        Lance le rendu effectif de la vidéo auprès d'un fournisseur (Sora, D-ID, JSON2Video).
-        Incorpore automatiquement le branding de l'entreprise si configuré.
+        [MIGRATION V2] Point d'entrée conservé pour compatibilité.
+        Le rendu vidéo réel est désormais assuré par le Pipeline V2 (VideoComposer local) ;
+        ce chemin legacy utilise le fournisseur simulé (Mock).
         """
         logger.info(f"[generate_video] project={project_id} script={script_version_id} provider={provider}")
 
@@ -197,10 +198,10 @@ class WorkflowOrchestrator:
             logger.error(f"[generate_video] Paramètres de génération manquants pour le projet : {project_id}")
             raise ValueError("Paramètres de génération manquants. Configurez le projet à l'étape 1.")
 
-        # Détermination dynamique du fournisseur de rendu
-        selected_provider_name = (provider or os.getenv("VIDEO_PROVIDER", "SORA")).upper()
-        from .video_provider import get_video_provider_by_name
-        current_provider = get_video_provider_by_name(selected_provider_name)
+        # [MIGRATION V2] Rendu local via PipelineV2 ; ici on ne dispose que du Mock.
+        from .video_provider import get_video_provider
+        current_provider = self.video_provider if video_provider else get_video_provider()
+        selected_provider_name = getattr(current_provider, "provider_type", "mock")
 
         logger.info(f"[generate_video] Appel du fournisseur {selected_provider_name} avec format={gen_params.format}")
 
@@ -298,8 +299,7 @@ class WorkflowOrchestrator:
                 if not job_id:
                     return video_version
 
-                from .video_provider import get_video_provider_by_name
-                provider_instance = get_video_provider_by_name(video_version.provider or "SORA")
+                provider_instance = self.video_provider
                 status_info = provider_instance.get_render_status(job_id)
                 
                 provider_status = status_info.get("status")
@@ -337,9 +337,6 @@ class WorkflowOrchestrator:
                 return False
             
             video_url = video_version.video_url
-            if video_url.startswith("sora://"):
-                job_id = video_url.replace("sora://", "")
-                video_url = f"https://api.openai.com/v1/videos/{job_id}/content"
             
             logger.info(f"[save_video] Sauvegarde de la vidéo {video_version.id} depuis {video_url}")
             
@@ -472,7 +469,5 @@ class WorkflowOrchestrator:
             Project.user_id == user_id
         ).first()
         return project is not None
-
-workflow_orchestrator = WorkflowOrchestrator()
 
 workflow_orchestrator = WorkflowOrchestrator()

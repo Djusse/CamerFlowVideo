@@ -25,7 +25,12 @@ import {
     Clock,
     HardDrive,
     TrendingUp,
-    TrendingDown
+    TrendingDown,
+    CheckCircle2,
+    XCircle,
+    FileText,
+    Send,
+    Target
 } from 'lucide-react';
 
 /**
@@ -39,7 +44,7 @@ interface MetricCardProps {
         value: string;               // Valeur de la tendance
         isPositive: boolean;          // Si tendance positive (hausse)
     };
-    icon: 'video' | 'clock' | 'storage' | 'users';  // Type d'icône
+    icon: 'video' | 'clock' | 'storage' | 'users' | 'script' | 'published' | 'failed' | 'send' | 'target';  // Type d'icône
     description?: string;             // Description additionnelle
     progress?: number;               // Barre de progression (0-100)
 }
@@ -64,6 +69,11 @@ const MetricCard = ({ label, value, trend, icon, description, progress }: Metric
             case 'video': return <Video className="w-5 h-5 text-primary" />;    // Icône vidéo pour métriques de vidéos
             case 'clock': return <Clock className="w-5 h-5 text-primary" />;    // Icône horloge pour métriques de temps
             case 'storage': return <HardDrive className="w-5 h-5 text-primary" />; // Icône disque pour métriques de stockage
+            case 'script': return <FileText className="w-5 h-5 text-primary" />; // Icône script pour métriques de génération
+            case 'published': return <CheckCircle2 className="w-5 h-5 text-primary" />; // Publications réussies
+            case 'failed': return <XCircle className="w-5 h-5 text-primary" />;   // Publications échouées
+            case 'send': return <Send className="w-5 h-5 text-primary" />;       // Publications au total
+            case 'target': return <Target className="w-5 h-5 text-primary" />;   // Taux de réussite
             default: return <Users className="w-5 h-5 text-primary" />;      // Icône utilisateurs par défaut
         }
     };

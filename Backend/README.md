@@ -31,7 +31,7 @@
 | **Auth & Sécurité** | JWT sécurisés (python-jose), Hashage Passlib (bcrypt), Protocole d'état PKCE OAuth2 |
 | **Extraction de Contenus** | PyPDF2 (PDF), python-docx (Docx), Trafilatura (Scraping d'URLs) |
 | **Cerveau IA (Scripting)** | OpenAI GPT-4o-mini (Fallback "Mock" local structuré en cas de clé absente) |
-| **Génération Vidéo** | Sora OpenAI (Proxy via Simulation API), JSON2Video (Rendu formel), Mode Mock (Tests) |
+| **Génération Vidéo** | Compositeur local PipelineV2 (MoviePy) — Mode Mock pour les tests |
 | **Distribution Sociale** | TikTok Content Posting API, LinkedIn Share V2 API, YouTube Data API v3 |
 
 ---
@@ -314,7 +314,7 @@ Le backend implémente une architecture complète basée sur le diagramme de cla
 | **AuthService** | Authentification JWT, gestion utilisateurs |
 | **StorageService** | Stockage MinIO/S3 avec fallback MySQL |
 | **AIService** | Génération de scripts via OpenAI |
-| **VideoProvider** | Rendu vidéo (Sora, JSON2Video, Mock) |
+| **VideoProvider** | Rendu vidéo local (VideoComposer), Mock pour les tests |
 | **SocialPublisher** | Publication sur plateformes sociales |
 | **WorkflowOrchestrator** | Orchestration du pipeline complet |
 
@@ -332,7 +332,7 @@ python tests/test_openai_script_generator.py
 python tests/test_oauth_implementation.py
 
 # Tests du Workflow Vidéo Global :
-python tests/test_workflow_sora.py
+python tests/run_auto_workflow_demonstration.py
 
 # Validation de l'intégration TikTok :
 python tests/validate_tiktok_implementation.py
@@ -352,7 +352,7 @@ Le dossier `tests/` contient désormais tous les fichiers de test, débogage et 
 
 - **Tests unitaires** : `test_auth_manual.py`, `test_openai_generation.py`, `test_projects_manual.py`
 - **Tests d'intégration** : `test_oauth_implementation.py`, `validate_tiktok_implementation.py`
-- **Tests workflow** : `test_workflow_sora.py`, `test_sora_service.py`
+- **Tests workflow** : `run_auto_workflow_demonstration.py`, `test_pipeline_v2_properties.py`
 - **Tests AuthService** : `test_auth_service.py` (tests unitaires), `test_auth_endpoints.py` (tests d'intégration)
 - **Tests Project CRUD** : `test_project_crud.py` (tests unitaires), `test_project_endpoints.py` (tests d'intégration)
 - **Tests StorageService** : `test_storage_service_working.py` (tests unitaires et logique)
@@ -486,7 +486,7 @@ Le projet évolue obligatoirement à travers ce cycle :
 |---|---|
 | **`DRAFT`** | Par défaut — Création du projet / Choix des sources |
 | **`SCRIPT_VALIDATED`** | Le script a été relu, itéré et validé par l'humain |
-| **`VIDEO_READY`** | Sora/JSON2Video/MinIO a compilé l'entité visuelle finale et elle est streamable |
+| **`VIDEO_READY`** | Le VideoComposer local a compilé l'entité visuelle finale (stockée sur MinIO) et elle est streamable |
 | **`PUBLISHED`** | Distribution asynchrone aux réseaux sociaux terminée |
 | **`FAILED`** | Le service IA/Rendu a rencontré une erreur ou timeout sévère |
 

@@ -19,7 +19,6 @@ export interface Scene {
     index: number;                  // Index de la scène dans le script
     title: string;                  // Titre de la scène
     narration: string;              // Texte de narration (voix off)
-    visual_description?: string;     // Optionnel / obsolète
     updated_at?: string;            // Date de dernière modification
     is_dirty?: boolean;            // Indicateur de modifications non sauvegardées
     duration?: number;             // Durée estimée de la scène (secondes)

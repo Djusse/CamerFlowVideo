@@ -164,77 +164,6 @@ async def _publish_due_posts() -> None:
         db.close()
 
 
-async def _check_video_processing_status() -> None:
-    """
-    Tâche planifiée : vérifie pour tous les VideoVersion en 'processing'
-    si le rendu JSON2Video est terminé.
-    """
-    from app.core.db import SessionLocal
-    from app.models.video_version import VideoVersion
-    from app.models.project import Project
-    from app.models.enums import VideoStatus, WorkflowStatus
-    from app.services.json2video_service import json2video_service
-
-    db = SessionLocal()
-    try:
-        # Récupérer les vidéos en cours de traitement
-        processing_videos = db.query(VideoVersion).filter(
-            VideoVersion.status == VideoStatus.PROCESSING,
-            VideoVersion.job_id != None,
-            VideoVersion.provider == "json2video"
-        ).all()
-
-        if not processing_videos:
-            return
-
-        for video in processing_videos:
-            try:
-                # Appeler JSON2Video API
-                status_data = await json2video_service.get_video_status(video.job_id)
-                
-                if status_data.get("success"):
-                    movie_data = status_data.get("movie", {})
-                    api_status = movie_data.get("status")
-
-                    if api_status in ["finished", "done"]:
-                        logger.info(f"[Scheduler StatusCheck] ✅ Vidéo {video.id} est PRÊTE ! Téléchargement vers le stockage local...")
-                        cdn_url = movie_data.get("url")
-                        
-                        # Téléchargement automatique et sauvegarde locale
-                        from app.services.local_video_service import save_video_to_local
-                        local_url = save_video_to_local(cdn_url, video.project_id, video.id)
-
-                        video.status = VideoStatus.READY
-                        video.video_url = local_url
-                        
-                        # Mettre à jour le projet
-                        project = db.query(Project).filter(Project.id == video.project_id).first()
-                        if project:
-                            project.status = WorkflowStatus.VIDEO_READY
-                        
-                        db.commit()
-
-                    elif api_status == "error":
-                        error_msg = movie_data.get("message") or movie_data.get("error") or str(movie_data)
-                        logger.error(f"[Scheduler StatusCheck] ❌ Vidéo {video.id} a ÉCHOUÉ chez JSON2Video — Raison: {error_msg}")
-                        logger.error(f"[Scheduler StatusCheck] Réponse complète: {status_data}")
-                        video.status = VideoStatus.FAILED
-                        
-                        # Mettre à jour le projet
-                        project = db.query(Project).filter(Project.id == video.project_id).first()
-                        if project:
-                            project.status = WorkflowStatus.FAILED
-                            
-                        db.commit()
-            except Exception as vid_err:
-                logger.error(f"[Scheduler StatusCheck] Erreur checking video {video.id}: {vid_err}")
-
-    except Exception as e:
-        logger.error(f"[Scheduler StatusCheck] ❌ Erreur globale : {e}")
-    finally:
-        db.close()
-
-
 async def _check_auto_publish_sheets():
     """
     Tâche planifiée : vérifie les configurations d'auto-publication Google Sheets
@@ -497,9 +426,6 @@ def start_scheduler() -> None:
         
         # Tâche de surveillance Google Sheets toutes les 2 minutes
         scheduler.add_job(_check_auto_publish_sheets, IntervalTrigger(minutes=2), id="check_sheets")
-        
-        # Tâche de vérification du rendu vidéo toutes les minutes
-        scheduler.add_job(_check_video_processing_status, IntervalTrigger(seconds=60), id="check_video_status")
         
         # Tâche de cycle de vie des vidéos toutes les 30 secondes
         scheduler.add_job(_process_video_lifecycle, IntervalTrigger(seconds=30), id="process_lifecycle")

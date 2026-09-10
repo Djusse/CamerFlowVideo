@@ -65,11 +65,16 @@ export interface LogsResponse {
 
 /**
  * Interface pour les statistiques du dashboard
- * Métriques clés affichées sur le tableau de bord
+ * Métriques clés affichées sur le tableau de bord (scopées à l'utilisateur)
  */
 export interface DashboardStats {
-    videosGenerated: number;         // Nombre total de vidéos générées
-    avgGenTime: string;             // Temps moyen de génération (format lisible)
+    videosGenerated: number;         // Vidéos prêtes (statut READY)
+    scriptsGenerated: number;        // Scripts générés (toutes versions)
+    publicationsPublished: number;   // Publications réussies
+    publicationsFailed: number;      // Publications en échec
+    publicationsScheduled: number;   // Publications planifiées
+    successRate: number;             // Taux de réussite de publication (0-100)
+    avgTargetDuration: string;       // Durée cible moyenne (format lisible)
     storageUsed: number;            // Espace de stockage utilisé (octets)
 }
 

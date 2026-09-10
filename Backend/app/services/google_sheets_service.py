@@ -333,8 +333,8 @@ class GoogleSheetsService:
         }
         
         try:
-            # 1. Le statut des vidéos est déjà géré par _check_video_processing_status dans scheduler_service.py
-            # qui interroge l'API JSON2Video. Pas besoin de validation aveugle ici.
+            # 1. Le statut des vidéos est déjà géré par le Pipeline V2 (VideoComposer local).
+            # Pas besoin de validation aveugle ici.
             
             # 2. Publier les posts planifiés avec vidéos prêtes
             # NB: scheduled_at est stocké en base en UTC "naïf" (sans tzinfo)

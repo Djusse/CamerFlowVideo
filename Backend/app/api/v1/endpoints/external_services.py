@@ -142,8 +142,6 @@ async def configure_service(
                 "api_key_env": "OPENAI_API_KEY",
                 "provider_env": "SCRIPT_PROVIDER"
             },
-            "sora": {"api_key_env": "SORA_API_KEY"},
-            "json2video": {"api_key_env": "JSON2VIDEO_API_KEY"},
             "youtube": {
                 "client_id_env": "YOUTUBE_CLIENT_ID",
                 "client_secret_env": "YOUTUBE_CLIENT_SECRET"
@@ -256,8 +254,6 @@ async def reset_service_configuration(service_id: str):
     try:
         service_mappings = {
             "openai_script": ["OPENAI_API_KEY", "SCRIPT_PROVIDER"],
-            "sora": ["SORA_API_KEY"],
-            "json2video": ["JSON2VIDEO_API_KEY"],
             "youtube": ["YOUTUBE_CLIENT_ID", "YOUTUBE_CLIENT_SECRET"],
             "linkedin": ["LINKEDIN_CLIENT_ID", "LINKEDIN_CLIENT_SECRET"],
             "tiktok": ["TIKTOK_CLIENT_ID", "TIKTOK_CLIENT_SECRET"],
