@@ -76,16 +76,13 @@ const VideoPreview = ({
     const [error, setError] = useState<string | null>(null);
     const [pipelineRows, setPipelineRows] = useState<PipelineRowStatus[]>([]);
     const [viewingRow, setViewingRow] = useState<ViewingRow | null>(null);
-    const [autoLaunchTriggered, setAutoLaunchTriggered] = useState(false);
     const [downloading, setDownloading] = useState(false);
     
     // Données du projet
-    const [projectName, setProjectName] = useState('');
     const [typeContenu, setTypeContenu] = useState(initialCategory?.toLowerCase() ?? 'logiciel');
     const [platform, setPlatform] = useState(normalizePlatform(initialPlatform));
-    const [platformLoaded, setPlatformLoaded] = useState(Boolean(initialPlatform));
     const [duree] = useState<15 | 30 | 60>(snapDuration(initialDuration ?? 30));
-    const [datePublication, setDatePublication] = useState(defaultPublicationDate());
+    const [datePublication] = useState(defaultPublicationDate());
     
     // Termes validés (chargés depuis extracted_terms)
     const [terms, setTerms] = useState<Record<string, string>>({});
@@ -102,10 +99,8 @@ const VideoPreview = ({
         
         getProject(projectId)
             .then((proj: any) => {
-                if (proj.name) setProjectName(proj.name);
                 if (proj.platforms?.[0]) {
                     setPlatform(normalizePlatform(proj.platforms[0]));
-                    setPlatformLoaded(true);
                 }
                 
                 const gen = proj.generation_params;
@@ -144,23 +139,6 @@ const VideoPreview = ({
                 setError('Erreur lors du chargement du projet');
             });
     }, [projectId]);
-    
-    // Auto-lancement de la génération vidéo
-    useEffect(() => {
-        if (!projectId || !platformLoaded || !termsLoaded || batchId || autoLaunchTriggered || loading) return;
-        
-        // Vérifier qu'on a au moins les champs essentiels
-        const hasEssentials = Object.keys(terms).length > 0;
-        
-        if (hasEssentials) {
-            console.log('🚀 Auto-lancement de la génération vidéo');
-            setAutoLaunchTriggered(true);
-            
-            setTimeout(() => {
-                handleLaunch();
-            }, 500);
-        }
-    }, [projectId, platformLoaded, platform, termsLoaded, terms, batchId, autoLaunchTriggered, loading]);
     
     const handleRowsChange = useCallback((rows: PipelineRowStatus[]) => {
         setPipelineRows(rows);
@@ -455,8 +433,8 @@ const VideoPreview = ({
             </h3>
             
             <p className="text-gray-600  max-w-md mx-auto mb-6">
-                {termsLoaded 
-                    ? 'Chargement des termes marketing validés et lancement automatique...'
+                {termsLoaded
+                    ? 'Les paramètres validés sont prêts. Lancez la génération lorsque vous le souhaitez.'
                     : 'Chargement des paramètres du projet...'}
             </p>
             
@@ -480,6 +458,17 @@ const VideoPreview = ({
                 <div className="mt-8 p-4 bg-red-50  border border-red-200  rounded-xl text-red-700  text-sm max-w-md mx-auto">
                     {error}
                 </div>
+            )}
+
+            {termsLoaded && Object.keys(terms).length > 0 && !loading && (
+                <button
+                    type="button"
+                    onClick={handleLaunch}
+                    className="mt-8 inline-flex items-center gap-2 rounded-xl bg-blue-600 px-6 py-3 font-semibold text-white shadow-lg shadow-blue-500/20 transition hover:bg-blue-700"
+                >
+                    <Play className="h-5 w-5" />
+                    Lancer la génération vidéo
+                </button>
             )}
         </div>
     );

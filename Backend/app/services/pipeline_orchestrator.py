@@ -25,6 +25,8 @@ import uuid
 from datetime import datetime
 from typing import TYPE_CHECKING, Optional
 
+from sqlalchemy import and_, or_
+
 from app.core.config import settings
 from app.models.pipeline import PipelineBatch, PipelineRow, PipelineStatus
 from app.services.excel_importer import ExcelImporter, ExcelRowV2, serialize_excel_row
@@ -302,6 +304,7 @@ class PipelineOrchestrator:
         user_id: str,
         db: "Session",
         script_version_id: Optional[str] = None,
+        force: bool = False,
     ) -> str:
         """
         Lance le traitement d'un batch de publications Excel.
@@ -342,6 +345,46 @@ class PipelineOrchestrator:
             raise ValueError(
                 f"Erreurs lors de l'import du fichier Excel : {result.errors}"
             )
+
+        # Les écrans du workflow manuel peuvent être remontés plusieurs fois
+        # (retour arrière, remount React, double clic). Une ligne déjà liée au
+        # même projet est donc la source de vérité : on réutilise son batch au
+        # lieu de recréer un artefact et de relancer les providers.
+        # `force` reste réservé à une relance explicite après un échec ou à une
+        # régénération demandée par l'utilisateur.
+        reusable_keys = {
+            (row.project_id, row.type_publication, row.id_video)
+            for row in result.valid_rows
+            if row.project_id and row.id_video
+        }
+        if not force and reusable_keys:
+            existing_row = (
+                db.query(PipelineRow)
+                .filter(
+                    PipelineRow.user_id == user_id,
+                    or_(
+                        *(
+                            and_(
+                                PipelineRow.project_id == project_id,
+                                PipelineRow.type_publication == publication_type,
+                                PipelineRow.id_video == video_id,
+                            )
+                            for project_id, publication_type, video_id in reusable_keys
+                        )
+                    ),
+                )
+                .order_by(PipelineRow.created_at.desc())
+                .first()
+            )
+            if existing_row:
+                logger.info(
+                    "PipelineOrchestrator.run_batch : artefact existant réutilisé "
+                    "— project_id=%s batch_id=%s status=%s",
+                    existing_row.project_id,
+                    existing_row.batch_id,
+                    existing_row.status,
+                )
+                return existing_row.batch_id
 
         logger.info(
             "PipelineOrchestrator.run_batch : %d ligne(s) valide(s), "

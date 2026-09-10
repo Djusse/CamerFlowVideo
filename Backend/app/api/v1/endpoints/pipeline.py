@@ -90,6 +90,7 @@ class RowLogItem(BaseModel):
 async def run_pipeline(
     file: UploadFile = File(...),
     script_version_id: str | None = Form(None),
+    force: bool = Form(False),
     db: Session = Depends(get_db),
     current_user: User = Depends(get_current_user),
 ):
@@ -124,6 +125,7 @@ async def run_pipeline(
             user_id=str(current_user.id),
             db=db,
             script_version_id=script_version_id,
+            force=force,
         )
     except ValueError as exc:
         # L'orchestrateur lève ValueError quand aucune ligne valide n'est trouvée

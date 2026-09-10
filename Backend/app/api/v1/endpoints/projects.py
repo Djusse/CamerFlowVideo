@@ -3,7 +3,6 @@ from sqlalchemy.orm import Session
 from typing import List, Optional
 from pydantic import BaseModel, Field
 from datetime import datetime
-import uuid
 import io
 import openpyxl
 from zoneinfo import ZoneInfo
@@ -29,6 +28,7 @@ class LinkedInMessageRequest(BaseModel):
     date_publication: datetime
     script_version_id: Optional[str] = None
     terms: dict[str, str] = Field(default_factory=dict)
+    force: bool = False
 
 
 def _to_naive_app_datetime(value: datetime) -> datetime:
@@ -308,7 +308,9 @@ async def launch_linkedin_message(
     # Le fichier en mémoire réutilise exactement le validateur et l'orchestrateur
     # Pipeline V2, afin que le workflow manuel ait les mêmes garanties que Excel.
     values = {
-        "id_video": f"manual-{uuid.uuid4().hex[:12]}",
+        # Identifiant stable : un remount ou un retour arrière ne doit pas
+        # fabriquer une nouvelle publication pour le même projet.
+        "id_video": f"manual-linkedin-{project_id}",
         "type_contenu": term("type_contenu", "categorie_produit") or "logiciel",
         "type_publication": "message_linkedin",
         "plateforme_cible": "LinkedIn",
@@ -342,6 +344,7 @@ async def launch_linkedin_message(
             user_id=current_user.id,
             db=db,
             script_version_id=req.script_version_id,
+            force=req.force,
         )
     except ValueError as exc:
         raise HTTPException(status_code=422, detail=str(exc)) from exc

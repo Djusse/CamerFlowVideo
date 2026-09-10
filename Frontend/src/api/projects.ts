@@ -188,6 +188,7 @@ export interface LinkedInMessageRequest {
     date_publication: string;
     script_version_id?: string;
     terms: Record<string, string>;
+    force?: boolean;
 }
 
 export const launchLinkedInMessage = async (id: string, data: LinkedInMessageRequest): Promise<{ batch_id: string; row_id: string | null }> => {

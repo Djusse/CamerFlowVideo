@@ -36,9 +36,6 @@ const ProjectIngestion = () => {
     const { t } = useTranslation();
     const [isSidebarCollapsed, setIsSidebarCollapsed] = useState(false);
     
-    // Vérifier si on vient d'une navigation manuelle (bouton "Précédent")
-    const [isManualNavigation, setIsManualNavigation] = useState(false);
-    
     // Hook de gestion d'état global
     const { state: projectState, refresh: refreshProjectState } = useProjectState(projectId || '');
     
@@ -68,26 +65,10 @@ const ProjectIngestion = () => {
             setSelectedPlatforms(project.platforms || []);
             setDuration(project.duration_target_sec || 8);
             
-            // Redirection intelligente basée sur le statut
-            // Seulement si ce n'est pas une navigation manuelle (via bouton Précédent)
-            // et si on vient du dashboard (clic sur projet récent)
-            const status = project.status;
-            const fromDashboard = document.referrer.includes('/dashboard') || 
-                                  window.location.pathname === `/projects/${projectId}`;
-            
-            if (!isManualNavigation && fromDashboard) {
-                if (status === 'PUBLISHED') {
-                    // Projet publié → page récapitulative
-                    navigate(`/projects/${projectId}/summary`, { replace: true });
-                } else if (status === 'VIDEO_READY') {
-                    // Vidéo prête → page publication
-                    navigate(`/projects/${projectId}/publication`, { replace: true });
-                } else if (status === 'SCRIPT_VALIDATED') {
-                    // Script validé → page vidéo
-                    navigate(`/projects/${projectId}/video`, { replace: true });
-                }
-            }
-            // Sinon (DRAFT, nouveau, ou navigation manuelle), rester sur la page ingestion
+            // Cette page est également la cible du bouton « Précédent ».
+            // Ne jamais rediriger automatiquement selon le statut : cela remonterait
+            // l'utilisateur vers une étape ultérieure et pourrait remonter ses effets
+            // de génération.
         } catch (error) {
             console.error('Erreur chargement projet:', error);
         }

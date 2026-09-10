@@ -143,6 +143,8 @@ const ProjectPublication = () => {
                     <div className="bg-white  rounded-2xl border border-gray-100 ">
                         <PublicationManager
                             projectId={projectId || ''}
+                            sequenceId={projectState.videoVersionId}
+                            scriptVersionId={projectState.scriptVersionId}
                             isSidebarCollapsed={isSidebarCollapsed}
                         />
                     </div>

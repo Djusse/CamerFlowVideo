@@ -97,9 +97,10 @@ export interface ExcelValidationResponse {
  * @param file - Fichier Excel à traiter
  * @returns Promise<RunBatchResponse> - ID du batch créé
  */
-export const runPipeline = async (file: File): Promise<RunBatchResponse> => {
+export const runPipeline = async (file: File, force = false): Promise<RunBatchResponse> => {
   const form = new FormData();
   form.append('file', file);
+  if (force) form.append('force', 'true');
   const response = await api.post('/v1/pipeline/run', form, {
     headers: { 'Content-Type': 'multipart/form-data' },
   });

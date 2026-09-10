@@ -169,11 +169,6 @@ const PublicationManager: React.FC<PublicationManagerProps> = ({
     ]);
 
     useEffect(() => {
-        // Init with a baseline caption
-        generateAICaption();
-    }, []);
-
-    useEffect(() => {
         if (toast) {
             const timer = setTimeout(() => setToast(null), 3000);
             return () => clearTimeout(timer);
