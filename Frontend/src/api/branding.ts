@@ -26,6 +26,18 @@ import api from './axios';
 // ========================================
 
 /**
+ * Interface représentant un logo de la galerie de l'utilisateur.
+ * Plusieurs logos peuvent coexister ; un seul est actif à la fois.
+ */
+export interface LogoItem {
+    id: string;                 // Identifiant unique du logo
+    url: string;                // URL publique du logo
+    name?: string;              // Libellé lisible (ex. « Logo par défaut »)
+    uploaded_at?: string;       // Date d'ajout (ISO 8601)
+    is_default?: boolean;       // Logo actif utilisé pour les vidéos
+}
+
+/**
  * Interface représentant les données de branding de l'entreprise
  * Contient toutes les options de personnalisation visuelle
  */
@@ -39,13 +51,20 @@ export interface BrandingData {
     phone?: string;
     secondary_phone?: string;
     address?: string;
-    logo_url?: string;          // URL du logo uploadé
+    logo_url?: string;          // URL du logo ACTIF (rétro-compatibilité)
     primary_color?: string;     // Couleur principale du thème
     secondary_color?: string;   // Couleur secondaire du thème
-    text_color?: string;
-    background_color?: string;
+    text_color?: string;        // Couleur du texte affiché dans la vidéo
+    background_color?: string;  // Couleur de fond de la vidéo
     font_family?: string;      // Police de caractères
+    logos?: LogoItem[];         // Galerie complète des logos de l'utilisateur
+    default_logo_id?: string | null; // Identifiant du logo actif
 }
+
+/**
+ * Galerie vide, utilisée comme valeur de repli sûre côté interface.
+ */
+export const EMPTY_LOGO_GALLERY: LogoItem[] = [];
 
 // ========================================
 // FONCTIONS API BRANDING - CONFIGURATION
@@ -90,10 +109,33 @@ export const uploadBrandingLogo = async (file: File): Promise<BrandingData> => {
 };
 
 /**
- * Supprime le logo actuel de l'entreprise
+ * Supprime le logo actuellement actif de l'entreprise
  * @returns Promise<BrandingData> - Branding mis à jour sans logo
  */
 export const deleteBrandingLogo = async (): Promise<BrandingData> => {
     const res = await api.delete('/branding/logo');
+    return res.data;
+};
+
+/**
+ * Définit le logo actif parmi ceux de la galerie.
+ * Le logo choisi sera utilisé dans toutes les prochaines vidéos.
+ * @param logoId - Identifiant du logo à activer
+ * @returns Promise<BrandingData> - Branding mis à jour avec le nouveau logo actif
+ */
+export const setDefaultLogo = async (logoId: string): Promise<BrandingData> => {
+    const res = await api.put('/branding/default-logo', { logo_id: logoId });
+    return res.data;
+};
+
+/**
+ * Supprime un logo précis de la galerie par son identifiant.
+ * Si le logo supprimé était actif, le backend bascule automatiquement
+ * sur celui des logos restants.
+ * @param logoId - Identifiant du logo à supprimer
+ * @returns Promise<BrandingData> - Branding mis à jour sans ce logo
+ */
+export const deleteBrandingLogoById = async (logoId: string): Promise<BrandingData> => {
+    const res = await api.delete(`/branding/logo/${logoId}`);
     return res.data;
 };

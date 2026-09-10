@@ -1194,6 +1194,28 @@ class PipelineOrchestrator:
         except Exception as exc:
             logger.warning("_run_video_pipeline : branding indisponible : %s", exc)
 
+        # Qualité vidéo choisie par l'utilisateur (paramétrable depuis l'interface).
+        # Priorité : qualité utilisateur > VIDEO_QUALITY_MODE (.env) > "test".
+        # La résolution finale est arbitrée par le compositeur, d'où le try/except
+        # non bloquant : une erreur de lecture ne doit jamais interrompre la vidéo.
+        quality_mode = None
+        try:
+            from app.models.video_settings import VideoSettings
+
+            user_settings = db.query(VideoSettings).filter(
+                VideoSettings.user_id == project.user_id
+            ).first()
+            if user_settings and user_settings.quality:
+                quality_mode = user_settings.quality
+                logger.info(
+                    "_run_video_pipeline : qualité utilisateur=%s", quality_mode
+                )
+        except Exception as exc:
+            logger.warning(
+                "_run_video_pipeline : préférences vidéo indisponibles, "
+                "repli sur la configuration par défaut : %s", exc
+            )
+
         composition_params = VideoCompositionParams(
             title=video_title,
             script=script,
@@ -1209,6 +1231,7 @@ class PipelineOrchestrator:
             branding_data=branding_data,
             primary_color=primary_color,
             secondary_color=secondary_color,
+            quality_mode=quality_mode,
         )
         
         logger.info(

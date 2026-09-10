@@ -28,7 +28,9 @@ import type {
   PostStatusResponse,
   SocialProvider,
   TikTokCreatorInfo,
-  YouTubeChannelInfo
+  YouTubeChannelInfo,
+  PublicationDraft,
+  GeneratedCaption
 } from '../types/social';
 
 // ========================================
@@ -142,5 +144,58 @@ export const getTikTokCreatorInfo = async (): Promise<{ success: boolean; creato
  */
 export const getYouTubeChannelInfo = async (): Promise<{ success: boolean; channel_info: YouTubeChannelInfo }> => {
   const response = await api.get('/social/youtube/channel-info');
+  return response.data;
+};
+
+// ========================================
+// BROUILLON DE PUBLICATION ET LÉGENDE IA
+// ========================================
+
+/**
+ * Récupère le brouillon de publication pré-rempli d'un projet.
+ *
+ * Le backend renvoie la légende et les hashtags déjà générés (issus du
+ * pipeline ou de la grille de termes validés), la cible pressentie, la vidéo
+ * associée, les limites officielles par réseau et l'historique des
+ * publications. Cela évite tout ressaisie inutile côté utilisateur.
+ *
+ * @param projectId - Identifiant du projet.
+ * @param videoVersionId - Version vidéo précise (optionnel).
+ * @returns Promise<PublicationDraft> - Brouillon prêt à éditer.
+ */
+export const getPublicationDraft = async (
+  projectId: string,
+  videoVersionId?: string
+): Promise<PublicationDraft> => {
+  const params: Record<string, string> = { project_id: projectId };
+  if (videoVersionId) {
+    params.video_version_id = videoVersionId;
+  }
+  const response = await api.get('/social/publication-draft', { params });
+  return response.data;
+};
+
+/**
+ * Génère une légende assistée par IA pour une vidéo.
+ *
+ * Le texte et les hashtags sont renvoyés séparément ; les hashtags déjà
+ * fournis par l'utilisateur sont conservés par le backend (génération non
+ * destructive).
+ *
+ * @param videoVersionId - Version vidéo source.
+ * @param platform - Réseau visé (tiktok, youtube, linkedin).
+ * @param hashtags - Hashtags existants à préserver (optionnel).
+ * @returns Promise<GeneratedCaption> - Légende et hashtags générés.
+ */
+export const generateCaptionForVideo = async (
+  videoVersionId: string,
+  platform = 'tiktok',
+  hashtags = ''
+): Promise<GeneratedCaption> => {
+  const response = await api.post('/social/generate-caption', {
+    video_version_id: videoVersionId,
+    platform,
+    hashtags,
+  });
   return response.data;
 };

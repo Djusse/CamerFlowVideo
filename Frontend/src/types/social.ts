@@ -21,6 +21,11 @@ export interface PublishVideoRequest {
   description?: string;
   privacy_level?: string;
   scheduled_at?: string;
+  /**
+   * Mode de planification explicite (NOW = immédiat, LATER = programmé).
+   * Champ optionnel : il ne modifie pas le comportement historique.
+   */
+  schedule_mode?: 'NOW' | 'LATER';
   // TikTok-specific
   is_aigc?: boolean;
   source_mode?: 'PULL_FROM_URL' | 'FILE_UPLOAD';
@@ -85,4 +90,54 @@ export interface YouTubeChannelInfo {
   video_count: string;
   view_count: string;
   country: string;
+}
+
+/**
+ * Limites de caractères officielles d'un réseau.
+ * Alignées sur le service backend `app/services/publication_draft.py`.
+ */
+export interface PlatformLimit {
+  title?: number;
+  description?: number;
+  text?: number;
+  caption?: number;
+  hashtags?: number;
+}
+
+/** Légende générée par IA, séparée du bloc de hashtags. */
+export interface GeneratedCaption {
+  caption: string;
+  hashtags: string;
+  success: boolean;
+}
+
+/** Publication déjà effectuée, affichée dans l'historique du brouillon. */
+export interface PublicationHistoryItem {
+  id: string;
+  platform: string | null;
+  status: string;
+  post_url?: string | null;
+  title?: string | null;
+  published_at?: string | null;
+  scheduled_at?: string | null;
+  error_message?: string | null;
+}
+
+/**
+ * Brouillon de publication pré-rempli renvoyé par
+ * `GET /api/v1/social/publication-draft`.
+ */
+export interface PublicationDraft {
+  project_id: string;
+  project_name: string;
+  publication_type: 'video' | 'message_linkedin' | string;
+  platform?: string | null;
+  caption: string;
+  hashtags: string;
+  title: string;
+  video_version_id?: string | null;
+  video_url?: string | null;
+  message?: string | null;
+  limits: Record<string, PlatformLimit>;
+  last_posts: PublicationHistoryItem[];
 }

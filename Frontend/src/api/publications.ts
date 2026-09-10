@@ -90,27 +90,9 @@ export const getPublications = async (params: {
 };
 
 // ========================================
-// FONCTIONS API PUBLICATIONS - IA ET UTILITAIRES
+// FONCTIONS API PUBLICATIONS - UTILITAIRES
 // ========================================
 
-/**
- * Génère une légende IA optimisée pour les réseaux sociaux
- * @param projectId - ID du projet pour le contexte (non utilisé actuellement)
- * @returns Promise<string> - Légende générée avec hashtags
- */
-export const generateCaption = async (_projectId: string): Promise<string> => {
-    // Simulation de délai API pour l'effet d'IA
-    await new Promise(resolve => setTimeout(resolve, 1500));
-
-    // Légendes pré-optimisées pour différents types de contenu
-    const captions = [
-        "Découvrez notre dernière innovation ! 🚀 #Tech #Innovation #Business",
-        "Vous vous demandez comment optimiser votre temps ? Voici 3 astuces infaillibles 👇 #Productivité #Tips",
-        "Un voyage extraordinaire commence par un seul pas. Regardez cette vidéo pour comprendre pourquoi 🌟 #Inspiration #Voyage",
-        "Le futur est maintenant. Explorez les possibilités infinies avec notre nouvelle technologie ✨ #Futur #Technologie #Avenir",
-        "Transformez vos idées en réalité. Notre solution vous accompagne à chaque étape 🎯 #Créativité #Réalisation #Succès"
-    ];
-
-    // Sélection aléatoire pour simuler la génération IA
-    return captions[Math.floor(Math.random() * captions.length)];
-};
+// Note : la génération de légende assistée par IA est désormais assurée par
+// `generateCaptionForVideo()` dans `api/social.ts`, qui s'appuie sur le backend
+// réel (`POST /social/generate-caption`) et préserve les hashtags existants.

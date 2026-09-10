@@ -198,7 +198,11 @@ def _setup_all_stubs():
 # Injecter les stubs AVANT d'importer video_composer
 _stubs = _setup_all_stubs()
 
-from app.services.video_composer import VideoComposer, VideoCompositionParams  # noqa: E402
+from app.services.video_composer import (  # noqa: E402
+    VideoComposer,
+    VideoCompositionParams,
+    _resolve_quality_mode,
+)
 
 
 # ─── Helpers ─────────────────────────────────────────────────────────────────
@@ -854,3 +858,84 @@ class TestVideoCompositionParams:
         )
         assert params.primary_color == "#ff0000"
         assert params.secondary_color == "#00ff00"
+
+
+# ─────────────────────────────────────────────────────────────────────────────
+# Tests : _resolve_quality_mode (priorité utilisateur > .env > "test")
+# ─────────────────────────────────────────────────────────────────────────────
+
+class TestQualityResolution:
+    """
+    Vérifie la chaîne de priorité de la qualité vidéo :
+
+        choix utilisateur  >  VIDEO_QUALITY_MODE (.env)  >  "test"
+
+    Ces tests garantissent que la configuration par l'interface (Settings) est
+    bien prioritaire sur la configuration serveur, et que la valeur par défaut
+    reste « test » — sans jamais lever d'exception sur une valeur invalide.
+    """
+
+    QUALITY_MODES = {"test": {}, "low": {}, "medium": {}, "high": {}}
+
+    def test_user_choice_has_priority_over_env(self):
+        """Un mode utilisateur valide doit gagner sur la valeur .env."""
+        mode, source = _resolve_quality_mode("high", self.QUALITY_MODES, "low")
+        assert mode == "high"
+        assert source == "user"
+
+    def test_default_is_test_without_user_nor_env(self):
+        """Sans choix utilisateur ni .env, le mode par défaut est « test »."""
+        mode, source = _resolve_quality_mode(None, self.QUALITY_MODES, None)
+        assert mode == "test"
+        assert source == "default"
+
+    def test_env_used_when_no_user_choice(self):
+        """Sans choix utilisateur, la valeur .env est appliquée."""
+        mode, source = _resolve_quality_mode(None, self.QUALITY_MODES, "medium")
+        assert mode == "medium"
+        assert source == "env"
+
+    def test_empty_env_falls_back_to_test(self):
+        """Une variable .env vide retombe sur « test »."""
+        mode, source = _resolve_quality_mode(None, self.QUALITY_MODES, "")
+        assert mode == "test"
+        assert source == "default"
+
+    def test_invalid_user_choice_falls_back_to_env(self):
+        """Un mode utilisateur invalide ne bloque pas : repli sur .env."""
+        mode, source = _resolve_quality_mode("ultra", self.QUALITY_MODES, "low")
+        assert mode == "low"
+        assert source == "user-env-fallback"
+
+    def test_invalid_user_and_invalid_env_falls_back_to_test(self):
+        """Mode utilisateur ET .env invalides → repli sûr sur « test »."""
+        mode, source = _resolve_quality_mode("ultra", self.QUALITY_MODES, "mega")
+        assert mode == "test"
+        assert source == "default"
+
+    def test_resolution_is_case_insensitive(self):
+        """La comparaison des modes ignore la casse."""
+        mode, _ = _resolve_quality_mode("HIGH", self.QUALITY_MODES, None)
+        assert mode == "high"
+        mode, _ = _resolve_quality_mode(None, self.QUALITY_MODES, "Medium")
+        assert mode == "medium"
+
+    def test_returns_mode_present_in_quality_modes(self):
+        """Le mode retourné doit toujours exister dans QUALITY_MODES."""
+        for requested in (None, "test", "low", "medium", "high", "invalid"):
+            mode, _ = _resolve_quality_mode(requested, self.QUALITY_MODES, None)
+            assert mode in self.QUALITY_MODES
+
+    def test_params_quality_mode_defaults_to_none(self):
+        """Sans injection, VideoCompositionParams.quality_mode vaut None."""
+        params = make_valid_params()
+        assert params.quality_mode is None
+
+    def test_params_accepts_user_quality(self):
+        """La qualité utilisateur peut être injectée dans les paramètres."""
+        params = make_valid_params(quality_mode="high")
+        assert params.quality_mode == "high"
+
+    def test_composer_exposes_all_presets(self):
+        """Le compositeur doit exposer les 4 presets, test inclus."""
+        assert set(VideoComposer.QUALITY_MODES) == {"test", "low", "medium", "high"}

@@ -2,20 +2,30 @@
  * Page BrandingPage - Gestion du branding de l'entreprise
  *
  * Page dédiée accessible depuis la sidebar pour configurer l'identité
- * visuelle : logo, couleurs, police, nom et slogan de l'entreprise.
+ * visuelle : galerie de logos (avec logo actif), couleurs, police,
+ * nom et slogan de l'entreprise.
+ *
+ * La galerie permet de conserver plusieurs logos et de désigner celui
+ * qui sera utilisé dans les vidéos générées.
  *
  * @author CamerFlowVideo Team
- * @version 1.0.0
+ * @version 1.1.0
  */
 
 import { useState, useEffect, useRef, useCallback } from 'react';
 import {
-    Building2, Upload, Palette, Trash2, Loader2,
+    Building2, Upload, Palette, Trash2, Loader2, Star, Check, Image as ImageIcon,
 } from 'lucide-react';
 import Sidebar from '../components/dashboard/Sidebar';
 import Button from '../components/Button';
-import { getBranding, updateBranding, uploadBrandingLogo, deleteBrandingLogo, type BrandingData } from '../api/branding';
-import megasoftLogo from '../assets/megasoftlogo.png';
+import {
+    getBranding,
+    updateBranding,
+    uploadBrandingLogo,
+    setDefaultLogo,
+    deleteBrandingLogoById,
+    type BrandingData,
+} from '../api/branding';
 
 const SUPPORTED_FONTS = ['Roboto', 'Open Sans', 'Montserrat', 'Oswald', 'Lato', 'Poppins'];
 
@@ -25,27 +35,38 @@ const BrandingPage = () => {
     // ── Branding state ──────────────────────────────────────────────────────
     const [branding, setBranding] = useState<BrandingData>({
         company_name: 'Megasoft', tagline: 'amour, justice et intégrité', website: 'www.megasoftcm.com',
-        email: 'megasoft@megasoftcm.com', phone: '(+237) 222 318 123', secondary_phone: '657 355 858',
-        address: 'YAOUNDE - PO BOX: 7136', logo_url: megasoftLogo, primary_color: '#ffffff',
+        email: 'megasoft@megasoftcm.com', phone: '(+) 222 318 123', secondary_phone: '657 355 858',
+        address: 'YAOUNDE - PO BOX: 7136', logo_url: '', primary_color: '#ffffff',
         secondary_color: '#000000', text_color: '#000000', background_color: '#ffffff', font_family: 'Roboto',
+        logos: [], default_logo_id: null,
     });
     const [isBrandingLoading, setIsBrandingLoading] = useState(false);
     const [brandingMessage, setBrandingMessage] = useState('');
     const [isLogoUploading, setIsLogoUploading] = useState(false);
     const [isDragOverLogo, setIsDragOverLogo] = useState(false);
+    const [pendingLogoId, setPendingLogoId] = useState<string | null>(null);
     const logoInputRef = useRef<HTMLInputElement>(null);
     const logoDragCounter = useRef(0);
+
+    /**
+     * Galerie des logos de l'utilisateur.
+     * Repli rétro-compatible : si l'API n'expose pas encore `logos` mais un
+     * unique `logo_url`, on présente ce dernier comme une galerie d'un élément.
+     */
+    const logos = (branding.logos && branding.logos.length > 0)
+        ? branding.logos
+        : (branding.logo_url
+            ? [{ id: 'legacy', url: branding.logo_url, name: 'Logo actuel', is_default: true }]
+            : []);
+
+    /** Logo actuellement utilisé dans les vidéos. */
+    const activeLogo = logos.find((l) => l.is_default || l.id === branding.default_logo_id);
+    const activeLogoUrl = activeLogo?.url || branding.logo_url || '';
 
     const loadBranding = useCallback(async () => {
         try {
             const data = await getBranding();
-            setBranding({
-                company_name: 'Megasoft', tagline: 'amour, justice et intégrité', website: 'www.megasoftcm.com',
-                email: 'megasoft@megasoftcm.com', phone: '(+237) 222 318 123', secondary_phone: '657 355 858',
-                address: 'YAOUNDE - PO BOX: 7136', primary_color: '#ffffff', secondary_color: '#000000',
-                text_color: '#000000', background_color: '#ffffff', font_family: 'Roboto', ...data,
-                logo_url: data.logo_url || megasoftLogo,
-            });
+            setBranding((prev) => ({ ...prev, ...data }));
         } catch (e) {
             console.error('Erreur branding:', e);
         }
@@ -60,17 +81,9 @@ const BrandingPage = () => {
         setIsBrandingLoading(true);
         setBrandingMessage('');
         try {
-            let logoUrl = branding.logo_url;
-            // Le logo intégré doit être envoyé au stockage backend pour rester
-            // accessible au compositeur vidéo, y compris hors du navigateur.
-            if (logoUrl === megasoftLogo) {
-                const response = await fetch(megasoftLogo);
-                const blob = await response.blob();
-                const uploaded = await uploadBrandingLogo(
-                    new File([blob], 'megasoftlogo.png', { type: 'image/png' }),
-                );
-                logoUrl = uploaded.logo_url;
-            }
+            // Les logos sont gérés via leurs endpoints dédiés (upload / défaut / suppression).
+            // On ne transmet ici que les informations textuelles et de style afin de ne
+            // jamais écraser la galerie ni le logo actif.
             const updated = await updateBranding({
                 company_name: branding.company_name,
                 tagline: branding.tagline,
@@ -84,9 +97,8 @@ const BrandingPage = () => {
                 text_color: branding.text_color,
                 background_color: branding.background_color,
                 font_family: branding.font_family,
-                logo_url: logoUrl,
             });
-            setBranding(updated);
+            setBranding((prev) => ({ ...prev, ...updated }));
             setBrandingMessage('✅ Branding sauvegardé avec succès !');
         } catch {
             setBrandingMessage('❌ Erreur lors de la sauvegarde.');
@@ -111,8 +123,8 @@ const BrandingPage = () => {
         setIsLogoUploading(true);
         try {
             const updated = await uploadBrandingLogo(file);
-            setBranding(updated);
-            setBrandingMessage('✅ Logo uploadé avec succès !');
+            setBranding((prev) => ({ ...prev, ...updated }));
+            setBrandingMessage('✅ Logo ajouté à la galerie !');
         } catch {
             setBrandingMessage('❌ Erreur lors de l\'upload du logo.');
         } finally {
@@ -121,12 +133,37 @@ const BrandingPage = () => {
         }
     }, []);
 
-    const handleDeleteLogo = async () => {
+    const handleSetDefaultLogo = async (logoId: string) => {
+        setPendingLogoId(logoId);
         try {
-            const updated = await deleteBrandingLogo();
-            setBranding(updated);
+            const updated = await setDefaultLogo(logoId);
+            setBranding((prev) => ({ ...prev, ...updated }));
+            setBrandingMessage('✅ Logo actif mis à jour. Il sera utilisé dans vos prochaines vidéos.');
         } catch {
-            setBrandingMessage('❌ Erreur lors de la suppression.');
+            setBrandingMessage('❌ Impossible de définir ce logo comme actif.');
+        } finally {
+            setPendingLogoId(null);
+            setTimeout(() => setBrandingMessage(''), 3500);
+        }
+    };
+
+    const handleDeleteLogo = async (logoId: string) => {
+        // L'identifiant « legacy » correspond à un logo unique non référencé dans la galerie.
+        // Il n'est pas supprimable ici : un prochain enregistrement le migrera côté backend.
+        if (logoId === 'legacy') {
+            setBrandingMessage('⚠️ Rechargez la page pour synchroniser la galerie avant suppression.');
+            setTimeout(() => setBrandingMessage(''), 3500);
+            return;
+        }
+        setPendingLogoId(logoId);
+        try {
+            const updated = await deleteBrandingLogoById(logoId);
+            setBranding((prev) => ({ ...prev, ...updated }));
+            setBrandingMessage('✅ Logo supprimé.');
+        } catch {
+            setBrandingMessage('❌ Erreur lors de la suppression du logo.');
+        } finally {
+            setPendingLogoId(null);
             setTimeout(() => setBrandingMessage(''), 3500);
         }
     };
@@ -148,7 +185,7 @@ const BrandingPage = () => {
                                 Branding Entreprise
                             </h1>
                             <p className="text-sm text-gray-500  mt-1">
-                                Logo, couleurs et informations utilisés dans vos vidéos
+                                Logos, couleurs et informations utilisés dans vos vidéos
                             </p>
                         </div>
                         <div className="w-10 h-10 bg-purple-100  rounded-lg flex items-center justify-center">
@@ -160,11 +197,81 @@ const BrandingPage = () => {
                     <div className="bg-white  rounded-xl border border-gray-200  shadow-sm">
                         <div className="p-6 space-y-6">
 
-                            {/* Zone upload logo */}
+                            {/* Galerie de logos */}
                             <div>
-                                <label className="block text-sm font-medium text-gray-700  mb-2">
-                                    Logo de l'entreprise
-                                </label>
+                                <div className="flex items-center justify-between mb-2">
+                                    <label className="block text-sm font-medium text-gray-700 ">
+                                        Logos de l'entreprise
+                                    </label>
+                                    <span className="text-xs text-gray-400 ">
+                                        {logos.length} logo{logos.length > 1 ? 's' : ''}
+                                    </span>
+                                </div>
+
+                                {/* Galerie */}
+                                {logos.length > 0 && (
+                                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 mb-3">
+                                        {logos.map((logo) => {
+                                            const isActive = logo.is_default || logo.id === branding.default_logo_id;
+                                            const isBusy = pendingLogoId === logo.id;
+                                            return (
+                                                <div
+                                                    key={logo.id}
+                                                    className={`relative rounded-xl border p-3 transition-all ${
+                                                        isActive
+                                                            ? 'border-purple-400 ring-1 ring-purple-300 bg-purple-50 '
+                                                            : 'border-gray-200  bg-white '
+                                                    }`}
+                                                >
+                                                    {isActive && (
+                                                        <span className="absolute top-2 right-2 inline-flex items-center gap-1 px-2 py-0.5 text-[10px] font-semibold rounded-full text-purple-700 bg-purple-100 ">
+                                                            <Check className="w-3 h-3" /> Actif
+                                                        </span>
+                                                    )}
+                                                    <div className="flex items-center justify-center h-24 mb-3">
+                                                        <img
+                                                            src={logo.url}
+                                                            alt={logo.name || 'Logo'}
+                                                            className="max-h-24 max-w-full object-contain"
+                                                        />
+                                                    </div>
+                                                    <p className="text-xs text-gray-500  truncate mb-2" title={logo.name || ''}>
+                                                        {logo.name || 'Logo'}
+                                                    </p>
+                                                    <div className="flex items-center justify-between gap-2">
+                                                        <button
+                                                            type="button"
+                                                            onClick={() => handleSetDefaultLogo(logo.id)}
+                                                            disabled={isActive || isBusy}
+                                                            className={`flex items-center gap-1 text-xs font-medium transition-colors ${
+                                                                isActive
+                                                                    ? 'text-gray-400  cursor-default'
+                                                                    : 'text-purple-600 hover:text-purple-700 disabled:opacity-50'
+                                                            }`}
+                                                        >
+                                                            {isBusy ? (
+                                                                <Loader2 className="w-3 h-3 animate-spin" />
+                                                            ) : (
+                                                                <Star className="w-3 h-3" />
+                                                            )}
+                                                            {isActive ? 'Logo actif' : 'Utiliser'}
+                                                        </button>
+                                                        <button
+                                                            type="button"
+                                                            onClick={() => handleDeleteLogo(logo.id)}
+                                                            disabled={isBusy}
+                                                            className="flex items-center gap-1 text-xs text-red-500 hover:text-red-600 font-medium disabled:opacity-50"
+                                                        >
+                                                            <Trash2 className="w-3 h-3" /> Supprimer
+                                                        </button>
+                                                    </div>
+                                                </div>
+                                            );
+                                        })}
+                                    </div>
+                                )}
+
+                                {/* Zone d'ajout d'un logo */}
                                 <input
                                     ref={logoInputRef}
                                     type="file"
@@ -177,39 +284,28 @@ const BrandingPage = () => {
                                     onDragLeave={(e) => { e.preventDefault(); logoDragCounter.current--; if (logoDragCounter.current === 0) setIsDragOverLogo(false); }}
                                     onDragOver={(e) => e.preventDefault()}
                                     onDrop={(e) => { e.preventDefault(); setIsDragOverLogo(false); logoDragCounter.current = 0; const f = e.dataTransfer.files[0]; if (f) handleLogoFile(f); }}
-                                    className={`relative flex flex-col items-center justify-center border-2 border-dashed rounded-xl p-6 cursor-pointer transition-all ${isDragOverLogo
+                                    className={`relative flex flex-col items-center justify-center border-2 border-dashed rounded-xl p-5 cursor-pointer transition-all ${isDragOverLogo
                                         ? 'border-purple-400 bg-purple-50 '
                                         : 'border-gray-200  hover:border-gray-300 '
                                     }`}
                                     onClick={() => logoInputRef.current?.click()}
                                 >
-                                    {branding.logo_url ? (
-                                        <div className="flex flex-col items-center gap-3">
-                                            <img src={branding.logo_url} alt="Logo" className="max-h-24 max-w-[200px] object-contain rounded-lg" />
-                                            <button
-                                                type="button"
-                                                onClick={(e) => { e.stopPropagation(); handleDeleteLogo(); }}
-                                                className="flex items-center gap-1 text-xs text-red-500 hover:text-red-600 font-medium"
-                                            >
-                                                <Trash2 className="w-3 h-3" /> Supprimer
-                                            </button>
-                                        </div>
+                                    {isLogoUploading ? (
+                                        <Loader2 className="w-7 h-7 text-purple-500 animate-spin mb-2" />
                                     ) : (
-                                        <>
-                                            {isLogoUploading ? (
-                                                <Loader2 className="w-8 h-8 text-purple-500 animate-spin mb-2" />
-                                            ) : (
-                                                <Upload className="w-8 h-8 text-gray-300 mb-2" />
-                                            )}
-                                            <p className="text-sm font-medium text-gray-600 ">
-                                                {isLogoUploading ? 'Upload en cours...' : 'Glissez votre logo ici'}
-                                            </p>
-                                            <p className="text-xs text-gray-400  mt-1">
-                                                PNG, JPEG, WebP, SVG — max 5 MB
-                                            </p>
-                                        </>
+                                        <Upload className="w-7 h-7 text-gray-300 mb-2" />
                                     )}
+                                    <p className="text-sm font-medium text-gray-600 ">
+                                        {isLogoUploading ? 'Upload en cours...' : 'Ajouter un logo'}
+                                    </p>
+                                    <p className="text-xs text-gray-400  mt-1">
+                                        Glissez un fichier ici ou cliquez — PNG, JPEG, WebP, SVG (max 5 MB)
+                                    </p>
                                 </div>
+                                <p className="text-xs text-gray-400  mt-2 flex items-center gap-1">
+                                    <ImageIcon className="w-3 h-3" />
+                                    Le logo marqué « Actif » est celui utilisé dans toutes vos vidéos.
+                                </p>
                             </div>
 
                             {/* Nom + Slogan + Site */}
@@ -234,7 +330,7 @@ const BrandingPage = () => {
                                         type="text"
                                         value={branding.tagline || ''}
                                         onChange={(e) => setBranding(b => ({ ...b, tagline: e.target.value }))}
-                                        placeholder="Ex: Innovate. Create. Lead."
+                                        placeholder="Ex: Innover. Créer. Diriger."
                                         className="w-full px-3 py-2 border border-gray-200  rounded-lg text-sm bg-white  text-gray-900  focus:ring-2 focus:ring-purple-500/20"
                                     />
                                 </div>
@@ -255,7 +351,7 @@ const BrandingPage = () => {
                             {/* Coordonnées de l'entreprise */}
                             <div className="grid grid-cols-1 md:grid-cols-2 gap-4 mt-4">
                                 {([
-                                    ['email', 'E-mail', 'megasoft@megasoftcm.com'],
+                                    ['email', 'E-mail', 'contact@exemple.com'],
                                     ['phone', 'Téléphone principal', '(+237) 222 318 123'],
                                     ['secondary_phone', 'Téléphone secondaire', '657 355 858'],
                                     ['address', 'Adresse / boîte postale', 'YAOUNDE - PO BOX: 7136'],
@@ -276,11 +372,11 @@ const BrandingPage = () => {
                             {/* Couleurs + Police */}
                             <div>
                                 <label className="block text-sm font-medium text-gray-700  mb-3 flex items-center gap-2">
-                                    <Palette className="w-4 h-4" /> Couleurs &amp; Police
+                                    <Palette className="w-4 h-4" /> Couleurs & Police
                                 </label>
                                 <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
                                     <div>
-                                        <label className="block text-xs text-gray-500  mb-1">Couleur primaire</label>
+                                        <label className="block text-xs text-gray-500  mb-1">Fond de la vidéo</label>
                                         <div className="flex items-center gap-2">
                                             <input
                                                 type="color"
@@ -288,11 +384,11 @@ const BrandingPage = () => {
                                                 onChange={(e) => setBranding(b => ({ ...b, background_color: e.target.value }))}
                                                 className="w-10 h-10 rounded-lg border border-gray-200  cursor-pointer p-0.5"
                                             />
-                                            <span className="text-xs font-mono text-gray-500">Fond vidéo: {branding.background_color}</span>
+                                            <span className="text-xs font-mono text-gray-500">{branding.background_color || '#ffffff'}</span>
                                         </div>
                                     </div>
                                     <div>
-                                        <label className="block text-xs text-gray-500  mb-1">Couleur secondaire</label>
+                                        <label className="block text-xs text-gray-500  mb-1">Couleur du texte</label>
                                         <div className="flex items-center gap-2">
                                             <input
                                                 type="color"
@@ -300,7 +396,7 @@ const BrandingPage = () => {
                                                 onChange={(e) => setBranding(b => ({ ...b, text_color: e.target.value }))}
                                                 className="w-10 h-10 rounded-lg border border-gray-200  cursor-pointer p-0.5"
                                             />
-                                            <span className="text-xs font-mono text-gray-500">Texte vidéo: {branding.text_color}</span>
+                                            <span className="text-xs font-mono text-gray-500">{branding.text_color || '#000000'}</span>
                                         </div>
                                     </div>
                                     <div>
@@ -320,8 +416,8 @@ const BrandingPage = () => {
                                     className="mt-4 rounded-xl p-4 flex items-center justify-between"
                                     style={{ backgroundColor: branding.background_color || '#ffffff' }}
                                 >
-                                    {branding.logo_url && (
-                                        <img src={branding.logo_url} alt="logo" className="h-10 max-w-[80px] object-contain" />
+                                    {activeLogoUrl && (
+                                        <img src={activeLogoUrl} alt="logo" className="h-10 max-w-[80px] object-contain" />
                                     )}
                                     <div className="text-center flex-1 px-4">
                                         <p
@@ -349,6 +445,8 @@ const BrandingPage = () => {
                             {brandingMessage && (
                                 <div className={`p-3 rounded-lg text-sm ${brandingMessage.startsWith('✅')
                                     ? 'bg-green-50  text-green-700  border border-green-200 '
+                                    : brandingMessage.startsWith('⚠️')
+                                    ? 'bg-amber-50  text-amber-700  border border-amber-200 '
                                     : 'bg-red-50  text-red-700  border border-red-200 '
                                 }`}>
                                     {brandingMessage}

@@ -20,12 +20,19 @@
  */
 
 import Sidebar from '../components/dashboard/Sidebar';
-import { useState, useEffect } from 'react';
-import { Shield, Bell, ChevronDown, User, Zap, Loader2, X, Edit2, Check, XCircle } from 'lucide-react';
+import { useState, useEffect, useCallback } from 'react';
+import { Shield, Bell, ChevronDown, User, Zap, Loader2, X, Edit2, Check, XCircle, Monitor, AlertCircle } from 'lucide-react';
 import Button from '../components/Button';
 import { useTranslation, type Language } from '../context/LanguageContext';
 import ChangePasswordModal from '../components/ChangePasswordModal';
 import { getExternalServices, configureService, type ServiceConfig, type ServiceConfigUpdate } from '../api/services';
+import {
+    getVideoSettings,
+    updateVideoSettings,
+    VIDEO_QUALITY_PRESETS,
+    DEFAULT_VIDEO_QUALITY,
+    type VideoQuality,
+} from '../api/videoSettings';
 
 /**
  * Composant Settings principal
@@ -53,6 +60,61 @@ const Settings = () => {
     const [serviceConfig, setServiceConfig] = useState<Record<string, ServiceConfigUpdate>>({});
     const [configMessage, setConfigMessage] = useState('');
     const [isConfiguring, setIsConfiguring] = useState(false);
+
+    // États pour la qualité vidéo (préférence utilisateur)
+    const [videoQuality, setVideoQuality] = useState<VideoQuality>(DEFAULT_VIDEO_QUALITY);
+    const [savedQuality, setSavedQuality] = useState<VideoQuality>(DEFAULT_VIDEO_QUALITY);
+    const [isQualityLoading, setIsQualityLoading] = useState(false);
+    const [isQualitySaving, setIsQualitySaving] = useState(false);
+    const [qualityMessage, setQualityMessage] = useState('');
+
+    /**
+     * Charge la qualité vidéo préférée de l'utilisateur depuis le backend.
+     * En cas d'erreur, on conserve la valeur par défaut (test) sans bloquer la page.
+     */
+    const loadVideoSettings = useCallback(async () => {
+        setIsQualityLoading(true);
+        try {
+            const settings = await getVideoSettings();
+            const quality = (settings?.quality as VideoQuality) || DEFAULT_VIDEO_QUALITY;
+            setVideoQuality(quality);
+            setSavedQuality(quality);
+        } catch (error) {
+            console.error('Erreur lors du chargement des préférences vidéo:', error);
+            setVideoQuality(DEFAULT_VIDEO_QUALITY);
+            setSavedQuality(DEFAULT_VIDEO_QUALITY);
+        } finally {
+            setIsQualityLoading(false);
+        }
+    }, []);
+
+    /**
+     * Enregistre immédiatement la qualité choisie.
+     * La préférence est utilisée dès la prochaine génération de vidéo.
+     */
+    const handleQualityChange = async (quality: VideoQuality) => {
+        if (quality === savedQuality || isQualitySaving) {
+            return;
+        }
+        const previous = savedQuality;
+        setVideoQuality(quality);
+        setIsQualitySaving(true);
+        setQualityMessage('');
+        try {
+            const updated = await updateVideoSettings(quality);
+            const confirmed = (updated?.quality as VideoQuality) || quality;
+            setSavedQuality(confirmed);
+            setVideoQuality(confirmed);
+            setQualityMessage('✅ Qualité enregistrée. Elle sera appliquée à la prochaine génération de vidéo.');
+        } catch (error) {
+            console.error('Erreur lors de l\'enregistrement de la qualité:', error);
+            setVideoQuality(previous);
+            setQualityMessage('❌ Impossible d\'enregistrer la qualité. Veuillez réessayer.');
+        } finally {
+            setIsQualitySaving(false);
+            setTimeout(() => setQualityMessage(''), 5000);
+        }
+    };
 
     /**
      * Charge les services API depuis le backend
@@ -126,12 +188,14 @@ const Settings = () => {
             setProfileEmail(parsed.email || '');
         }
 
-        // Charger les services API depuis le backend seulement si l'utilisateur est connecté
+        // Charger les services API et la qualité vidéo depuis le backend
+        // seulement si l'utilisateur est connecté
         const token = localStorage.getItem('token');
         if (token) {
             loadServices();
+            loadVideoSettings();
         }
-    }, []);
+    }, [loadVideoSettings]);
 
     // Charger les services depuis l'API
     const loadServices = async () => {
@@ -504,6 +568,104 @@ const Settings = () => {
 
                                 </div>
 
+                            </div>
+
+
+                            {/* Section Qualité vidéo */}
+                            <div className="bg-white  rounded-xl border border-gray-200  shadow-sm">
+                                <div className="p-6 border-b border-gray-100 ">
+                                    <div className="flex items-center gap-3">
+                                        <div className="w-10 h-10 bg-purple-100  rounded-lg flex items-center justify-center">
+                                            <Monitor className="w-5 h-5 text-purple-600 " />
+                                        </div>
+                                        <div>
+                                            <h2 className="text-lg font-semibold text-gray-900 ">Qualité vidéo</h2>
+                                            <p className="text-sm text-gray-500 ">
+                                                Configurez la résolution des vidéos générées pour votre compte.
+                                            </p>
+                                        </div>
+                                    </div>
+                                </div>
+
+                                <div className="p-6 space-y-4">
+                                    {isQualityLoading ? (
+                                        <div className="flex items-center justify-center py-6">
+                                            <Loader2 className="w-5 h-5 animate-spin text-primary" />
+                                            <span className="ml-2 text-sm text-gray-600 ">Chargement de la qualité...</span>
+                                        </div>
+                                    ) : (
+                                        <div className="space-y-3">
+                                            {VIDEO_QUALITY_PRESETS.map((preset) => {
+                                                const isActive = videoQuality === preset.value;
+                                                return (
+                                                    <button
+                                                        key={preset.value}
+                                                        type="button"
+                                                        onClick={() => handleQualityChange(preset.value)}
+                                                        disabled={isQualitySaving}
+                                                        className={`w-full text-left p-4 rounded-lg border transition-all ${
+                                                            isActive
+                                                                ? 'border-purple-500 bg-purple-50  ring-1 ring-purple-400'
+                                                                : 'border-gray-200  hover:border-gray-300  hover:bg-gray-50 '
+                                                        } disabled:opacity-60 disabled:cursor-not-allowed`}
+                                                    >
+                                                        <div className="flex items-start justify-between gap-3">
+                                                            <div className="flex items-start gap-3">
+                                                                <span
+                                                                    className={`mt-0.5 w-4 h-4 rounded-full border-2 flex-shrink-0 ${
+                                                                        isActive ? 'border-purple-600 bg-purple-600' : 'border-gray-300 '
+                                                                    }`}
+                                                                />
+                                                                <div>
+                                                                    <div className="text-sm font-semibold text-gray-900 ">
+                                                                        {preset.label}
+                                                                        <span className="ml-2 font-normal text-gray-500 ">
+                                                                            ({preset.resolutionHint})
+                                                                        </span>
+                                                                    </div>
+                                                                    <p className="text-xs text-gray-500  mt-1">
+                                                                        {preset.description}
+                                                                    </p>
+                                                                </div>
+                                                            </div>
+                                                            {isActive && (
+                                                                <span className="inline-flex items-center gap-1 px-2 py-1 text-xs font-medium rounded-full text-purple-700 bg-purple-100  whitespace-nowrap">
+                                                                    <Check className="w-3 h-3" />
+                                                                    Actif
+                                                                </span>
+                                                            )}
+                                                        </div>
+                                                    </button>
+                                                );
+                                            })}
+                                        </div>
+                                    )}
+
+                                    {isQualitySaving && (
+                                        <div className="flex items-center gap-2 text-xs text-gray-500 ">
+                                            <Loader2 className="w-3 h-3 animate-spin" />
+                                            Enregistrement...
+                                        </div>
+                                    )}
+
+                                    {qualityMessage && (
+                                        <div className={`text-xs p-2 rounded-md ${
+                                            qualityMessage.includes('✅')
+                                                ? 'bg-green-50 text-green-700  '
+                                                : 'bg-red-50 text-red-700  '
+                                        }`}>
+                                            {qualityMessage}
+                                        </div>
+                                    )}
+
+                                    <div className="flex items-start gap-2 text-xs text-amber-700 bg-amber-50  p-3 rounded-md">
+                                        <AlertCircle className="w-4 h-4 flex-shrink-0 mt-0.5" />
+                                        <span>
+                                            Plus la qualité est élevée, plus la génération est longue et consomme de ressources.
+                                            Le choix s'applique dès la prochaine génération de vidéo.
+                                        </span>
+                                    </div>
+                                </div>
                             </div>
 
 

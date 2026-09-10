@@ -62,6 +62,8 @@ class RowStatusItem(BaseModel):
     published_url: Optional[str] = None  # URL externe sur la plateforme sociale
     date_publication: Optional[str] = None
     message_linkedin: Optional[str] = None  # Contenu du message LinkedIn publié
+    caption: Optional[str] = None  # Légende générée (réutilisable pour publier)
+    hashtags: Optional[str] = None  # Hashtags validés extraits de la légende
 
     class Config:
         from_attributes = True
@@ -216,26 +218,35 @@ def get_pipeline_status(
         .all()
     )
 
-    return [
-        RowStatusItem(
-            row_id=row.id,
-            id_video=row.id_video,
-            plateforme_cible=row.plateforme_cible,
-            type_publication=row.type_publication,
-            status=row.status.value if hasattr(row.status, "value") else str(row.status),
-            current_step=row.current_step,
-            error_message=row.error_message,
-            video_url=row.video_url,
-            published_url=row.published_url,
-            date_publication=(
-                row.date_publication.isoformat() if row.date_publication else None
-            ),
-            message_linkedin=(
-                row.script if row.type_publication == "message_linkedin" else None
-            ),
+    from app.services.publication_draft import split_caption
+
+    items: List[RowStatusItem] = []
+    for row in rows:
+        raw_caption = row.caption or ""
+        _, hashtags = split_caption(raw_caption)
+        items.append(
+            RowStatusItem(
+                row_id=row.id,
+                id_video=row.id_video,
+                plateforme_cible=row.plateforme_cible,
+                type_publication=row.type_publication,
+                status=row.status.value if hasattr(row.status, "value") else str(row.status),
+                current_step=row.current_step,
+                error_message=row.error_message,
+                video_url=row.video_url,
+                published_url=row.published_url,
+                date_publication=(
+                    row.date_publication.isoformat() if row.date_publication else None
+                ),
+                message_linkedin=(
+                    row.script if row.type_publication == "message_linkedin" else None
+                ),
+                caption=raw_caption or None,
+                hashtags=hashtags or None,
+            )
         )
-        for row in rows
-    ]
+
+    return items
 
 
 # ---------------------------------------------------------------------------

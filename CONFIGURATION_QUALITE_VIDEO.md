@@ -2,7 +2,12 @@
 
 ## 🎬 Modes de Qualité Disponibles
 
-Pour optimiser la génération vidéo selon votre ordinateur, vous pouvez choisir entre 3 modes de qualité.
+La qualité vidéo est **paramétrable depuis l'interface** (page *Paramètres* →
+section *Qualité vidéo*), par utilisateur. Elle peut également être définie
+côté serveur via la variable d'environnement `VIDEO_QUALITY_MODE`.
+
+Quatre presets sont disponibles : `test`, `low`, `medium` et `high`.
+La qualité **par défaut de tous les utilisateurs est `test`**.
 
 ---
 
@@ -10,24 +15,59 @@ Pour optimiser la génération vidéo selon votre ordinateur, vous pouvez choisi
 
 | Mode | Résolution | FPS | Preset | Bitrate | Vitesse | Qualité | Usage |
 |------|-----------|-----|--------|---------|---------|---------|-------|
+| **test** | 25% | 10 | ultrafast | 250k | **5-10x** ⚡⚡ | Baisse (aperçu) | **Vérification du workflow** |
 | **low** | 50% | 15 | ultrafast | 500k | **3-5x** ⚡ | Correcte | **Tests & Dev** |
 | **medium** | 75% | 24 | fast | 1500k | **2x** ⚡ | Bonne | Prévisualisations |
 | **high** | 100% | 30 | medium | 3000k | 1x | Excellente | **Production** |
+
+> ℹ️ Le mode `test` sert à valider rapidement une génération complète
+> (script, voix, sous-titres, timing) sans attendre. Il n'est pas destiné à
+> la publication finale.
+
+---
+
+## 🔀 Priorité de sélection de la qualité
+
+Pour chaque génération, le mode effectif est déterminé selon cette chaîne :
+
+```
+1. Choix de l'utilisateur   (interface → paramètres de qualité, table `video_settings`)
+2. VIDEO_QUALITY_MODE        (.env / variable d'environnement)
+3. "test"                    (valeur par défaut de l'application)
+```
+
+Le premier mode **valide** rencontré est retenu. Un mode inconnu (faute de
+frappe) est ignoré et journalisé, puis la sélection descend au niveau suivant.
+Une configuration invalide ne bloque donc **jamais** la génération : on retombe
+toujours sur `test`.
 
 ---
 
 ## ⚙️ Configuration
 
-### Méthode 1 : Fichier `.env` (Recommandé)
+### Méthode 1 : Interface graphique (recommandé)
+
+1. Ouvrir la page **Paramètres**
+2. Aller à la section **Qualité vidéo**
+3. Choisir un preset — l'enregistrement est **immédiat** (aucun bouton « Enregistrer »)
+4. Le choix s'applique à la **prochaine génération** de vidéo
+
+La résolution technique est indiquée entre parenthèses sous chaque preset
+(ex. « 25 % de la résolution native »).
+
+### Méthode 2 : Fichier `.env` (valeur serveur par défaut)
 
 Éditez `/Backend/.env` :
 
 ```bash
-# Mode de qualité vidéo : "low" | "medium" | "high"
-VIDEO_QUALITY_MODE=low
+# Mode de qualité vidéo par défaut : "test" | "low" | "medium" | "high"
+VIDEO_QUALITY_MODE=test
 ```
 
-### Méthode 2 : Variable d'environnement
+Cette valeur n'est utilisée que pour les utilisateurs qui n'ont **pas** choisi
+de qualité dans l'interface.
+
+### Méthode 3 : Variable d'environnement
 
 ```bash
 # Linux/Mac
@@ -40,9 +80,30 @@ $env:VIDEO_QUALITY_MODE="low"
 set VIDEO_QUALITY_MODE=low
 ```
 
+### API REST
+
+| Méthode | Route | Description |
+|---------|-------|-------------|
+| `GET` | `/video-settings/` | Lire la qualité de l'utilisateur connecté |
+| `PUT` | `/video-settings/` | Définir la qualité (`{"quality": "high"}`) |
+
 ---
 
 ## 📐 Exemples de Résolutions
+
+### Mode TEST (25% - Vérification rapide du workflow)
+- **TikTok** : 270x480 (au lieu de 1080x1920)
+- **LinkedIn** : 480x270 (au lieu de 1920x1080)
+- **YouTube** : 480x270
+- **Facebook** : 270x270
+
+**Avantages** :
+- ✅ Le plus rapide (5-10x)
+- ✅ Idéal pour valider une génération complète sans attendre
+- ✅ Consomme très peu de mémoire
+
+**Inconvénients** :
+- ⚠️ Qualité volontairement dégradée (aperçu uniquement)
 
 ### Mode LOW (50% - Recommandé pour tests)
 - **TikTok** : 540x960 (au lieu de 1080x1920)
@@ -143,10 +204,16 @@ Le mode de qualité est lu à chaque génération vidéo. Vous pouvez le changer
 Pour vérifier le mode utilisé, recherchez dans les logs backend :
 
 ```
+Mode qualité retenu : low (source: user)
 VideoComposer: composition 540×960 (9:16) @ 15fps [mode=low, scale=50%] pour TikTok
 ```
 
 Détails affichés :
+- **Mode retenu et sa provenance** (`source`) :
+  - `user` : choix explicite de l'utilisateur (interface)
+  - `env` : valeur `VIDEO_QUALITY_MODE` du fichier `.env`
+  - `user-env-fallback` : choix utilisateur invalide → repli sur `.env`
+  - `default` : valeur par défaut `test`
 - Résolution finale (ex: 540×960)
 - Ratio (ex: 9:16)
 - FPS (ex: 15fps)
@@ -158,12 +225,20 @@ Détails affichés :
 
 ## 🐛 Dépannage
 
-### Problème : Vidéo toujours en basse qualité
-**Solution** : Vérifier que le fichier `.env` est bien lu
+### Problème : Vidéo toujours en qualité « test » (très basse)
+**Cause la plus fréquente** : la qualité par défaut de l'application est `test`.
+Le choix doit être fait explicitement, soit dans l'interface
+(**Paramètres → Qualité vidéo**), soit via `.env`.
+
+**Solution** :
+1. Vérifier le choix utilisateur dans **Paramètres → Qualité vidéo**
+2. Sinon, vérifier que le fichier `.env` est bien lu
 ```bash
 cd Backend
 cat .env | grep VIDEO_QUALITY_MODE
 ```
+3. Consulter les logs : la ligne `Mode qualité retenu : ... (source: ...)`
+   indique d'où vient la qualité appliquée
 
 ### Problème : Génération trop lente même en mode LOW
 **Solution 1** : Fermer les applications gourmandes (Chrome, etc.)
@@ -177,6 +252,18 @@ cat .env | grep VIDEO_QUALITY_MODE
 ## 📊 Détails Techniques
 
 ### Paramètres par Mode
+
+> Ces presets sont définis dans [`VideoComposer.QUALITY_MODES`](Backend/app/services/video_composer.py:189).
+
+**Mode TEST** :
+```python
+{
+    "scale": 0.25,       # 25% de la résolution
+    "fps": 10,           # 10 images/seconde
+    "preset": "ultrafast", # Encodage le plus rapide
+    "bitrate": "250k",   # Compression très forte (aperçu)
+}
+```
 
 **Mode LOW** :
 ```python
@@ -296,10 +383,14 @@ Créer un mode "dev" personnalisé dans `video_composer.py` :
 
 ## 🎉 Résumé Rapide
 
+**Via l'interface (recommandé, par utilisateur)** :
+> **Paramètres → Qualité vidéo** → choisir un preset (enregistrement immédiat,
+> appliqué à la prochaine génération).
+
 **Pour des tests rapides** :
 ```bash
 # Dans Backend/.env
-VIDEO_QUALITY_MODE=low
+VIDEO_QUALITY_MODE=test
 ```
 
 **Pour production** :
@@ -309,3 +400,61 @@ VIDEO_QUALITY_MODE=high
 ```
 
 **C'est aussi simple que ça !** 🚀
+
+---
+
+## 🛡️ Valeurs par défaut et restauration automatique
+
+Toutes les valeurs par défaut de l'application (identité institutionnelle,
+couleurs, police, logos) sont centralisées dans **une source unique** :
+[`app/core/branding_defaults.py`](Backend/app/core/branding_defaults.py:20).
+
+### Valeurs par défaut du branding
+
+| Élément | Valeur par défaut |
+|---------|-------------------|
+| Fond de la vidéo | `#ffffff` (blanc) |
+| Couleur du texte | `#000000` (noir) |
+| Logo actif | `logo_pour_fond_blanc.png` |
+| Logos livrés | `logo_pour_fond_blanc.png`, `logo_pour_fond_noir.png` |
+| Qualité vidéo | `test` |
+
+### Restauration automatique (résiste au vidage de la base)
+
+Au démarrage du backend, [`ensure_all_users_branding()`](Backend/app/services/branding_seed.py:191)
+restaure, pour **chaque utilisateur**, les champs vides et les deux logos par
+défaut. Le processus est :
+
+- **idempotent** : jamais de doublon, un choix explicite n'est jamais écrasé ;
+- **non bloquant** : une indisponibilité de MinIO ou de la base n'empêche pas
+  le lancement de l'application ;
+- **automatique** : il s'exécute même après une remise à zéro complète
+  (`reset_all.sh`) ou un vidage de la base.
+
+### Multi-logos (page *Branding*)
+
+| Méthode | Route | Description |
+|---------|-------|-------------|
+| `POST` | `/branding/upload-logo` | Ajoute un logo à la galerie (additif) |
+| `PUT` | `/branding/default-logo` | Définit le logo actif (`{"logo_id": "..."}`) |
+| `DELETE` | `/branding/logo/{logo_id}` | Supprime un logo précis de la galerie |
+
+Le logo actif est automatiquement synchronisé avec `CompanyBranding.logo_url`,
+qui reste la référence utilisée par le compositeur vidéo et JSON2Video
+(rétro-compatibilité garantie).
+
+---
+
+## 🧪 Tests
+
+```bash
+cd Backend
+./venv/bin/python -m pytest tests/test_video_composer.py tests/test_branding_defaults.py -v
+```
+
+Ces tests couvrent notamment :
+
+- la chaîne de priorité de la qualité (`user` > `env` > `test`) et les replis sûrs ;
+- le seed idempotent des deux logos par défaut (logo actif = blanc) ;
+- la restauration des valeurs par défaut après un vidage de la base ;
+- la **non-régression** du compositeur vidéo.

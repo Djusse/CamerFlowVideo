@@ -58,6 +58,9 @@ class PublishVideoRequest(BaseModel):
     description: Optional[str] = ""
     privacy_level: Optional[str] = "PUBLIC_TO_EVERYONE"
     scheduled_at: Optional[datetime] = None
+    # Mode de planification explicite (NOW = immédiat, LATER = programmé).
+    # Champ optionnel : il ne modifie pas le comportement historique.
+    schedule_mode: Optional[str] = None
     # TikTok-specific fields
     is_aigc: Optional[bool] = True  # Marquer comme contenu IA (défaut: True pour CamerFlowVideo)
     source_mode: Optional[str] = "PULL_FROM_URL"  # PULL_FROM_URL ou FILE_UPLOAD
@@ -84,11 +87,33 @@ class PostStatusResponse(BaseModel):
 
 class GenerateCaptionRequest(BaseModel):
     video_version_id: str
+    # Plateforme visée : permet d'adapter le ton et la longueur de la légende.
+    platform: Optional[str] = "tiktok"
+    # Hashtags déjà validés par l'utilisateur : ils sont conservés tels quels
+    # afin que la génération IA ne détruise jamais un travail existant.
+    hashtags: Optional[str] = ""
 
 
 class GenerateCaptionResponse(BaseModel):
     caption: str
+    hashtags: Optional[str] = ""
     success: bool
+
+
+class PublicationDraftResponse(BaseModel):
+    """Brouillon de publication pré-rempli pour la page Publication."""
+    project_id: str
+    project_name: str
+    publication_type: str
+    platform: Optional[str] = None
+    caption: str = ""
+    hashtags: str = ""
+    title: str = ""
+    video_version_id: Optional[str] = None
+    video_url: Optional[str] = None
+    message: Optional[str] = None
+    limits: Dict[str, Any] = {}
+    last_posts: List[Dict[str, Any]] = []
 
 
 @router.get("/oauth/init/{provider}", response_model=OAuthInitResponse)
@@ -280,11 +305,14 @@ async def publish_video(
         if video_version:
             project = db.query(Project).filter(Project.id == video_version.project_id).first()
             if project:
-                if request.scheduled_at:
-                    project.status = WorkflowStatus.SCRIPT_VALIDATED
-                else:
-                    project.status = WorkflowStatus.PUBLISHED
-                db.commit()
+                # Ne jamais rétrograder un projet déjà publié : une republication
+                # ou une planification ultérieure ne doit pas effacer cet état.
+                if project.status != WorkflowStatus.PUBLISHED:
+                    if request.scheduled_at:
+                        project.status = WorkflowStatus.SCRIPT_VALIDATED
+                    else:
+                        project.status = WorkflowStatus.PUBLISHED
+                    db.commit()
         
         response = PublishVideoResponse(
             success=True,
@@ -606,16 +634,25 @@ async def generate_caption(
             # Utiliser le service IA existant qui utilise déjà GPT-4o-mini
             caption = await ai_service.generate_post(
                 script_content=script_version.content,
-                platform="tiktok",  # Optimisé pour les réseaux sociaux
+                platform=request.platform or "tiktok",  # Adapté au réseau visé
                 style="engaging"
             )
         except Exception as e:
             import logging
             logging.error(f"Erreur génération légende: {str(e)}")
             raise HTTPException(status_code=500, detail=f"Erreur lors de la génération de la légende: {str(e)}")
-        
+
+        # Séparer le texte et les hashtags renvoyés par l'IA. Les hashtags déjà
+        # validés par l'utilisateur sont prioritaires : la génération ne doit
+        # jamais détruire un travail existant.
+        from app.services.publication_draft import split_caption
+
+        generated_text, generated_hashtags = split_caption(caption)
+        hashtags = (request.hashtags or "").strip() or generated_hashtags
+
         return GenerateCaptionResponse(
-            caption=caption.strip(),
+            caption=generated_text.strip(),
+            hashtags=hashtags,
             success=True
         )
         
@@ -626,6 +663,44 @@ async def generate_caption(
         logging.error(f"Erreur génération légende: {str(e)}")
         raise HTTPException(status_code=500, detail=f"Erreur lors de la génération de la légende: {str(e)}")
 
+
+
+@router.get("/publication-draft", response_model=PublicationDraftResponse)
+async def get_publication_draft(
+    project_id: str = Query(..., description="Identifiant du projet"),
+    video_version_id: Optional[str] = Query(
+        None, description="Version vidéo ciblée (optionnel)"
+    ),
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_active_user),
+):
+    """Retourne le brouillon de publication pré-rempli d'un projet.
+
+    Ce endpoint alimente la page Publication avec :
+
+    - la légende et les hashtags **déjà générés** lors de la production
+      (``pipeline_rows.caption`` puis ``generation_params.extracted_terms``),
+    - le type de publication (``video`` ou ``message_linkedin``) afin que
+      l'interface s'adapte,
+    - la vidéo associée et la plateforme cible,
+    - les limites de caractères par réseau,
+    - l'historique des publications existantes.
+
+    Codes retour :
+    - **200** : Brouillon calculé.
+    - **404** : Projet introuvable pour cet utilisateur.
+    """
+    from app.services.publication_draft import build_publication_draft
+
+    project = db.query(Project).filter(
+        Project.id == project_id,
+        Project.user_id == current_user.id,
+    ).first()
+
+    if not project:
+        raise HTTPException(status_code=404, detail="Projet non trouvé")
+
+    return build_publication_draft(db, project, video_version_id=video_version_id)
 
 
 # ---------------------------------------------------------------------------

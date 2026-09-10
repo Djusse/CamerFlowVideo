@@ -7,6 +7,7 @@ from .generation_params import GenerationParams
 from .script_version import ScriptVersion
 from .publication import Publication
 from .company_branding import CompanyBranding
+from .video_settings import VideoSettings
 from .enums import SourceType, VideoFormat, VideoStatus, PublishStatus, Platform, WorkflowStatus
 from .stored_file import StoredFile
 from .auto_publish_config import AutoPublishConfig

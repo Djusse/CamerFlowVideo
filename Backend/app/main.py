@@ -11,7 +11,7 @@ from app.core.db import engine, get_db, init_db
 from app.core.minio_client import minio_client, MINIO_BUCKET, get_presigned_url
 from app.crud.video_version import create_video_version, get_video_version, get_all_video_versions
 from app.schemas.video_version import VideoVersionCreate, VideoVersionResponse
-from app.api.v1.endpoints import auth, projects, users, source_documents, generation_params, script_versions, publications, workflow, monitor, project_actions, scripts, external_services, json2video, social, branding, batch, google_sheets, linkedin, pipeline, prompt_templates
+from app.api.v1.endpoints import auth, projects, users, source_documents, generation_params, script_versions, publications, workflow, monitor, project_actions, scripts, external_services, json2video, social, branding, batch, google_sheets, linkedin, pipeline, prompt_templates, video_settings
 from fastapi.responses import JSONResponse, StreamingResponse, RedirectResponse
 from app.models.enums import VideoStatus
 from app.core.exceptions import AppError
@@ -76,6 +76,20 @@ async def lifespan(app: FastAPI):
         print(f"✅ Politique public-read appliquée sur {MINIO_BUCKET}/branding/*")
     except Exception as e:
         print(f"⚠️ Impossible d'appliquer la politique MinIO (branding) : {e}")
+
+    # Restaurer les valeurs par défaut du branding (identité, couleurs, logos)
+    # pour TOUS les utilisateurs existants. Idempotent et non bloquant.
+    try:
+        from app.services.branding_seed import ensure_all_users_branding
+        from app.core.db import SessionLocal as _BrandingSessionLocal
+        _bdb = _BrandingSessionLocal()
+        try:
+            _count = ensure_all_users_branding(_bdb)
+            print(f"✅ Branding par défaut restauré pour {_count} utilisateur(s)")
+        finally:
+            _bdb.close()
+    except Exception as e:
+        print(f"⚠️ Impossible de restaurer les défauts de branding : {e}")
 
     # Démarrer le scheduler de publication planifiée
     try:
@@ -149,6 +163,7 @@ app.include_router(pipeline.router, prefix="/pipeline", tags=["pipeline"])
 app.include_router(pipeline.router, prefix="/v1/pipeline", tags=["pipeline"])
 app.include_router(pipeline.router, prefix="/api/v1/pipeline", tags=["pipeline"])
 app.include_router(prompt_templates.router, prefix="/prompt-templates", tags=["prompt-templates"])
+app.include_router(video_settings.router, prefix="/video-settings", tags=["video-settings"])
 
 @app.exception_handler(AppError)
 async def app_error_handler(request, exc: AppError):

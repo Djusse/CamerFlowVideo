@@ -1,7 +1,8 @@
 import uuid
-from sqlalchemy import Column, String, ForeignKey
+from sqlalchemy import Column, String, ForeignKey, JSON
 from sqlalchemy.orm import relationship
 from app.models.base import Base
+from app.core.branding_defaults import DEFAULT_BRANDING
 
 
 class CompanyBranding(Base):
@@ -19,23 +20,29 @@ class CompanyBranding(Base):
     user_id = Column(String(36), ForeignKey("users.id"), nullable=False, unique=True)
 
     # --- Identité Institutionnelle ---
-    company_name = Column(String(255), nullable=True, default="Megasoft") # Nom de la société
-    tagline = Column(String(500), nullable=True, default="amour, justice et intégrité")       # Slogan ou base-line
-    website = Column(String(500), nullable=True, default="www.megasoftcm.com")      # URL du site web
-    email = Column(String(255), nullable=True, default="megasoft@megasoftcm.com")
-    phone = Column(String(100), nullable=True, default="(+237) 222 318 123")
-    secondary_phone = Column(String(100), nullable=True, default="657 355 858")
-    address = Column(String(500), nullable=True, default="YAOUNDE - PO BOX: 7136")
+    company_name = Column(String(255), nullable=True, default=DEFAULT_BRANDING["company_name"])  # Nom de la société
+    tagline = Column(String(500), nullable=True, default=DEFAULT_BRANDING["tagline"])             # Slogan ou base-line
+    website = Column(String(500), nullable=True, default=DEFAULT_BRANDING["website"])             # URL du site web
+    email = Column(String(255), nullable=True, default=DEFAULT_BRANDING["email"])
+    phone = Column(String(100), nullable=True, default=DEFAULT_BRANDING["phone"])
+    secondary_phone = Column(String(100), nullable=True, default=DEFAULT_BRANDING["secondary_phone"])
+    address = Column(String(500), nullable=True, default=DEFAULT_BRANDING["address"])
 
     # --- Éléments Graphiques ---
-    logo_url = Column(String(1024), nullable=True)     # URL du logo stocké sur MinIO
-    primary_color = Column(String(7), default="#ffffff")   # Code hex couleur principale
-    secondary_color = Column(String(7), default="#000000") # Code hex couleur secondaire
-    text_color = Column(String(7), default="#000000")
-    background_color = Column(String(7), default="#ffffff")
+    logo_url = Column(String(1024), nullable=True)     # URL du logo actif (synchronisé avec le logo par défaut)
+    primary_color = Column(String(7), default=DEFAULT_BRANDING["primary_color"])       # Code hex couleur principale
+    secondary_color = Column(String(7), default=DEFAULT_BRANDING["secondary_color"])   # Code hex couleur secondaire
+    text_color = Column(String(7), default=DEFAULT_BRANDING["text_color"])
+    background_color = Column(String(7), default=DEFAULT_BRANDING["background_color"])
+
+    # --- Multi-logos ---
+    # Galerie de logos : liste de dictionnaires { id, url, name, uploaded_at }
+    logos = Column(JSON, nullable=True, default=list)
+    # Identifiant du logo actif (utilisé pour les vidéos)
+    default_logo_id = Column(String(36), nullable=True)
 
     # --- Préférences de Style ---
-    font_family = Column(String(100), default="Roboto") # Police de caractère par défaut
+    font_family = Column(String(100), default=DEFAULT_BRANDING["font_family"]) # Police de caractère par défaut
 
     # Relation inverse vers l'utilisateur
     user = relationship("User", backref="company_branding")

@@ -100,6 +100,10 @@ class VideoCompositionParams:
     logo_url: Optional[str] = None
     branding_data: Optional[dict] = field(default=None)
 
+    # Qualité vidéo choisie par l'utilisateur ("test" | "low" | "medium" | "high").
+    # Priorité : quality_mode > VIDEO_QUALITY_MODE (.env) > "test".
+    quality_mode: Optional[str] = None
+
 
 # ---------------------------------------------------------------------------
 # Helper — hex color → RGB tuple
@@ -115,6 +119,54 @@ def _hex_to_rgb(hex_color: str) -> tuple[int, int, int]:
     g = int(hex_color[2:4], 16)
     b = int(hex_color[4:6], 16)
     return (r, g, b)
+
+
+def _resolve_quality_mode(
+    requested: Optional[str],
+    quality_modes: "dict[str, dict]",
+    env_value: Optional[str] = None,
+) -> tuple[str, str]:
+    """
+    Arbitre le mode de qualité à utiliser pour une composition.
+
+    Priorité :
+        1. `requested` (choix explicite de l'utilisateur, ex. VideoSettings) ;
+        2. `env_value` (variable d'environnement VIDEO_QUALITY_MODE) ;
+        3. "test" (défaut de l'application).
+
+    Un mode utilisateur inconnu est journalisé puis ignoré au profit de la
+    variable d'environnement, elle-même remplacée par "test" si invalide.
+
+    Retourne un couple (mode_retenu, source) où `source` vaut
+    "user", "user-env-fallback", "env" ou "default".
+    """
+    quality_mode: Optional[str] = None
+    quality_source = "default"
+
+    if requested:
+        candidate = str(requested).lower()
+        if candidate in quality_modes:
+            quality_mode = candidate
+            quality_source = "user"
+        else:
+            logger.warning(
+                "Mode qualité utilisateur invalide '%s', repli sur .env", requested
+            )
+
+    if quality_mode is None:
+        fallback = (env_value or "").strip().lower()
+        if fallback in quality_modes:
+            quality_mode = fallback
+            quality_source = (
+                "env" if requested is None or str(requested).strip() == ""
+                else "user-env-fallback"
+            )
+        else:
+            quality_mode = "test"
+            quality_source = "default"
+
+    logger.info("Mode qualité retenu : %s (source: %s)", quality_mode, quality_source)
+    return quality_mode, quality_source
 
 
 # ---------------------------------------------------------------------------
@@ -875,14 +927,14 @@ class VideoComposer:
                 self.DEFAULT_FORMAT
             )
             
-            # Récupérer le mode de qualité depuis variable d'environnement
-            quality_mode = os.getenv("VIDEO_QUALITY_MODE", "test").lower()
-            if quality_mode not in self.QUALITY_MODES:
-                logger.warning(
-                    "Mode qualité invalide '%s', utilisation de 'test'", quality_mode
-                )
-                quality_mode = "test"
-            
+            # Déterminer le mode de qualité.
+            # Priorité : choix utilisateur (params.quality_mode) > .env > "test".
+            quality_mode, quality_source = _resolve_quality_mode(
+                params.quality_mode,
+                self.QUALITY_MODES,
+                os.getenv("VIDEO_QUALITY_MODE"),
+            )
+
             quality_config = self.QUALITY_MODES[quality_mode]
             
             # Calculer dimensions finales selon le mode qualité

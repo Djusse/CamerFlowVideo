@@ -49,6 +49,8 @@ def init_db():
     from app.models import user, project, source_document, generation_params, script_version, video_version, publication, stored_file  # noqa: F401
     from app.models.social_oauth import SocialOAuthConnection, SocialPost  # noqa: F401
     from app.models.auto_publish_config import AutoPublishConfig  # noqa: F401
+    from app.models.company_branding import CompanyBranding  # noqa: F401
+    from app.models.video_settings import VideoSettings  # noqa: F401
     
     # Créer les tables si elles n'existent pas
     Base.metadata.create_all(bind=engine)

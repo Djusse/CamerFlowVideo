@@ -1,14 +1,17 @@
 /**
- * Page ProjectPublication - Étape Publication
- * 
- * Page dédiée pour la publication multi-plateformes de la vidéo.
+ * Page ProjectPublication - Étape Publication.
+ *
+ * Coquille de mise en page : fournit la barre latérale, le fil d'Ariane, la
+ * navigation et délègue toute la logique de publication à `PublicationManager`.
+ * L'en-tête riche (nom du projet, type de publication) est désormais rendu par
+ * le gestionnaire lui-même afin d'éviter toute duplication.
  */
 
 import { useState, useEffect } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
 import Sidebar from '../components/dashboard/Sidebar';
 import PublicationManager from '../components/project/Publication/PublicationManager';
-import { ArrowLeft, Share2, FileText, Sparkles, Video, CheckCircle2 } from 'lucide-react';
+import { ArrowLeft, CheckCircle2, FileText, Share2, Sparkles, Video } from 'lucide-react';
 import { getProject, updateProject } from '../api/projects';
 import { useProjectState } from '../hooks/useProjectState';
 import { WorkflowStatus } from '../types/enums';
@@ -17,137 +20,109 @@ const ProjectPublication = () => {
     const { projectId } = useParams<{ projectId: string }>();
     const navigate = useNavigate();
     const [isSidebarCollapsed, setIsSidebarCollapsed] = useState(false);
-    
-    // Hook de gestion d'état global
-    const { state: projectState, refresh: refreshProjectState } = useProjectState(projectId || '');
-    
-    const [projectName, setProjectName] = useState('');
+
+    const { state: projectState } = useProjectState(projectId || '');
+
+    const [publicationType, setPublicationType] = useState<'video' | 'message_linkedin'>('video');
 
     useEffect(() => {
-        if (projectId) {
-            loadProjectData();
-        }
+        if (!projectId) return;
+        getProject(projectId)
+            .then((project) => setPublicationType(project.publication_type))
+            .catch((error) => console.error('Erreur chargement projet:', error));
     }, [projectId]);
 
-    const loadProjectData = async () => {
-        try {
-            const project = await getProject(projectId || '');
-            setProjectName(project.name);
-        } catch (error) {
-            console.error('Erreur chargement projet:', error);
-        }
-    };
+    const isLinkedInMessage = publicationType === 'message_linkedin';
+    const previousPath = isLinkedInMessage
+        ? `/projects/${projectId}`
+        : `/projects/${projectId}/video`;
 
     const handleFinish = async () => {
-        // Marquer le projet comme PUBLISHED si au moins une publication existe
         if (projectState.hasPublications) {
             try {
                 await updateProject(projectId || '', { status: WorkflowStatus.PUBLISHED });
-                console.log('Statut projet mis à jour: PUBLISHED');
             } catch (error) {
                 console.error('Erreur mise à jour statut:', error);
             }
         }
-        
         navigate('/dashboard');
     };
 
     return (
-        <div className="flex min-h-screen bg-[#F8F9FC]  transition-colors duration-300">
+        <div className="flex min-h-screen bg-[#F8F9FC] transition-colors duration-300">
             <Sidebar isCollapsed={isSidebarCollapsed} setIsCollapsed={setIsSidebarCollapsed} />
-            
-            <main className={`flex-1 p-4 sm:p-8 overflow-y-auto h-screen transition-all duration-300 ease-in-out ${isSidebarCollapsed ? 'ml-16 sm:ml-20' : 'ml-64'}`}>
-                <div className="max-w-7xl mx-auto">
-                    {/* Header */}
-                    <div className="mb-6">
+
+            <main
+                className={`flex-1 overflow-y-auto h-screen p-4 transition-all duration-300 ease-in-out sm:p-8 ${isSidebarCollapsed ? 'ml-16 sm:ml-20' : 'ml-64'
+                    }`}
+            >
+                <div className="mx-auto max-w-7xl">
+                    <div className="mb-6 flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
                         <button
-                            onClick={() => navigate(`/projects/${projectId}/video`)}
-                            className="flex items-center gap-2 text-gray-600  hover:text-gray-900  mb-4 transition-colors"
+                            onClick={() => navigate(previousPath)}
+                            className="flex w-fit items-center gap-2 text-sm text-gray-600 transition-colors hover:text-gray-900"
                         >
-                            <ArrowLeft className="w-4 h-4" />
-                            Retour à la vidéo
+                            <ArrowLeft className="h-4 w-4" />
+                            {isLinkedInMessage ? 'Retour au projet' : 'Retour à la vidéo'}
                         </button>
-                        
-                        <div className="flex items-center justify-between">
-                            <div>
-                                <h1 className="text-3xl font-bold text-gray-900 ">
-                                    {projectName || 'Chargement...'}
-                                </h1>
-                                <p className="text-gray-500 ">
-                                    Étape 5/5 : Publication multi-plateformes
-                                </p>
-                            </div>
-                            <div className="flex items-center gap-2">
-                                {/* Indicateur d'état */}
-                                {projectState.hasPublications && (
-                                    <div className="flex items-center gap-2 px-3 py-2 bg-green-50  border border-green-200  rounded-lg">
-                                        <CheckCircle2 className="w-4 h-4 text-green-600 " />
-                                        <span className="text-xs font-medium text-green-700 ">
-                                            {projectState.publicationsCount} publication(s)
-                                        </span>
-                                    </div>
-                                )}
-                                
-                                <button
-                                    onClick={() => navigate(`/projects/${projectId}/video`)}
-                                    className="flex items-center gap-2 px-4 py-2 border border-gray-200  text-gray-700  rounded-lg hover:bg-gray-50  transition-colors"
-                                >
-                                    <ArrowLeft className="w-4 h-4" />
-                                    Précédent
-                                </button>
-                                <button
-                                    onClick={handleFinish}
-                                    className="flex items-center gap-2 px-6 py-3 bg-green-600 hover:bg-green-700 text-white font-bold rounded-xl shadow-lg shadow-green-500/20 transition-all hover:scale-[1.02] active:scale-[0.98]"
-                                >
-                                    <CheckCircle2 className="w-5 h-5" />
-                                    {projectState.hasPublications ? 'Terminer' : 'Terminer plus tard'}
-                                </button>
-                            </div>
+
+                        <div className="flex items-center gap-2">
+                            {projectState.hasPublications && (
+                                <span className="flex items-center gap-2 rounded-lg border border-green-200 bg-green-50 px-3 py-2">
+                                    <CheckCircle2 className="h-4 w-4 text-green-600" />
+                                    <span className="text-xs font-medium text-green-700">
+                                        {projectState.publicationsCount} publication(s)
+                                    </span>
+                                </span>
+                            )}
+                            <button
+                                onClick={handleFinish}
+                                className="flex items-center gap-2 rounded-xl bg-green-600 px-5 py-2.5 text-sm font-bold text-white shadow-lg shadow-green-500/20 transition-all hover:scale-[1.02] hover:bg-green-700 active:scale-[0.98]"
+                            >
+                                <CheckCircle2 className="h-4 w-4" />
+                                {projectState.hasPublications ? 'Terminer' : 'Terminer plus tard'}
+                            </button>
                         </div>
                     </div>
 
-                    {/* Progress Indicator */}
-                    <div className="bg-white  rounded-2xl border border-gray-100  p-4 mb-6">
+                    <div className="mb-6 rounded-2xl border border-gray-100 bg-white p-4">
                         <div className="flex items-center gap-4">
                             <div className="flex items-center gap-2">
-                                <div className="w-8 h-8 bg-green-100  rounded-full flex items-center justify-center">
-                                    <FileText className="w-4 h-4 text-green-600 " />
+                                <div className="flex h-8 w-8 items-center justify-center rounded-full bg-green-100">
+                                    <FileText className="h-4 w-4 text-green-600" />
                                 </div>
-                                <span className="text-sm font-medium text-gray-900 ">Ingestion</span>
+                                <span className="text-sm font-medium text-gray-900">Ingestion</span>
                             </div>
-                            <div className="h-px flex-1 bg-gray-200 "></div>
+                            <div className="h-px flex-1 bg-gray-200" />
                             <div className="flex items-center gap-2">
-                                <div className="w-8 h-8 bg-green-100  rounded-full flex items-center justify-center">
-                                    <Sparkles className="w-4 h-4 text-green-600 " />
+                                <div className="flex h-8 w-8 items-center justify-center rounded-full bg-green-100">
+                                    <Sparkles className="h-4 w-4 text-green-600" />
                                 </div>
-                                <span className="text-sm font-medium text-gray-900 ">Script</span>
+                                <span className="text-sm font-medium text-gray-900">Script</span>
                             </div>
-                            <div className="h-px flex-1 bg-gray-200 "></div>
+                            <div className="h-px flex-1 bg-gray-200" />
                             <div className="flex items-center gap-2">
-                                <div className="w-8 h-8 bg-green-100  rounded-full flex items-center justify-center">
-                                    <Video className="w-4 h-4 text-green-600 " />
+                                <div className="flex h-8 w-8 items-center justify-center rounded-full bg-green-100">
+                                    <Video className="h-4 w-4 text-green-600" />
                                 </div>
-                                <span className="text-sm font-medium text-gray-900 ">Vidéo</span>
+                                <span className="text-sm font-medium text-gray-900">Vidéo</span>
                             </div>
-                            <div className="h-px flex-1 bg-gray-200 "></div>
+                            <div className="h-px flex-1 bg-gray-200" />
                             <div className="flex items-center gap-2">
-                                <div className="w-8 h-8 bg-blue-100  rounded-full flex items-center justify-center">
-                                    <Share2 className="w-4 h-4 text-blue-600 " />
+                                <div className="flex h-8 w-8 items-center justify-center rounded-full bg-blue-100">
+                                    <Share2 className="h-4 w-4 text-blue-600" />
                                 </div>
-                                <span className="text-sm font-medium text-gray-900 ">Publication</span>
+                                <span className="text-sm font-medium text-gray-900">Publication</span>
                             </div>
                         </div>
                     </div>
 
-                    {/* Publication Manager */}
-                    <div className="bg-white  rounded-2xl border border-gray-100 ">
-                        <PublicationManager
-                            projectId={projectId || ''}
-                            sequenceId={projectState.videoVersionId}
-                            scriptVersionId={projectState.scriptVersionId}
-                            isSidebarCollapsed={isSidebarCollapsed}
-                        />
-                    </div>
+                    <PublicationManager
+                        projectId={projectId || ''}
+                        sequenceId={projectState.videoVersionId}
+                        scriptVersionId={projectState.scriptVersionId}
+                        isSidebarCollapsed={isSidebarCollapsed}
+                    />
                 </div>
             </main>
         </div>
