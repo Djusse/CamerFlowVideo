@@ -93,6 +93,9 @@ const ProjectWorkspace = () => {
     const [format, _setFormat] = useState('landscape_hd');
     const [projectName, setProjectName] = useState('');
     const [projectStatus, setProjectStatus] = useState<string>('DRAFT');
+    // Type de publication du projet : pilote les étapes affichées par le Stepper
+    // (un message LinkedIn suit un circuit à 3 étapes, sans étape vidéo).
+    const [publicationType, setPublicationType] = useState<string>('video');
     const [pipelineVideoUrl, setPipelineVideoUrl] = useState<string | null>(null);
     const [pipelineScript, setPipelineScript] = useState<string | null>(null);
     
@@ -224,6 +227,7 @@ const ProjectWorkspace = () => {
             getProject(projectId).then(project => {
                 setProjectName(project.name);
                 setProjectStatus(project.status);
+                setPublicationType(project.publication_type || 'video');
                 setSelectedPlatforms(project.platforms || []);
                 
                 // Récupérer les données pipeline si disponibles
@@ -234,8 +238,11 @@ const ProjectWorkspace = () => {
                     setPipelineScript(project.script);
                 }
 
-                // Initialiser maxReachedStep selon le statut du projet
-                const statusToStep: Record<string, number> = {
+                // Initialiser maxReachedStep selon le statut du projet.
+                // La correspondance dépend du circuit : pour un message LinkedIn,
+                // l'étape 3 est la Publication (il n'existe ni étape Script ni Vidéo).
+                const isMessageProject = (project.publication_type || 'video') === 'message_linkedin';
+                const videoStatusToStep: Record<string, number> = {
                     'DRAFT': 1,
                     'SCRIPT_VALIDATED': 3,
                     'VIDEO_GENERATING': 3,
@@ -243,17 +250,27 @@ const ProjectWorkspace = () => {
                     'PUBLISHED': 4,
                     'FAILED': 3,
                 };
-                const reached = statusToStep[project.status] ?? 1;
+                const messageStatusToStep: Record<string, number> = {
+                    'DRAFT': 1,
+                    'SCRIPT_VALIDATED': 3,   // message rédigé / planifié → étape Publication
+                    'PUBLISHED': 3,
+                    'VIDEO_GENERATING': 2,
+                    'VIDEO_READY': 2,
+                    'FAILED': 2,
+                };
+                const reached = (isMessageProject ? messageStatusToStep : videoStatusToStep)[project.status] ?? 1;
                 setMaxReachedStep(reached);
 
                 // Détection projet batch (créé via Google Sheets / import automatique) :
                 // Ces projets n'ont pas de sources uploadées et ont déjà un script + vidéo.
                 // On les redirige directement vers l'étape 3 (Vidéo) au lieu de l'étape 1 (Sources).
+                // Ce raccourci ne concerne que le circuit vidéo : pour un message LinkedIn,
+                // l'étape 3 est la Publication et ce saut serait trompeur.
                 const batchStatuses = [
                     'VIDEO_GENERATING', 'VIDEO_READY', 'PUBLISHED', 'FAILED',
                     'SCRIPT_VALIDATED' // inclus au cas où la vidéo n'a pas encore été lancée
                 ];
-                const isBatchProject = batchStatuses.includes(project.status);
+                const isBatchProject = !isMessageProject && batchStatuses.includes(project.status);
 
                 // On vérifie aussi qu'aucun step n'a déjà été défini manuellement dans l'URL
                 if (isBatchProject && !stepParam) {
@@ -416,7 +433,12 @@ const ProjectWorkspace = () => {
                                             projectStatus === 'FAILED' ? 'Échec' : 'Script validé'}
                             </span>
                         </div>
-                        <Stepper currentStep={currentStep} maxReachedStep={maxReachedStep} onStepClick={handleStepChange} />
+                        <Stepper
+                            currentStep={currentStep}
+                            maxReachedStep={maxReachedStep}
+                            onStepClick={handleStepChange}
+                            publicationType={publicationType}
+                        />
                     </div>
 
 

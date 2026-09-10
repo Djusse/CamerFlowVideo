@@ -1,61 +1,66 @@
 /**
  * Composant Stepper - Navigation par étapes du workflow projet
- * 
- * Ce composant affiche la progression du projet à travers les étapes :
- * 1. Ingestion des sources et contenu
- * 2. Génération et édition du script
- * 3. Génération de la vidéo
- * 4. Publication sur les réseaux sociaux
- * 
+ *
+ * Ce composant affiche la progression du projet à travers les étapes, qui
+ * **dépendent du type de publication** :
+ *
+ *   - circuit vidéo (défaut) : Ingestion → Script → Vidéo → Publication ;
+ *   - circuit message LinkedIn : Ingestion → Termes & Message → Publication.
+ *
+ * Les étapes sont définies dans `workflowSteps.ts`, source unique de vérité,
+ * afin de ne jamais afficher les étapes vidéo pour un message LinkedIn.
+ *
  * Fonctionnalités principales :
  * - Navigation visuelle par étapes
  * - Indicateur de progression animé
  * - Support de navigation cliquable
  * - Design moderne avec animations fluides
  * - Support multilingue complet
- * 
+ *
  * @author CamerFlowVideo Team
- * @version 1.0.0
+ * @version 1.1.0
  */
 
 import { useTranslation } from '../../context/LanguageContext';
-import { LogIn, FileText, Video, Share2 } from 'lucide-react';
+import { getWorkflowSteps, type PublicationType } from './workflowSteps';
 
 /**
  * Interface des props du composant Stepper
  * Définit les paramètres pour la navigation par étapes
  */
 interface StepperProps {
-    currentStep: number;              // Étape actuelle (1-4)
+    currentStep: number;              // Étape actuelle (1-3 pour LinkedIn, 1-4 pour vidéo)
     maxReachedStep?: number;          // Étape la plus haute atteinte (navigation autorisée jusqu'ici)
     onStepClick?: (step: number) => void;  // Callback pour navigation (optionnel)
+    /** Type de publication : pilote le jeu d'étapes affiché (vidéo par défaut). */
+    publicationType?: PublicationType | string | null;
 }
 
 /**
  * Composant Stepper principal
- * 
- * Affiche la navigation par étapes du workflow de création vidéo
- * avec animations fluides et support de navigation interactive
- * 
+ *
+ * Affiche la navigation par étapes du workflow adaptée au type de publication,
+ * avec animations fluides et support de navigation interactive.
+ *
  * @param currentStep - Étape actuellement sélectionnée
  * @param onStepClick - Fonction appelée lors du clic sur une étape
+ * @param publicationType - Circuit à afficher (vidéo par défaut)
  */
-const Stepper = ({ currentStep, maxReachedStep, onStepClick }: StepperProps) => {
+const Stepper = ({ currentStep, maxReachedStep, onStepClick, publicationType }: StepperProps) => {
     const { t } = useTranslation();
     // maxReachedStep détermine jusqu'où l'utilisateur peut naviguer.
     // Par défaut = currentStep (on ne peut pas sauter en avant).
     const maxAllowed = maxReachedStep ?? currentStep;
 
     /**
-     * Configuration des étapes du workflow
-     * Chaque étape a un ID, un label traduit et une icône
+     * Configuration des étapes du workflow, dérivée du type de publication.
+     * Chaque étape porte un ID, un label traduit et une icône.
      */
-    const steps = [
-        { id: 1, label: t('projects.create.step.ingestion'), icon: LogIn },      // Étape 1: Ingestion
-        { id: 2, label: t('projects.create.step.script'), icon: FileText },       // Étape 2: Script
-        { id: 3, label: t('projects.create.step.video'), icon: Video },           // Étape 3: Vidéo
-        { id: 4, label: t('projects.create.step.publication'), icon: Share2 },     // Étape 4: Publication
-    ];
+    const steps = getWorkflowSteps(publicationType).map((step) => ({
+        id: step.id,
+        label: t(step.labelKey),
+        icon: step.icon,
+    }));
 
     return (
         <div className="flex items-center justify-center w-full max-w-3xl mx-auto px-4 py-8">

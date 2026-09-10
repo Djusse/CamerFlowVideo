@@ -399,6 +399,11 @@ class RoutingEngine:
         créer deux contraintes concurrentes, la durée n'est ajoutée que si le
         template final ne la mentionne pas déjà. Le nombre de scènes est calculé
         comme dans le mode interactif Gemini, sans imposer de nombre de mots.
+
+        Le format de sortie des templates vidéo étant un tableau JSON de scènes,
+        la consigne de découpage (avec le nombre exact) est toujours fournie tant
+        que le template n'impose pas déjà un nombre de scènes explicite. Sinon,
+        les vidéos Excel retomberaient sur une seule scène.
         """
         if duration_sec <= 0:
             return prompt
@@ -409,10 +414,12 @@ class RoutingEngine:
         if not re.search(r"\b\d+(?:[.,]\d+)?\s*secondes?\b|durée\s*(?:cible|totale)", prompt, re.IGNORECASE):
             additions.append(f"- Durée totale cible : {duration_sec} secondes.")
 
-        if not re.search(r"\bsc[eè]ne(?:s)?\b", prompt, re.IGNORECASE):
+        # Un nombre de scènes explicite dans le template prime sur le calcul.
+        if not re.search(r"\b\d+\s*sc[eè]nes?\b", prompt, re.IGNORECASE):
             additions.append(
                 f"- Découpe le script en environ {scenes_count} scènes pour couvrir "
-                f"la durée totale de {duration_sec} secondes."
+                f"la durée totale de {duration_sec} secondes, et renvoie-les dans "
+                f"le tableau JSON \"scenes\"."
             )
 
         if not additions:

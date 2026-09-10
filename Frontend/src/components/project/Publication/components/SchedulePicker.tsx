@@ -2,9 +2,9 @@
  * Sélecteur de planification.
  *
  * Deux modes exclusifs : publication immédiate ou différée. En mode différé,
- * la date et l'heure sont saisies puis validées par `validateSchedule()` (règle
- * unique : au moins deux heures à l'avance). Un message d'erreur pédagogique
- * est affiché sous les champs si la planification est invalide.
+ * la date et l'heure sont saisies puis validées par `validateSchedule()` :
+ * une date strictement future est planifiée, une date échue bascule en
+ * publication immédiate (message d'information, sans blocage).
  */
 
 import React from 'react';
@@ -112,7 +112,12 @@ const SchedulePicker: React.FC<SchedulePickerProps> = ({
                     </div>
 
                     {validation?.error && (
-                        <p className="mt-3 rounded-lg bg-amber-50 px-3 py-2 text-xs font-medium text-amber-700">
+                        <p
+                            className={`mt-3 rounded-lg px-3 py-2 text-xs font-medium ${validation.immediate
+                                ? 'bg-blue-50 text-blue-700'
+                                : 'bg-amber-50 text-amber-700'
+                                }`}
+                        >
                             {validation.error}
                         </p>
                     )}

@@ -85,6 +85,8 @@ const ProjectPublication = () => {
                         </div>
                     </div>
 
+                    {/* Fil de progression : n'affiche pas les étapes Script/Vidéo
+                        lorsqu'il s'agit d'un message LinkedIn (circuit à 3 étapes). */}
                     <div className="mb-6 rounded-2xl border border-gray-100 bg-white p-4">
                         <div className="flex items-center gap-4">
                             <div className="flex items-center gap-2">
@@ -98,15 +100,21 @@ const ProjectPublication = () => {
                                 <div className="flex h-8 w-8 items-center justify-center rounded-full bg-green-100">
                                     <Sparkles className="h-4 w-4 text-green-600" />
                                 </div>
-                                <span className="text-sm font-medium text-gray-900">Script</span>
+                                <span className="text-sm font-medium text-gray-900">
+                                    {isLinkedInMessage ? 'Termes & Message' : 'Script'}
+                                </span>
                             </div>
-                            <div className="h-px flex-1 bg-gray-200" />
-                            <div className="flex items-center gap-2">
-                                <div className="flex h-8 w-8 items-center justify-center rounded-full bg-green-100">
-                                    <Video className="h-4 w-4 text-green-600" />
-                                </div>
-                                <span className="text-sm font-medium text-gray-900">Vidéo</span>
-                            </div>
+                            {!isLinkedInMessage && (
+                                <>
+                                    <div className="h-px flex-1 bg-gray-200" />
+                                    <div className="flex items-center gap-2">
+                                        <div className="flex h-8 w-8 items-center justify-center rounded-full bg-green-100">
+                                            <Video className="h-4 w-4 text-green-600" />
+                                        </div>
+                                        <span className="text-sm font-medium text-gray-900">Vidéo</span>
+                                    </div>
+                                </>
+                            )}
                             <div className="h-px flex-1 bg-gray-200" />
                             <div className="flex items-center gap-2">
                                 <div className="flex h-8 w-8 items-center justify-center rounded-full bg-blue-100">

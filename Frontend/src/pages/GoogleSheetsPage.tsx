@@ -7,7 +7,7 @@
 
 import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { FileSpreadsheet, ArrowLeft, CheckCircle, AlertCircle, Loader2 } from 'lucide-react';
+import { FileSpreadsheet, ArrowLeft, CheckCircle } from 'lucide-react';
 import { GoogleSheetsModal } from '../components/GoogleSheetsModal';
 import Sidebar from '../components/dashboard/Sidebar';
 

@@ -222,6 +222,7 @@ interface TranslationBundle {
   'common.clearSearch': string;
   'projects.create.step.ingestion': string;
   'projects.create.step.script': string;
+  'projects.create.step.message': string;
   'projects.create.step.video': string;
   'projects.create.step.publication': string;
   'projects.create.source.title': string;
@@ -501,6 +502,7 @@ const translations: Record<Language, TranslationBundle> = {
     'common.clearSearch': 'Effacer la recherche',
     'projects.create.step.ingestion': 'Ingestion',
     'projects.create.step.script': 'Script',
+    'projects.create.step.message': 'Termes & Message',
     'projects.create.step.video': 'Vidéo',
     'projects.create.step.publication': 'Publication',
     'projects.create.source.title': 'Source du contenu',
@@ -776,6 +778,7 @@ const translations: Record<Language, TranslationBundle> = {
     'common.clearSearch': 'Clear search',
     'projects.create.step.ingestion': 'Ingestion',
     'projects.create.step.script': 'Script',
+    'projects.create.step.message': 'Terms & Message',
     'projects.create.step.video': 'Video',
     'projects.create.step.publication': 'Publication',
     'projects.create.source.title': 'Content Source',

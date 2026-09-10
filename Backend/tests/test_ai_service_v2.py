@@ -12,6 +12,7 @@ Requirements: 4.2, 4.3, 4.5
 """
 
 import asyncio
+import json
 import sys
 import types
 
@@ -342,3 +343,74 @@ class TestLinkedInPublicationType:
         assert result.provider_used == "groq"
         assert result.message_linkedin is not None
         assert result.message_linkedin.strip() != ""
+
+
+# ===========================================================================
+# Test 6 — Découpage vidéo en scènes (nouveau format JSON des templates Excel)
+# ===========================================================================
+
+_SCENES_RESPONSE = (
+    '{"scenes": ['
+    '{"index": 1, "title": "Accroche", "narration": "Première narration.", '
+    '"visual_description": "Logo"}, '
+    '{"index": 2, "title": "Solution", "narration": "Deuxième narration.", '
+    '"visual_description": "Démo"}'
+    '], "legende": "Légende multi-scènes"}'
+)
+_BARE_SCENES_RESPONSE = (
+    '[{"index": 1, "title": "Une", "narration": "Narration un."}, '
+    '{"index": 2, "title": "Deux", "narration": "Narration deux."}]'
+)
+
+
+class TestVideoScenesParsing:
+    """Non-régression : le mode Excel doit produire plusieurs scènes."""
+
+    def test_scenes_json_returns_multiple_scenes(self):
+        """
+        Un objet JSON {"scenes": [...], "legende": ...} doit exposer le
+        tableau de scènes (et non retomber sur une scène unique).
+        """
+        provider = _provider_ok("GeminiConnector", _SCENES_RESPONSE)
+        service = _make_service([provider])
+
+        result = _run(service.generate("Prompt vidéo", "video"))
+
+        assert result.scenes is not None
+        assert len(result.scenes) == 2, (
+            f"Le découpage doit contenir 2 scènes, obtenu : {len(result.scenes)}"
+        )
+        # Le champ script sérialise les scènes (tableau JSON) pour le pipeline Excel.
+        serialized = json.loads(result.script)
+        assert isinstance(serialized, list)
+        assert len(serialized) == 2
+        assert serialized[0]["narration"] == "Première narration."
+        assert serialized[1]["narration"] == "Deuxième narration."
+        assert result.legende == "Légende multi-scènes"
+
+    def test_bare_scenes_array_is_accepted(self):
+        """Un tableau nu de scènes (sortie LLM hors objet) est accepté."""
+        provider = _provider_ok("GeminiConnector", _BARE_SCENES_RESPONSE)
+        service = _make_service([provider])
+
+        result = _run(service.generate("Prompt vidéo", "video"))
+
+        assert result.scenes is not None
+        assert len(result.scenes) == 2
+        assert "Narration un." in result.script
+        assert "Narration deux." in result.script
+        # Une légende de repli doit être générée automatiquement.
+        assert result.legende is not None and result.legende.strip() != ""
+
+    def test_legacy_script_legende_format_still_supported(self):
+        """L'ancien format {"script", "legende"} reste rétrocompatible."""
+        provider = _provider_ok("GeminiConnector", _VIDEO_RESPONSE)
+        service = _make_service([provider])
+
+        result = _run(service.generate("Prompt vidéo", "video"))
+
+        assert result.scenes is None, (
+            "L'ancien format mono-script ne doit pas produire de scènes"
+        )
+        assert "Test script content" in result.script
+        assert "Test legend" in result.legende

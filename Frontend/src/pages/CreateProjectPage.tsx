@@ -1,15 +1,50 @@
 /**
- * Page Création de Projet - Workflow classique
- * 
- * Page dédiée pour créer un nouveau projet avec workflow guidé
- * étape par étape (upload sources, génération script, vidéo, publication).
+ * Page Création de Projet - Workflow guidé
+ *
+ * L'application propose **deux circuits de contenu**, choisis à la création :
+ *
+ *   - **Vidéo** : scénario narré → synthèse vocale → composition vidéo → publication.
+ *   - **Message LinkedIn** : rédaction d'un texte (sans vidéo) → publication.
+ *
+ * La page reste volontairement neutre (« projet » et non « projet vidéo ») et
+ * présente explicitement les deux parcours pour ne pas laisser croire qu'un
+ * message LinkedIn génère une vidéo.
  */
 
 import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { Plus, ArrowLeft, Sparkles, Upload, FileText, Video, Share2 } from 'lucide-react';
+import { Plus, ArrowLeft, Sparkles, Upload, FileText, MessageSquare, Video, Share2 } from 'lucide-react';
 import CreateProjectModal from '../components/CreateProjectModal';
 import Sidebar from '../components/dashboard/Sidebar';
+
+/** Présentation des deux circuits possibles, affichée sur la page. */
+const CIRCUITS = [
+    {
+        id: 'video',
+        title: 'Vidéo',
+        description: 'Un script narré, une voix off et un montage vidéo générés par IA.',
+        accent: 'text-blue-600',
+        accentBg: 'bg-blue-100',
+        steps: [
+            { icon: Upload, label: 'Ingestion des sources' },
+            { icon: FileText, label: 'Génération du script' },
+            { icon: Video, label: 'Génération de la vidéo' },
+            { icon: Share2, label: 'Publication' },
+        ],
+    },
+    {
+        id: 'message_linkedin',
+        title: 'Message LinkedIn',
+        description: 'Un message texte rédigé par IA et publié sur LinkedIn, sans vidéo.',
+        accent: 'text-sky-600',
+        accentBg: 'bg-sky-100',
+        steps: [
+            { icon: Upload, label: 'Ingestion des sources' },
+            { icon: MessageSquare, label: 'Termes & Message' },
+            { icon: Share2, label: 'Publication' },
+        ],
+    },
+];
 
 const CreateProjectPage = () => {
     const navigate = useNavigate();
@@ -26,7 +61,7 @@ const CreateProjectPage = () => {
     return (
         <div className="flex min-h-screen bg-[#F8F9FC]  transition-colors duration-300">
             <Sidebar isCollapsed={isSidebarCollapsed} setIsCollapsed={setIsSidebarCollapsed} />
-            
+
             <main className={`flex-1 p-4 sm:p-8 overflow-y-auto h-screen transition-all duration-300 ease-in-out ${isSidebarCollapsed ? 'ml-16 sm:ml-20' : 'ml-64'}`}>
                 <div className="max-w-4xl mx-auto">
                     {/* Header */}
@@ -38,7 +73,7 @@ const CreateProjectPage = () => {
                             <ArrowLeft className="w-4 h-4" />
                             Retour au tableau de bord
                         </button>
-                        
+
                         <div className="flex items-center gap-4 mb-4">
                             <div className="w-16 h-16 bg-blue-100  rounded-2xl flex items-center justify-center">
                                 <Sparkles className="w-8 h-8 text-blue-600 " />
@@ -48,46 +83,37 @@ const CreateProjectPage = () => {
                                     Créer un nouveau projet
                                 </h1>
                                 <p className="text-gray-500 ">
-                                    Workflow guidé étape par étape
+                                    Choisissez le type de contenu : vidéo générée par IA ou message texte LinkedIn.
                                 </p>
                             </div>
                         </div>
                     </div>
 
-                    {/* Workflow Steps */}
+                    {/* Les deux circuits possibles */}
                     <div className="bg-white  rounded-2xl border border-gray-100  p-6 mb-6">
-                        <h2 className="text-lg font-bold text-gray-900  mb-6">
-                            Étapes du workflow
+                        <h2 className="text-lg font-bold text-gray-900  mb-1">
+                            Deux types de contenu possibles
                         </h2>
-                        <div className="grid grid-cols-1 md:grid-cols-4 gap-4">
-                            {[
-                                {
-                                    icon: <Upload className="w-6 h-6" />,
-                                    title: "1. Upload sources",
-                                    desc: "PDF, DOCX, URL..."
-                                },
-                                {
-                                    icon: <FileText className="w-6 h-6" />,
-                                    title: "2. Génération script",
-                                    desc: "IA + édition manuelle"
-                                },
-                                {
-                                    icon: <Video className="w-6 h-6" />,
-                                    title: "3. Génération vidéo",
-                                    desc: "TTS + composition"
-                                },
-                                {
-                                    icon: <Share2 className="w-6 h-6" />,
-                                    title: "4. Publication",
-                                    desc: "Multi-plateformes"
-                                }
-                            ].map((step, index) => (
-                                <div key={index} className="bg-gray-50  rounded-xl p-4 text-center">
-                                    <div className="w-12 h-12 bg-blue-100  rounded-xl flex items-center justify-center mx-auto mb-3">
-                                        <div className="text-blue-600 ">{step.icon}</div>
-                                    </div>
-                                    <h3 className="font-semibold text-gray-900  text-sm mb-1">{step.title}</h3>
-                                    <p className="text-xs text-gray-500 ">{step.desc}</p>
+                        <p className="text-sm text-gray-500  mb-6">
+                            Le circuit s'adapte au type choisi : un message LinkedIn ne passe par aucune étape vidéo.
+                        </p>
+                        <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                            {CIRCUITS.map((circuit) => (
+                                <div key={circuit.id} className="bg-gray-50  rounded-xl p-5">
+                                    <h3 className={`font-bold text-gray-900  mb-1`}>{circuit.title}</h3>
+                                    <p className="text-xs text-gray-500  mb-4">{circuit.description}</p>
+                                    <ol className="space-y-2">
+                                        {circuit.steps.map((step, index) => (
+                                            <li key={index} className="flex items-center gap-3">
+                                                <div className={`w-8 h-8 ${circuit.accentBg}  rounded-lg flex items-center justify-center shrink-0`}>
+                                                    <step.icon className={`w-4 h-4 ${circuit.accent}`} />
+                                                </div>
+                                                <span className="text-sm text-gray-700 ">
+                                                    {index + 1}. {step.label}
+                                                </span>
+                                            </li>
+                                        ))}
+                                    </ol>
                                 </div>
                             ))}
                         </div>
@@ -101,7 +127,7 @@ const CreateProjectPage = () => {
                         <div className="space-y-3">
                             {[
                                 "Contrôle complet à chaque étape",
-                                "Édition manuelle du script",
+                                "Édition manuelle du script ou du message",
                                 "Aperçu en temps réel",
                                 "Publication multi-plateformes",
                                 "Historique des versions"
@@ -122,7 +148,7 @@ const CreateProjectPage = () => {
                                     Prêt à créer votre projet ?
                                 </h3>
                                 <p className="text-sm text-gray-500 ">
-                                    Définissez le nom et les plateformes pour commencer.
+                                    Définissez le nom, les plateformes et le type de contenu pour commencer.
                                 </p>
                             </div>
                             <button

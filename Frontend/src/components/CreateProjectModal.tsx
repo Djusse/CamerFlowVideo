@@ -20,7 +20,7 @@
  */
 
 import { useState, type FormEvent } from 'react';
-import { X, FolderPlus } from 'lucide-react';
+import { X, FolderPlus, Video, MessageSquare } from 'lucide-react';
 import Button from './Button';
 import { useTranslation } from '../context/LanguageContext';
 
@@ -213,15 +213,40 @@ const CreateProjectModal = ({ isOpen, onClose, onSubmit }: CreateProjectModalPro
 
                     {selectedPlatforms.includes('LINKEDIN') && (
                         <div>
-                            <label className="block text-sm font-semibold text-gray-700 mb-3">
+                            <label className="block text-sm font-semibold text-gray-700 mb-1">
                                 Type de publication <span className="text-red-500">*</span>
                             </label>
+                            <p className="text-xs text-gray-500 mb-3">
+                                Choisissez ce qui sera réellement produit pour ce projet.
+                            </p>
                             <div className="grid grid-cols-2 gap-2">
-                                <button type="button" onClick={() => setPublicationType('video')} disabled={isSubmitting} className={`px-3 py-2 rounded-lg border-2 text-sm font-semibold ${publicationType === 'video' ? 'border-primary bg-primary/5 text-primary' : 'border-gray-100 text-gray-500'}`}>
-                                    Vidéo
+                                <button
+                                    type="button"
+                                    onClick={() => setPublicationType('video')}
+                                    disabled={isSubmitting}
+                                    className={`flex flex-col items-start gap-1 px-3 py-3 rounded-lg border-2 text-left transition-all ${publicationType === 'video' ? 'border-primary bg-primary/5 text-primary' : 'border-gray-100 text-gray-500 hover:border-gray-200'}`}
+                                >
+                                    <span className="flex items-center gap-2 text-sm font-semibold">
+                                        <Video className="w-4 h-4" />
+                                        Vidéo
+                                    </span>
+                                    <span className="text-[10px] font-normal leading-snug">
+                                        Script narré, voix off et montage générés par IA.
+                                    </span>
                                 </button>
-                                <button type="button" onClick={() => setPublicationType('message_linkedin')} disabled={isSubmitting} className={`px-3 py-2 rounded-lg border-2 text-sm font-semibold ${publicationType === 'message_linkedin' ? 'border-primary bg-primary/5 text-primary' : 'border-gray-100 text-gray-500'}`}>
-                                    Message LinkedIn
+                                <button
+                                    type="button"
+                                    onClick={() => setPublicationType('message_linkedin')}
+                                    disabled={isSubmitting}
+                                    className={`flex flex-col items-start gap-1 px-3 py-3 rounded-lg border-2 text-left transition-all ${publicationType === 'message_linkedin' ? 'border-primary bg-primary/5 text-primary' : 'border-gray-100 text-gray-500 hover:border-gray-200'}`}
+                                >
+                                    <span className="flex items-center gap-2 text-sm font-semibold">
+                                        <MessageSquare className="w-4 h-4" />
+                                        Message LinkedIn
+                                    </span>
+                                    <span className="text-[10px] font-normal leading-snug">
+                                        Message texte rédigé par IA, sans étape vidéo.
+                                    </span>
                                 </button>
                             </div>
                         </div>

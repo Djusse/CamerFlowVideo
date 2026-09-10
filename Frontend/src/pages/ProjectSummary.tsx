@@ -102,6 +102,24 @@ const ProjectSummary = () => {
         window.setTimeout(() => setCopied(false), 2000);
     };
 
+    /** Vrai lorsque le projet correspond à un message LinkedIn (et non une vidéo). */
+    const isLinkedInMessage = project?.publication_type === 'message_linkedin';
+
+    /**
+     * Indique si la valeur est une URL réellement cliquable (`http`/`https`).
+     * Le backend stocke parfois un identifiant brut (ex. `LINKEDIN_<uuid>`)
+     * plutôt qu'une URL : afficher un lien dans ce cas produirait un lien cassé.
+     */
+    const isClickableUrl = (value: string | null): value is string => {
+        if (!value) return false;
+        try {
+            const parsed = new URL(value);
+            return parsed.protocol === 'http:' || parsed.protocol === 'https:';
+        } catch {
+            return false;
+        }
+    };
+
     const getPlatformIcon = (platformName: string | null) => {
         if (!platformName) return <Share2 className="w-5 h-5" />;
         
@@ -165,12 +183,16 @@ const ProjectSummary = () => {
                             </div>
                             <div className="flex-1">
                                 <h2 className="text-lg font-bold text-green-900  mb-1">
-                                    Vidéo publiée avec succès !
+                                    {isLinkedInMessage
+                                        ? 'Message LinkedIn publié avec succès !'
+                                        : 'Vidéo publiée avec succès !'}
                                 </h2>
                                 <p className="text-sm text-green-700 ">
-                                    Votre contenu a été généré et publié sur {platform || 'la plateforme sélectionnée'}.
+                                    {isLinkedInMessage
+                                        ? `Votre message a été rédigé et publié sur ${platform || 'LinkedIn'}.`
+                                        : `Votre contenu a été généré et publié sur ${platform || 'la plateforme sélectionnée'}.`}
                                 </p>
-                                {publishedUrl && (
+                                {isClickableUrl(publishedUrl) && (
                                     <a
                                         href={publishedUrl}
                                         target="_blank"
@@ -296,15 +318,17 @@ const ProjectSummary = () => {
                             Retour au tableau de bord
                         </button>
                         
-                        <div className="flex items-center gap-3">
-                            <button
-                                onClick={() => navigate(`/projects/${projectId}/publication`)}
-                                className="flex items-center gap-2 px-6 py-3 bg-purple-600 hover:bg-purple-700 text-white rounded-xl transition-colors font-medium"
-                            >
-                                Voir les publications
-                                <ExternalLink className="w-4 h-4" />
-                            </button>
-                        </div>
+                        {!isLinkedInMessage && (
+                            <div className="flex items-center gap-3">
+                                <button
+                                    onClick={() => navigate(`/projects/${projectId}/publication`)}
+                                    className="flex items-center gap-2 px-6 py-3 bg-purple-600 hover:bg-purple-700 text-white rounded-xl transition-colors font-medium"
+                                >
+                                    Voir les publications
+                                    <ExternalLink className="w-4 h-4" />
+                                </button>
+                            </div>
+                        )}
                     </div>
                 </div>
             </main>

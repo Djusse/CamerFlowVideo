@@ -274,13 +274,29 @@ async def publish_video(
             raise HTTPException(status_code=400, detail="Vidéo pas encore générée")
         
         logging.info(f"✅ Vidéo URL: {video_version.video_url}")
-        
+
+        # Défense en profondeur : une date de planification déjà passée est
+        # neutralisée (publication immédiate) au lieu d'être transmise aux
+        # plateformes, où elle serait rejetée. La règle métier est simple :
+        # seule une date strictement future déclenche une planification.
+        scheduled_at = request.scheduled_at
+        if scheduled_at is not None:
+            reference = scheduled_at
+            if reference.tzinfo is None:
+                reference = reference.replace(tzinfo=timezone.utc)
+            if reference <= datetime.now(timezone.utc):
+                logger.info(
+                    "⏱️ scheduled_at déjà échu (%s) : bascule en publication immédiate",
+                    scheduled_at.isoformat(),
+                )
+                scheduled_at = None
+
         # Préparer les données de publication
         post_data = {
             "title": request.title,
             "description": request.description,
             "privacy_level": request.privacy_level,
-            "scheduled_at": request.scheduled_at,
+            "scheduled_at": scheduled_at,
             # Champs spécifiques TikTok
             "is_aigc": request.is_aigc,
             "source_mode": request.source_mode,
@@ -308,7 +324,7 @@ async def publish_video(
                 # Ne jamais rétrograder un projet déjà publié : une republication
                 # ou une planification ultérieure ne doit pas effacer cet état.
                 if project.status != WorkflowStatus.PUBLISHED:
-                    if request.scheduled_at:
+                    if scheduled_at:
                         project.status = WorkflowStatus.SCRIPT_VALIDATED
                     else:
                         project.status = WorkflowStatus.PUBLISHED

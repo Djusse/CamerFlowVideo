@@ -21,15 +21,29 @@ from app.models.prompt_template import PromptTemplate
 logger = logging.getLogger(__name__)
 
 # ---------------------------------------------------------------------------
-# Format de sortie commun aux templates vidéo (script + légende, sans storyboard)
+# Format de sortie commun aux templates vidéo (scènes découpées + légende)
 # ---------------------------------------------------------------------------
 
 _VIDEO_OUTPUT_FORMAT = """\
-Format de sortie obligatoire :
----SCRIPT---
-(script de voix-off narré uniquement, prêt pour le TTS — pas de didascalies)
----LEGENDE---
-(légende / caption pour {{plateforme}})
+Format de sortie obligatoire — un unique objet JSON, sans texte autour :
+{
+    "scenes": [
+        {
+            "index": 1,
+            "title": "titre court de la scène",
+            "narration": "voix-off narrée uniquement, prête pour le TTS — pas de didascalies",
+            "visual_description": "description de l'illustration ou de l'action à l'écran"
+        }
+    ],
+    "legende": "légende / caption pour {{plateforme}}"
+}
+
+Contraintes de découpage :
+- Découpe le script en plusieurs scènes successives (au minimum 2, davantage si la durée le permet) : chaque scène couvre une idée et correspond à un plan visuel distinct.
+- La somme des narrations couvre l'intégralité du message dans l'ordre : accroche, développement, appel à l'action.
+- Chaque scène est un objet complet avec ses quatre clés ``index``, ``title``, ``narration`` et ``visual_description``.
+- ``narration`` ne contient aucun marqueur technique (pas de ---SCRIPT---, pas de ---LEGENDE---, pas de didascalies).
+- ``legende`` est un texte unique destiné à la publication, distinct des narrations.
 """
 
 # ---------------------------------------------------------------------------

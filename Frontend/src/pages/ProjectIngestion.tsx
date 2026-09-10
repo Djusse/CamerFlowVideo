@@ -11,7 +11,6 @@ import Sidebar from '../components/dashboard/Sidebar';
 import { Upload, FileText, Trash2, Loader2, ArrowLeft, Sparkles, AlertCircle } from 'lucide-react';
 import { getProject } from '../api/projects';
 import { getProjectSources, deleteSourceDocument, uploadSourceFile } from '../api/sources';
-import { useTranslation } from '../context/LanguageContext';
 import { useProjectState, isNextButtonDisabled, getNextButtonTooltip } from '../hooks/useProjectState';
 
 interface SourceItem {
@@ -23,26 +22,22 @@ interface SourceItem {
     created_at?: string;
 }
 
-interface TermItem {
-    key: string;
-    label: string;
-    placeholder: string;
-    value: string;
-}
-
 const ProjectIngestion = () => {
     const { projectId } = useParams<{ projectId: string }>();
     const navigate = useNavigate();
-    const { t } = useTranslation();
     const [isSidebarCollapsed, setIsSidebarCollapsed] = useState(false);
     
     // Hook de gestion d'état global
     const { state: projectState, refresh: refreshProjectState } = useProjectState(projectId || '');
     
-    const [selectedPlatforms, setSelectedPlatforms] = useState<string[]>([]);
+    const [, setSelectedPlatforms] = useState<string[]>([]);
     const [duration, setDuration] = useState(8);
     const [projectName, setProjectName] = useState('');
     const [category, setCategory] = useState('Logiciel/SaaS');
+    // Type de contenu du projet : adapte les libellés d'étapes et masque les
+    // paramètres vidéo (durée cible) lorsqu'il s'agit d'un message LinkedIn.
+    const [publicationType, setPublicationType] = useState<'video' | 'message_linkedin'>('video');
+    const isLinkedInMessage = publicationType === 'message_linkedin';
     const [sources, setSources] = useState<SourceItem[]>([]);
     const [isLoadingSources, setIsLoadingSources] = useState(true);
     const [isUploading, setIsUploading] = useState(false);
@@ -63,7 +58,8 @@ const ProjectIngestion = () => {
             const project = await getProject(projectId || '');
             setProjectName(project.name);
             setSelectedPlatforms(project.platforms || []);
-            setDuration(project.duration_target_sec || 8);
+            setDuration((project as { duration_target_sec?: number }).duration_target_sec || 8);
+            setPublicationType(project.publication_type || 'video');
             
             // Cette page est également la cible du bouton « Précédent ».
             // Ne jamais rediriger automatiquement selon le statut : cela remonterait
@@ -116,7 +112,7 @@ const ProjectIngestion = () => {
 
     const handleDeleteSource = async (sourceId: string) => {
         try {
-            await deleteSourceDocument(projectId || '', sourceId);
+            await deleteSourceDocument(sourceId);
             await loadSources();
         } catch (error) {
             console.error('Erreur suppression:', error);
@@ -172,7 +168,7 @@ const ProjectIngestion = () => {
                                     {projectName || 'Chargement...'}
                                 </h1>
                                 <p className="text-gray-500 ">
-                                    Étape 1/5 : Ingestion des sources
+                                    {`Étape 1/${isLinkedInMessage ? 3 : 4} : Ingestion des sources`}
                                 </p>
                             </div>
                             <div className="flex items-center gap-2">
@@ -192,7 +188,7 @@ const ProjectIngestion = () => {
                                     title={nextButtonTooltip}
                                     className="flex items-center gap-2 px-6 py-3 bg-blue-600 hover:bg-blue-700 disabled:bg-gray-300 disabled:cursor-not-allowed text-white font-bold rounded-xl shadow-lg shadow-blue-500/20 transition-all hover:scale-[1.02] active:scale-[0.98] disabled:hover:scale-100 disabled:shadow-none"
                                 >
-                                    Étape suivante : Script
+                                    {isLinkedInMessage ? 'Étape suivante : Termes & Message' : 'Étape suivante : Script'}
                                     <ArrowLeft className="w-4 h-4 rotate-180" />
                                 </button>
                             </div>
@@ -209,7 +205,7 @@ const ProjectIngestion = () => {
                                         Aucune source ajoutée
                                     </p>
                                     <p className="text-xs text-amber-600  mt-1">
-                                        Veuillez uploader au moins un document (PDF, DOCX, PPTX) pour continuer vers l'étape Script.
+                                        Veuillez uploader au moins un document (PDF, DOCX, PPTX) pour continuer vers l'étape suivante.
                                     </p>
                                 </div>
                             </div>
@@ -237,19 +233,21 @@ const ProjectIngestion = () => {
                                 </select>
                             </div>
                             
-                            <div>
-                                <label className="block text-sm font-medium text-gray-700  mb-2">
-                                    Durée cible : {duration} sec
-                                </label>
-                                <input
-                                    type="range"
-                                    min="4"
-                                    max="60"
-                                    value={duration}
-                                    onChange={(e) => setDuration(parseInt(e.target.value))}
-                                    className="w-full"
-                                />
-                            </div>
+                            {!isLinkedInMessage && (
+                                <div>
+                                    <label className="block text-sm font-medium text-gray-700  mb-2">
+                                        Durée cible : {duration} sec
+                                    </label>
+                                    <input
+                                        type="range"
+                                        min="4"
+                                        max="60"
+                                        value={duration}
+                                        onChange={(e) => setDuration(parseInt(e.target.value))}
+                                        className="w-full"
+                                    />
+                                </div>
+                            )}
                         </div>
                     </div>
 
@@ -321,7 +319,9 @@ const ProjectIngestion = () => {
                                     Prêt pour l'étape suivante ?
                                 </h3>
                                 <p className="text-sm text-gray-500 ">
-                                    À l'étape Script, l'IA générera automatiquement votre script vidéo basé sur vos sources.
+                                    {isLinkedInMessage
+                                        ? "À l'étape suivante, vous validerez les termes marketing puis l'IA rédigera votre message LinkedIn à partir de vos sources."
+                                        : "À l'étape Script, l'IA générera automatiquement votre script vidéo basé sur vos sources."}
                                 </p>
                             </div>
                             <button
@@ -331,7 +331,7 @@ const ProjectIngestion = () => {
                                 className="flex items-center gap-2 px-6 py-3 bg-blue-600 hover:bg-blue-700 disabled:bg-gray-300 disabled:cursor-not-allowed text-white font-bold rounded-xl shadow-lg shadow-blue-500/20 transition-all hover:scale-[1.02] active:scale-[0.98] disabled:hover:scale-100 disabled:shadow-none"
                             >
                                 <Sparkles className="w-5 h-5" />
-                                Passer à l'étape Script
+                                {isLinkedInMessage ? "Passer à l'étape Termes & Message" : "Passer à l'étape Script"}
                             </button>
                         </div>
                     </div>

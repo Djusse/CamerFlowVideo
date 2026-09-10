@@ -8,6 +8,7 @@ Requirements: 8.1, 9.1, 9.2
 """
 
 import asyncio
+import json
 import sys
 import types
 import uuid
@@ -43,9 +44,27 @@ from app.services.excel_importer import ExcelRowV2
 from app.services.pipeline_orchestrator import (
     PipelineOrchestrator,
     extract_narration_text,
+    linkedin_public_url,
     normalize_generated_script,
     sanitize_narration_for_tts,
 )
+
+
+def test_linkedin_public_url_converts_urn_to_public_link():
+    """Un URN LinkedIn brut doit devenir une URL publique cliquable."""
+    assert (
+        linkedin_public_url("urn:li:share:7123456789")
+        == "https://www.linkedin.com/feed/update/urn:li:share:7123456789"
+    )
+    # Les identifiants internes non convertibles ne produisent aucun lien.
+    assert linkedin_public_url("LINKEDIN_d88c3867cd2a4ee0") == ""
+    assert linkedin_public_url("") == ""
+    assert linkedin_public_url(None) == ""
+    # Une URL déjà exploitable est conservée telle quelle.
+    assert (
+        linkedin_public_url("https://www.linkedin.com/feed/update/urn:li:share:1")
+        == "https://www.linkedin.com/feed/update/urn:li:share:1"
+    )
 
 
 def test_extract_narration_text_uses_validated_scene_narrations_only():
@@ -668,3 +687,94 @@ def test_video_pipeline_rejects_explicit_unvalidated_script_version():
     orchestrator._tts_service.synthesize.assert_not_awaited()
     orchestrator._ai_service.generate.assert_not_awaited()
     db.close()
+
+
+# ─── Test : persistance multi-scènes pour les vidéos générées via Excel ────────
+
+def test_video_pipeline_persists_multiple_scenes_from_excel_generation():
+    """
+    Non-régression : une vidéo Excel générée par IA doit être persistée avec
+    plusieurs scènes (et non une seule), afin que la page /summary affiche un
+    storyboard complet comme pour le mode manuel.
+
+    Validates: Requirements 9.1
+    """
+    db = Session()
+    batch_id = str(uuid.uuid4())
+    user_id = str(uuid.uuid4())
+    excel_row = make_excel_row()
+    pipeline_row = _create_db_fixtures(db, batch_id, user_id, [excel_row])[0]
+
+    project = Project(
+        id=str(uuid.uuid4()),
+        name="Projet Excel multi-scènes",
+        platforms=["TikTok"],
+        user_id=user_id,
+    )
+    db.add(project)
+    db.flush()
+    pipeline_row.project_id = project.id
+    db.commit()
+    excel_row.project_id = project.id
+
+    scenes_payload = json.dumps(
+        [
+            {"index": 1, "title": "Accroche", "narration": "Première scène."},
+            {"index": 2, "title": "Solution", "narration": "Deuxième scène."},
+            {"index": 3, "title": "CTA", "narration": "Troisième scène."},
+        ],
+        ensure_ascii=False,
+    )
+    ai = MagicMock()
+    ai.generate = AsyncMock(
+        return_value=GenerationResult(
+            publication_type="video",
+            provider_used="gemini",
+            script=scenes_payload,
+            legende="Légende de test",
+        )
+    )
+    orchestrator = make_orchestrator(ai_mock=ai)
+
+    asyncio.run(
+        orchestrator._run_video_pipeline(excel_row, pipeline_row.id, batch_id, db)
+    )
+
+    db.expire_all()
+    script_version = (
+        db.query(ScriptVersion)
+        .filter(ScriptVersion.project_id == project.id)
+        .order_by(ScriptVersion.version.desc())
+        .first()
+    )
+    assert script_version is not None, "Un ScriptVersion doit être persisté"
+    stored_scenes = json.loads(script_version.content)
+    assert len(stored_scenes) >= 2, (
+        f"Attendu plusieurs scènes pour une vidéo Excel, obtenu {len(stored_scenes)}"
+    )
+    assert [scene["narration"] for scene in stored_scenes] == [
+        "Première scène.",
+        "Deuxième scène.",
+        "Troisième scène.",
+    ]
+    # Le TTS ne reçoit que la narration concaténée.
+    assert (
+        orchestrator._tts_service.synthesize.await_args.kwargs["text"]
+        == "Première scène. Deuxième scène. Troisième scène."
+    )
+    db.close()
+
+
+def test_split_narration_into_scenes_avoids_single_scene():
+    """Le filet de sécurité découpe une narration continue en plusieurs scènes."""
+    from app.services.pipeline_orchestrator import _split_narration_into_scenes
+
+    narration = "Premier point important. Deuxième point détaillé. Troisième conclusion."
+    scenes = _split_narration_into_scenes(narration, title="Produit")
+
+    assert len(scenes) >= 2, "La narration doit être découpée en au moins 2 scènes"
+    assert " ".join(scene["narration"] for scene in scenes) == narration
+
+    # Une narration trop courte reste inchangée (aucun découpage artificiel).
+    assert _split_narration_into_scenes("Texte unique.") == []
+    assert _split_narration_into_scenes("") == []

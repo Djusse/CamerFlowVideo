@@ -11,7 +11,9 @@ En cas d'échec d'un provider, il bascule automatiquement au suivant sans
 propager l'exception vers l'appelant.
 
 La sortie du LLM est parsée selon le type de publication :
-  - "video"             → { "script": "...", "legende": "..." }
+  - "video"             → { "scenes": [...], "legende": "..." }  (scènes multiples)
+                          l'ancien format { "script": "...", "legende": "..." }
+                          reste accepté pour la rétro-compatibilité
   - "message_linkedin"  → { "message_linkedin": "..." }
 """
 
@@ -43,7 +45,8 @@ class GenerationResult:
     Résultat structuré de la génération de texte par l'AIServiceV2.
 
     Pour publication_type="video", les champs script et legende sont
-    renseignés. Pour publication_type="message_linkedin", seul
+    renseignés ; ``scenes`` contient le découpage en scènes lorsque le LLM
+    en a produit un. Pour publication_type="message_linkedin", seul
     message_linkedin est renseigné.
     """
     publication_type: str
@@ -51,6 +54,7 @@ class GenerationResult:
     script: Optional[str] = field(default=None)
     legende: Optional[str] = field(default=None)
     message_linkedin: Optional[str] = field(default=None)
+    scenes: Optional[list] = field(default=None)
 
 
 class AIServiceV2:
@@ -138,12 +142,20 @@ class AIServiceV2:
         )
 
         if publication_type == "video":
-            script, legende = self._parse_video_output(raw_text)
+            script, legende, scenes = self._parse_video_output(raw_text)
+            # Le pipeline Excel persiste le script sous forme de liste JSON de
+            # scènes. Lorsqu'un découpage est détecté, on sérialise donc les
+            # scènes dans ``script`` afin que ``normalize_generated_script``
+            # puisse les reconstruire (plusieurs scènes au lieu d'une seule).
+            script_payload = (
+                json.dumps(scenes, ensure_ascii=False) if scenes else script
+            )
             return GenerationResult(
                 publication_type=publication_type,
                 provider_used=provider_name,
-                script=script,
+                script=script_payload,
                 legende=legende,
+                scenes=scenes,
             )
         else:
             # message_linkedin ou tout autre type non-vidéo
@@ -209,39 +221,51 @@ class AIServiceV2:
     # Parsing de la sortie LLM
     # ------------------------------------------------------------------
 
-    def _parse_video_output(self, raw_text: str) -> Tuple[str, str]:
+    def _parse_video_output(
+        self, raw_text: str
+    ) -> Tuple[str, str, Optional[list]]:
         """
-        Parse la sortie brute du LLM pour en extraire script et légende.
+        Parse la sortie brute du LLM pour en extraire script, légende et scènes.
 
         Stratégies (dans l'ordre) :
-        1. Tentative de parsing JSON → {"script": "...", "legende": "..."}
-        2. Recherche des marqueurs textuels SCRIPT: / LEGENDE:
-        3. Fallback : texte complet comme script + légende auto-générée
+        1. JSON structuré : tableau ``scenes`` (nouveau format Excel) ou champs
+           ``script`` / ``legende`` (ancien format, toujours supporté).
+        2. Tableau JSON de scènes seul (sortie brute ``[{...}, {...}]``).
+        3. Recherche des marqueurs textuels SCRIPT: / LEGENDE:
+        4. Fallback : texte complet comme script + légende auto-générée
 
         Args:
             raw_text: Texte brut retourné par le LLM.
 
         Returns:
-            Tuple (script, legende), les deux toujours non-None.
+            Tuple (script, legende, scenes) : ``script`` et ``legende`` sont
+            toujours non-None ; ``scenes`` vaut ``None`` lorsque la sortie ne
+            contient pas de découpage exploitable.
         """
-        # Stratégie 1 : JSON
-        script, legende = self._try_parse_json_video(raw_text)
+        # Stratégies 1 et 2 : JSON (scènes et/ou script+légende)
+        script, legende, scenes = self._try_parse_json_video(raw_text)
+        if scenes:
+            return (
+                script,
+                legende or self._generate_short_legende(script),
+                scenes,
+            )
         if script is not None and legende is not None:
-            return script, legende
+            return script, legende, None
 
-        # Stratégie 2 : marqueurs textuels
+        # Stratégie 3 : marqueurs textuels
         script, legende = self._try_parse_markers_video(raw_text)
         if script is not None:
-            return script, legende or self._generate_short_legende(script)
+            return script, legende or self._generate_short_legende(script), None
 
-        # Stratégie 3 : fallback texte complet
+        # Stratégie 4 : fallback texte complet
         script = raw_text.strip()
         legende = self._generate_short_legende(script)
         logger.debug(
             "AIServiceV2 : parsing vidéo — aucune structure détectée, "
             "texte complet utilisé comme script."
         )
-        return script, legende
+        return script, legende, None
 
     def _parse_linkedin_output(self, raw_text: str) -> str:
         """
@@ -279,23 +303,129 @@ class AIServiceV2:
 
     def _try_parse_json_video(
         self, raw_text: str
-    ) -> Tuple[Optional[str], Optional[str]]:
+    ) -> Tuple[Optional[str], Optional[str], Optional[list]]:
         """
         Tente de parser le JSON pour un contenu vidéo.
 
+        Accepte trois formes :
+          - l'ancien format ``{"script": "...", "legende": "..."}`` ;
+          - le nouveau format ``{"scenes": [...], "legende": "..."}`` ;
+          - un tableau nu ``[{...}, {...}]`` (liste de scènes).
+
         Returns:
-            (script, legende) si le JSON est valide et contient les deux champs,
-            (None, None) sinon.
+            (script, legende, scenes). ``scenes`` vaut ``None`` lorsque aucun
+            découpage exploitable n'est présent.
         """
         try:
             data = json.loads(self._extract_json_block(raw_text))
-            script = data.get("script")
-            legende = data.get("legende") or data.get("légende")
-            if script and isinstance(script, str) and script.strip():
-                return script.strip(), (legende.strip() if legende else None)
-        except (json.JSONDecodeError, ValueError, AttributeError):
-            pass
-        return None, None
+        except (json.JSONDecodeError, ValueError, TypeError):
+            return None, None, None
+
+        # Tableau nu de scènes
+        if isinstance(data, list):
+            scenes = self._extract_video_scenes({"scenes": data})
+            if scenes:
+                return self._join_scene_narrations(scenes), None, scenes
+            return None, None, None
+
+        if not isinstance(data, dict):
+            return None, None, None
+
+        raw_legende = data.get("legende") or data.get("légende")
+        legende = (
+            raw_legende.strip()
+            if isinstance(raw_legende, str) and raw_legende.strip()
+            else None
+        )
+
+        # Nouveau format : découpage en scènes
+        scenes = self._extract_video_scenes(data)
+        if scenes:
+            raw_script = data.get("script")
+            script = (
+                raw_script.strip()
+                if isinstance(raw_script, str) and raw_script.strip()
+                else self._join_scene_narrations(scenes)
+            )
+            return script, legende, scenes
+
+        # Ancien format : script + légende
+        script = data.get("script")
+        if isinstance(script, str) and script.strip():
+            return script.strip(), legende, None
+
+        return None, None, None
+
+    @staticmethod
+    def _extract_video_scenes(data: object) -> Optional[list]:
+        """
+        Extrait un tableau de scènes exploitable d'un objet JSON.
+
+        Accepte les clés ``scenes``, ``scènes``, ``storyboard`` ou ``plan``.
+        Chaque scène doit porter une narration non vide (``narration``,
+        ``script``, ``texte`` ou ``text``).
+
+        Returns:
+            La liste des scènes nettoyées, ou ``None`` si aucune narration
+            exploitable n'est trouvée.
+        """
+        if not isinstance(data, dict):
+            return None
+
+        raw_scenes = (
+            data.get("scenes")
+            or data.get("scènes")
+            or data.get("storyboard")
+            or data.get("plan")
+        )
+        if not isinstance(raw_scenes, list):
+            return None
+
+        scenes: list = []
+        for position, item in enumerate(raw_scenes, start=1):
+            if isinstance(item, str):
+                narration = item.strip()
+                if not narration:
+                    continue
+                scenes.append({
+                    "index": position,
+                    "title": f"Scène {position}",
+                    "narration": narration,
+                })
+                continue
+
+            if not isinstance(item, dict):
+                continue
+
+            narration = (
+                item.get("narration")
+                or item.get("script")
+                or item.get("texte")
+                or item.get("text")
+            )
+            if not isinstance(narration, str) or not narration.strip():
+                continue
+
+            scene = {
+                "index": item.get("index", position),
+                "title": item.get("title") or f"Scène {position}",
+                "narration": narration.strip(),
+            }
+            visual = item.get("visual_description") or item.get("description")
+            if isinstance(visual, str) and visual.strip():
+                scene["visual_description"] = visual.strip()
+            scenes.append(scene)
+
+        return scenes or None
+
+    @staticmethod
+    def _join_scene_narrations(scenes: list) -> str:
+        """Concatène les narrations de scènes en un script continu."""
+        return " ".join(
+            scene["narration"].strip()
+            for scene in scenes
+            if isinstance(scene, dict) and scene.get("narration")
+        ).strip()
 
     def _try_parse_markers_video(
         self, raw_text: str
@@ -356,6 +486,9 @@ class AIServiceV2:
         Extrait le premier bloc JSON d'une chaîne, même s'il est entouré de
         texte (ex : encadrement markdown ```json ... ```).
 
+        Supporte les objets ``{...}`` et les tableaux ``[...]`` : le nouveau
+        format vidéo peut être un tableau nu de scènes.
+
         Args:
             text: Texte brut potentiellement contenant un bloc JSON.
 
@@ -363,14 +496,28 @@ class AIServiceV2:
             Le bloc JSON extrait ou le texte original si aucun bloc n'est trouvé.
         """
         # Cherche un bloc markdown ```json ... ``` ou ``` ... ```
-        md_match = re.search(r"```(?:json)?\s*(\{.*?\})\s*```", text, re.DOTALL)
+        md_match = re.search(
+            r"```(?:json)?\s*([\[{].*?[\]}])\s*```", text, re.DOTALL
+        )
         if md_match:
             return md_match.group(1)
+
+        # Un tableau JSON (liste de scènes) placé en tête de réponse.
+        stripped = text.lstrip()
+        if stripped.startswith("["):
+            array_match = re.search(r"\[.*\]", text, re.DOTALL)
+            if array_match:
+                return array_match.group(0)
 
         # Cherche le premier { ... } dans le texte
         brace_match = re.search(r"\{.*\}", text, re.DOTALL)
         if brace_match:
             return brace_match.group(0)
+
+        # Dernier recours : un éventuel tableau JSON plus loin dans le texte.
+        array_match = re.search(r"\[.*\]", text, re.DOTALL)
+        if array_match:
+            return array_match.group(0)
 
         return text
 

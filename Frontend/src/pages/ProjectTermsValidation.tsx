@@ -285,7 +285,9 @@ const ProjectTermsValidation = () => {
                                     {projectName}
                                 </h1>
                                 <p className="text-gray-500 ">
-                                    Étape 2/5 : Validation des termes marketing
+                                    {publicationType === 'message_linkedin'
+                                        ? 'Étape 2/3 : Termes & Message LinkedIn'
+                                        : 'Étape 2/5 : Validation des termes marketing'}
                                 </p>
                             </div>
                             <div className="flex items-center gap-2">
@@ -309,7 +311,8 @@ const ProjectTermsValidation = () => {
                         </div>
                     </div>
 
-                    {/* Progress Indicator */}
+                    {/* Progress Indicator — les étapes dépendent du type de contenu.
+                        Un message LinkedIn n'a ni script narré ni étape vidéo. */}
                     <div className="bg-white  rounded-2xl border border-gray-100  p-4 mb-6">
                         <div className="flex items-center gap-4">
                             <div className="flex items-center gap-2">
@@ -323,29 +326,45 @@ const ProjectTermsValidation = () => {
                                 <div className="w-8 h-8 bg-blue-100  rounded-full flex items-center justify-center">
                                     <Sparkles className="w-4 h-4 text-blue-600 " />
                                 </div>
-                                <span className="text-sm font-medium text-gray-900 ">Termes</span>
+                                <span className="text-sm font-medium text-gray-900 ">
+                                    {publicationType === 'message_linkedin' ? 'Termes & Message' : 'Termes'}
+                                </span>
                             </div>
-                            <div className="h-px flex-1 bg-gray-200 "></div>
-                            <div className="flex items-center gap-2 opacity-50">
-                                <div className="w-8 h-8 bg-gray-100  rounded-full flex items-center justify-center">
-                                    <span className="text-xs text-gray-500">3</span>
-                                </div>
-                                <span className="text-sm text-gray-500">Script</span>
-                            </div>
-                            <div className="h-px flex-1 bg-gray-200 "></div>
-                            <div className="flex items-center gap-2 opacity-50">
-                                <div className="w-8 h-8 bg-gray-100  rounded-full flex items-center justify-center">
-                                    <span className="text-xs text-gray-500">4</span>
-                                </div>
-                                <span className="text-sm text-gray-500">Vidéo</span>
-                            </div>
-                            <div className="h-px flex-1 bg-gray-200 "></div>
-                            <div className="flex items-center gap-2 opacity-50">
-                                <div className="w-8 h-8 bg-gray-100  rounded-full flex items-center justify-center">
-                                    <span className="text-xs text-gray-500">5</span>
-                                </div>
-                                <span className="text-sm text-gray-500">Publication</span>
-                            </div>
+                            {publicationType === 'message_linkedin' ? (
+                                <>
+                                    <div className="h-px flex-1 bg-gray-200 "></div>
+                                    <div className="flex items-center gap-2 opacity-50">
+                                        <div className="w-8 h-8 bg-gray-100  rounded-full flex items-center justify-center">
+                                            <span className="text-xs text-gray-500">3</span>
+                                        </div>
+                                        <span className="text-sm text-gray-500">Publication</span>
+                                    </div>
+                                </>
+                            ) : (
+                                <>
+                                    <div className="h-px flex-1 bg-gray-200 "></div>
+                                    <div className="flex items-center gap-2 opacity-50">
+                                        <div className="w-8 h-8 bg-gray-100  rounded-full flex items-center justify-center">
+                                            <span className="text-xs text-gray-500">3</span>
+                                        </div>
+                                        <span className="text-sm text-gray-500">Script</span>
+                                    </div>
+                                    <div className="h-px flex-1 bg-gray-200 "></div>
+                                    <div className="flex items-center gap-2 opacity-50">
+                                        <div className="w-8 h-8 bg-gray-100  rounded-full flex items-center justify-center">
+                                            <span className="text-xs text-gray-500">4</span>
+                                        </div>
+                                        <span className="text-sm text-gray-500">Vidéo</span>
+                                    </div>
+                                    <div className="h-px flex-1 bg-gray-200 "></div>
+                                    <div className="flex items-center gap-2 opacity-50">
+                                        <div className="w-8 h-8 bg-gray-100  rounded-full flex items-center justify-center">
+                                            <span className="text-xs text-gray-500">5</span>
+                                        </div>
+                                        <span className="text-sm text-gray-500">Publication</span>
+                                    </div>
+                                </>
+                            )}
                         </div>
                     </div>
 
@@ -382,7 +401,11 @@ const ProjectTermsValidation = () => {
                                     <h2 className="text-2xl font-bold text-gray-900 ">
                                         Termes Obligatoires
                                     </h2>
-                                    <span className="text-xs text-gray-500">(Requis pour la structure du script)</span>
+                                    <span className="text-xs text-gray-500">
+                                        {publicationType === 'message_linkedin'
+                                            ? '(Requis pour la structure du message)'
+                                            : '(Requis pour la structure du script)'}
+                                    </span>
                                 </div>
                                 
                                 <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
@@ -431,7 +454,11 @@ const ProjectTermsValidation = () => {
                                         <h2 className="text-2xl font-bold text-gray-900 ">
                                             Termes Optionnels
                                         </h2>
-                                        <span className="text-xs text-gray-500">(Enrichissent le script)</span>
+                                        <span className="text-xs text-gray-500">
+                                            {publicationType === 'message_linkedin'
+                                                ? '(Enrichissent le message)'
+                                                : '(Enrichissent le script)'}
+                                        </span>
                                     </div>
                                     
                                     <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
@@ -457,7 +484,9 @@ const ProjectTermsValidation = () => {
                             <div className="bg-white  rounded-2xl border-2 border-gray-200  p-6 shadow-xl mt-8">
                                 <div className="flex items-center justify-between">
                                     <p className="text-sm text-gray-600 ">
-                                        Vérifiez et modifiez les termes avant de générer le script
+                                        {publicationType === 'message_linkedin'
+                                            ? 'Vérifiez et modifiez les termes avant de rédiger le message'
+                                            : 'Vérifiez et modifiez les termes avant de générer le script'}
                                     </p>
                                     
                                     <button
@@ -473,7 +502,11 @@ const ProjectTermsValidation = () => {
                                         ) : (
                                             <>
                                                 <Zap className="w-6 h-6" />
-                                                <span>Valider & Générer le Script</span>
+                                                <span>
+                                                    {publicationType === 'message_linkedin'
+                                                        ? 'Valider & Rédiger le Message'
+                                                        : 'Valider & Générer le Script'}
+                                                </span>
                                             </>
                                         )}
                                     </button>

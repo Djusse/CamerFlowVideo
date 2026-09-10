@@ -24,6 +24,7 @@ import logging
 import uuid
 from datetime import datetime
 from typing import TYPE_CHECKING, Optional
+from zoneinfo import ZoneInfo
 
 from sqlalchemy import and_, or_
 
@@ -167,6 +168,48 @@ def extract_narration_text(script_content: str) -> str:
     return sanitize_narration_for_tts(str(script_content))
 
 
+def _split_narration_into_scenes(narration: str, title: str = "Vidéo") -> list[dict]:
+    """Découpe une narration continue en plusieurs scènes persistables.
+
+    Filet de sécurité pour les sorties IA qui ne respectent pas le format JSON
+    de scènes : sans ce découpage, une vidéo Excel générée par IA ne
+    contiendrait qu'une seule scène. Le texte est réparti par phrases, en
+    regroupant les fragments courts pour obtenir des scènes lisibles.
+    """
+    text = sanitize_narration_for_tts(narration or "").strip()
+    if not text:
+        return []
+
+    fragments = [
+        fragment.strip()
+        for fragment in _re.split(r"(?<=[.!?…])\s+", text)
+        if fragment and fragment.strip()
+    ]
+    if len(fragments) <= 1:
+        return []
+
+    # Regroupe les phrases pour viser au moins 2 scènes équilibrées.
+    target_scenes = max(2, min(round(len(fragments) / 2), 10))
+    chunk_size = max(1, -(-len(fragments) // target_scenes))
+    groups = [
+        fragments[i:i + chunk_size]
+        for i in range(0, len(fragments), chunk_size)
+    ]
+
+    return [
+        {
+            "id": str(uuid.uuid4()),
+            "index": position,
+            "title": f"{title} — Scène {position}",
+            "narration": " ".join(group),
+            "visual_description": "",
+            "is_dirty": False,
+        }
+        for position, group in enumerate(groups, start=1)
+        if group
+    ]
+
+
 def normalize_generated_script(script_content: str, title: str = "Vidéo") -> tuple[str, list[dict]]:
     """Normalise une sortie IA en narration TTS et scènes persistables."""
     if not script_content:
@@ -218,10 +261,56 @@ def utc_now() -> datetime:
     return datetime.utcnow()
 
 
+def app_now() -> datetime:
+    """Horloge applicative : heure locale naïve de ``APP_TIMEZONE``.
+
+    Les dates du Pipeline V2 sont persistées en heure locale applicative naïve
+    (cf. ``_to_naive_app_datetime`` côté endpoints). La décision de
+    planification doit donc utiliser la même référence temporelle que les
+    données stockées, sous peine de fausser le calcul près de l'instant présent.
+    """
+    return datetime.now(ZoneInfo(settings.APP_TIMEZONE)).replace(tzinfo=None)
+
+
+def _as_naive_app_datetime(value: datetime) -> datetime:
+    """Normalise une date en heure locale applicative naïve.
+
+    Les dates conscientes du fuseau (aware) sont ramenées dans ``APP_TIMEZONE``;
+    les dates naïves sont considérées comme déjà exprimées dans ce fuseau.
+    """
+    if value.tzinfo is None:
+        return value
+    return value.astimezone(ZoneInfo(settings.APP_TIMEZONE)).replace(tzinfo=None)
+
+
+# Un ``external_id`` LinkedIn peut être soit une URL déjà exploitable, soit un
+# URN brut (``urn:li:share:…``). Seules les valeurs convertibles en URL publique
+# sont stockées dans ``published_url`` afin de ne jamais exposer un lien cassé.
+_URL_RE = _re.compile(r"^https?://", _re.IGNORECASE)
+_LINKEDIN_URN_RE = _re.compile(r"urn:li:(?:share|ugcPost|activity|update):[A-Za-z0-9_\-]+")
+
+
+def linkedin_public_url(external_id: Optional[str]) -> str:
+    """Convertit un identifiant LinkedIn en URL publique cliquable.
+
+    Retourne une chaîne vide lorsque la valeur n'est pas convertible (afin
+    d'éviter un lien invalide côté frontend).
+    """
+    value = (external_id or "").strip()
+    if not value:
+        return ""
+    if _URL_RE.match(value):
+        return value
+    urn_match = _LINKEDIN_URN_RE.search(value)
+    if urn_match:
+        return f"https://www.linkedin.com/feed/update/{urn_match.group(0)}"
+    return ""
+
+
 def is_future_publication(date_publication: datetime, *, now: Optional[datetime] = None) -> bool:
     """Retourne True si la date de publication est strictement dans le futur."""
-    reference = now if now is not None else utc_now()
-    return date_publication > reference
+    reference = now if now is not None else app_now()
+    return _as_naive_app_datetime(date_publication) > _as_naive_app_datetime(reference)
 
 
 class PipelineOrchestrator:
@@ -581,7 +670,7 @@ class PipelineOrchestrator:
         """
         from app.services.excel_importer import deserialize_excel_row
 
-        now = utc_now()
+        now = app_now()
         due_rows: list[PipelineRow] = (
             db.query(PipelineRow)
             .filter(
@@ -1017,10 +1106,24 @@ class PipelineOrchestrator:
                 "=" * 80
             )
             generation = await self._ai_service.generate(prompt, "video")
+            _scene_title = (excel_row.nom_produit or excel_row.id_video or "Vidéo")
             script, generated_scenes = normalize_generated_script(
                 generation.script or "",
-                title=(excel_row.nom_produit or excel_row.id_video or "Vidéo"),
+                title=_scene_title,
             )
+            # Le parser vidéo peut exposer directement le tableau de scènes
+            # (nouveau format JSON des templates Excel). On le reconstruit si
+            # l'analyse du champ ``script`` n'a pas su le retrouver.
+            direct_scenes = getattr(generation, "scenes", None)
+            if not generated_scenes and isinstance(direct_scenes, list) and direct_scenes:
+                script, generated_scenes = normalize_generated_script(
+                    json.dumps({"scenes": direct_scenes}, ensure_ascii=False),
+                    title=_scene_title,
+                )
+            # Dernier filet de sécurité : une narration continue est découpée
+            # afin de ne jamais persister une vidéo Excel mono-scène.
+            if not generated_scenes and script:
+                generated_scenes = _split_narration_into_scenes(script, _scene_title)
             legende = generation.legende or ""
             _log_step("SCRIPT_RETRIEVAL", {
                 "status": "ok",
@@ -1458,7 +1561,7 @@ class PipelineOrchestrator:
             platform=PlatformEnum.LINKEDIN,
         )
 
-        published_url: str = publish_result.get("external_id", "")
+        published_url: str = linkedin_public_url(publish_result.get("external_id"))
         _log_step("PUBLISHING", {
             "status": "ok",
             "platform": "LinkedIn",

@@ -333,8 +333,8 @@ def test_migrate_seeds_preserves_user_modified_body(db, service):
     assert refreshed.default_body != custom_body, (
         "default_body doit être mis à jour vers le nouveau seed"
     )
-    assert "---SCRIPT---" in refreshed.default_body, (
-        "default_body doit contenir le nouveau format script+légende"
+    assert "\"scenes\"" in refreshed.default_body, (
+        "default_body doit contenir le nouveau format JSON de scènes"
     )
 
 
@@ -351,7 +351,7 @@ def test_migrate_seeds_updates_unmodified_body(db, service):
     service.migrate_seeds(db)
     refreshed = service.get_by_id(db, template.id)
 
-    assert refreshed.default_body != old_default or "---SCRIPT---" in refreshed.body
+    assert "\"scenes\"" in refreshed.body
     assert refreshed.body == refreshed.default_body
 
 

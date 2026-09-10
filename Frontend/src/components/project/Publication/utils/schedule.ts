@@ -3,22 +3,34 @@
  *
  * Source unique de vérité pour les contraintes temporelles : l'interface
  * affiche ces règles et `validateSchedule()` les applique avant l'envoi.
- * Les contraintes YouTube (publication programmée nécessitant au minimum
- * deux heures de marge) sont centralisées ici pour éviter toute divergence.
+ *
+ * Règle métier unique : une publication est **planifiée** si et seulement si
+ * la date/heure choisie est strictement supérieure à l'instant présent. Dans le
+ * cas contraire, elle est publiée **immédiatement**, sans erreur ni blocage.
+ * Aucune marge minimale (ex. 2 h YouTube) n'est imposée.
  */
-
-/** Marge minimale imposée par l'API YouTube pour une publication programmée. */
-export const YOUTUBE_MIN_LEAD_MS = 2 * 60 * 60 * 1000;
 
 export type ScheduleMode = 'NOW' | 'LATER';
 
 export interface ScheduleValidation {
     valid: boolean;
-    /** Message d'erreur à afficher, le cas échéant. */
+    /** Message d'information (et non d'erreur) affiché le cas échéant. */
     error?: string;
     /** Date ISO calculée lorsque la planification est valide. */
     scheduledAt?: string;
+    /**
+     * Vrai lorsque la date saisie est déjà échue : la publication doit alors
+     * être traitée comme immédiate (aucun `scheduledAt` transmis).
+     */
+    immediate?: boolean;
 }
+
+/** Retourne aujourd'hui à minuit (heure locale). */
+export const todayMidnight = (now: Date = new Date()): Date => {
+    const today = new Date(now);
+    today.setHours(0, 0, 0, 0);
+    return today;
+};
 
 /** Retourne la date de demain à minuit (heure locale). */
 export const tomorrowMidnight = (now: Date = new Date()): Date => {
@@ -39,9 +51,11 @@ export const toDateInputValue = (date: Date): string => {
 /**
  * Valide une planification et renvoie la date ISO correspondante.
  *
- * Une seule règle est appliquée : la publication doit être prévue au moins
- * deux heures à l'avance (contrainte YouTube). La date minimale proposée dans
- * l'interface est volontairement le lendemain pour une meilleure délivrabilité.
+ * - mode `NOW` → publication immédiate ;
+ * - date/heure manquante → invalide (l'utilisateur doit choisir un créneau) ;
+ * - date strictement future → planifiée, `scheduledAt` renseigné ;
+ * - date passée ou présente → publication immédiate (`immediate: true`), sans
+ *   erreur : le backend neutralisera de toute façon toute date échue.
  */
 export const validateSchedule = (
     mode: ScheduleMode,
@@ -63,13 +77,11 @@ export const validateSchedule = (
     }
 
     if (scheduled.getTime() <= now.getTime()) {
-        return { valid: false, error: 'La date de publication doit être dans le futur.' };
-    }
-
-    if (scheduled.getTime() - now.getTime() < YOUTUBE_MIN_LEAD_MS) {
+        // Règle métier : une date déjà passée = publication immédiate.
         return {
-            valid: false,
-            error: 'La publication doit être planifiée au moins 2 heures à l\'avance (contrainte YouTube).',
+            valid: true,
+            immediate: true,
+            error: 'Date déjà passée : la publication sera immédiate.',
         };
     }
 

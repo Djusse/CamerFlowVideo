@@ -33,6 +33,7 @@ import { getPlatformLimit } from './utils/platformLimits';
 import {
     formatSchedule,
     toDateInputValue,
+    todayMidnight,
     tomorrowMidnight,
     validateSchedule,
     type ScheduleMode,
@@ -100,13 +101,17 @@ const PublicationManager: React.FC<PublicationManagerProps> = ({
         [scheduleMode, scheduledDate, scheduledTime],
     );
 
+    // Une date échue est traitée comme une publication immédiate : le libellé
+    // et l'envoi doivent refléter cette bascule, sans bloquer l'utilisateur.
+    const isImmediate = scheduleMode === 'NOW' || scheduleValidation.immediate === true;
+
     const scheduleLabel = useMemo(() => {
-        if (scheduleMode === 'NOW') return 'Publication immédiate';
+        if (isImmediate) return 'Publication immédiate';
         if (scheduleValidation.scheduledAt) {
             return formatSchedule(scheduleValidation.scheduledAt);
         }
         return `${scheduledDate} à ${scheduledTime}`;
-    }, [scheduleMode, scheduleValidation.scheduledAt, scheduledDate, scheduledTime]);
+    }, [isImmediate, scheduleValidation.scheduledAt, scheduledDate, scheduledTime]);
 
     // Synchronise le mode de publication avec le type réel du projet.
     useEffect(() => {
@@ -164,14 +169,15 @@ const PublicationManager: React.FC<PublicationManagerProps> = ({
         reset();
 
         const description = [draft.caption, draft.hashtags].filter(Boolean).join('\n\n');
+        // Une date échue est envoyée en mode NOW : aucune date n'est transmise.
         const request: PublishVideoRequest = {
             video_version_id: draft.videoVersionId,
             platforms: enabledPlatforms.map((platform) => platform.id),
             title: draft.title || draft.caption || 'Vidéo générée par CamerFlowVideo',
             description,
             privacy_level: 'public',
-            schedule_mode: scheduleMode === 'LATER' ? 'LATER' : 'NOW',
-            ...(scheduleMode === 'LATER' && scheduleValidation.scheduledAt
+            schedule_mode: isImmediate ? 'NOW' : 'LATER',
+            ...(!isImmediate && scheduleValidation.scheduledAt
                 ? { scheduled_at: scheduleValidation.scheduledAt }
                 : {}),
         };
@@ -179,15 +185,15 @@ const PublicationManager: React.FC<PublicationManagerProps> = ({
         const response = await publish(request);
         if (response?.success) {
             showToast(
-                scheduleMode === 'LATER'
-                    ? `Publication planifiée sur ${enabledPlatforms.length} réseau(x).`
-                    : `Publication lancée sur ${enabledPlatforms.length} réseau(x).`,
+                isImmediate
+                    ? `Publication lancée sur ${enabledPlatforms.length} réseau(x).`
+                    : `Publication planifiée sur ${enabledPlatforms.length} réseau(x).`,
                 'success',
             );
             // Rafraîchit l'historique pour refléter immédiatement la publication.
             void draft.refresh();
         }
-    }, [draft, enabledPlatforms, scheduleMode, scheduleValidation, publish, reset, showToast]);
+    }, [draft, enabledPlatforms, scheduleMode, scheduleValidation, isImmediate, publish, reset, showToast]);
 
     const missingVideo = !draft.videoVersionId;
     const disablePrimary =
@@ -273,7 +279,7 @@ const PublicationManager: React.FC<PublicationManagerProps> = ({
                                 time={scheduledTime}
                                 onDateChange={setScheduledDate}
                                 onTimeChange={setScheduledTime}
-                                minDate={toDateInputValue(tomorrowMidnight())}
+                                minDate={toDateInputValue(todayMidnight())}
                                 validation={scheduleValidation}
                                 disabled={isPublishing}
                             />
@@ -296,7 +302,7 @@ const PublicationManager: React.FC<PublicationManagerProps> = ({
                     {result && result.success && (
                         <PublicationResult
                             result={result}
-                            isScheduled={scheduleMode === 'LATER'}
+                            isScheduled={!isImmediate}
                             scheduleLabel={scheduleLabel}
                         />
                     )}
@@ -345,7 +351,7 @@ const PublicationManager: React.FC<PublicationManagerProps> = ({
                 <PublicationFooter
                     selectedCount={enabledPlatforms.length}
                     isPublishing={isPublishing}
-                    isScheduled={scheduleMode === 'LATER'}
+                    isScheduled={!isImmediate}
                     missingVideo={missingVideo}
                     disablePrimary={disablePrimary}
                     onCancel={() => navigate(`/projects/${projectId}`)}
