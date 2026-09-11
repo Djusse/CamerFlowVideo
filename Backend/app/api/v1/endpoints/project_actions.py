@@ -34,11 +34,14 @@ def duplicate_project(
     if original_project.user_id != current_user.id:
         raise HTTPException(status_code=403, detail="Vous n'avez pas le droit de copier ce projet.")
     
-    # Préparation du nouveau projet (nom par défaut ou fourni)
+    # Préparation du nouveau projet (nom par défaut ou fourni).
+    # Un projet ne cible qu'une seule plateforme : on ne reprend donc que la
+    # première plateforme pour rester conforme au schéma ProjectCreate.
     new_name = data.get("name", f"{original_project.name} (copie)")
+    target_platforms = list(original_project.platforms or ["LINKEDIN"])[:1]
     project_create = ProjectCreate(
         name=new_name,
-        platforms=original_project.platforms
+        platforms=target_platforms
     )
     
     # Persistance du doublon

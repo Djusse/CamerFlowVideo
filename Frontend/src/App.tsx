@@ -33,7 +33,7 @@ import './App.css';
 
 // Import des pages principales
 import Dashboard from './pages/Dashboard';
-import Logs from './pages/Logs';
+import VideoMonitor from './pages/VideoMonitor';
 import Settings from './pages/Settings';
 import SocialMedia from './pages/SocialMedia';
 import ProjectWorkspace from './pages/ProjectWorkspace';
@@ -106,7 +106,7 @@ function App() {
               <Route element={<ProtectedRoute />}>
                 {/* Tableau de bord et pages principales */}
                 <Route path="/dashboard" element={<Dashboard />} />
-                <Route path="/logs" element={<Logs />} />
+                <Route path="/video-monitor" element={<VideoMonitor />} />
                 <Route path="/social" element={<SocialMedia />} />
                 <Route path="/settings" element={<Settings />} />
                 <Route path="/templates" element={<TemplatesPage />} />

@@ -31,6 +31,12 @@ from sqlalchemy import and_, or_
 from app.core.config import settings
 from app.models.pipeline import PipelineBatch, PipelineRow, PipelineStatus
 from app.services.excel_importer import ExcelImporter, ExcelRowV2, serialize_excel_row
+from app.services.video_script import (
+    fallback_legende,
+    hashtags_from_terms,
+    legende_caption_from_terms,
+    merge_caption_hashtags,
+)
 
 if TYPE_CHECKING:
     from sqlalchemy.orm import Session
@@ -432,6 +438,35 @@ class PipelineOrchestrator:
                 f"Erreurs lors de l'import du fichier Excel : {result.errors}"
             )
 
+        from app.models.project import Project
+
+        # Sécurité d'intégrité : un project_id fourni dans l'Excel mais absent de
+        # la table `projects` ferait échouer l'insertion des PipelineRow sur la
+        # contrainte de clé étrangère (500). On neutralise ces identifiants
+        # orphelins afin de laisser la pipeline autonome créer le projet.
+        supplied_project_ids = {
+            row.project_id.strip()
+            for row in result.valid_rows
+            if row.project_id and row.project_id.strip()
+        }
+        if supplied_project_ids:
+            existing_project_ids = {
+                pid
+                for (pid,) in db.query(Project.id)
+                .filter(Project.id.in_(supplied_project_ids))
+                .all()
+            }
+            missing_project_ids = supplied_project_ids - existing_project_ids
+            if missing_project_ids:
+                logger.warning(
+                    "PipelineOrchestrator.run_batch : project_id introuvable(s) "
+                    "ignoré(s) — %s (la pipeline créera automatiquement le projet)",
+                    sorted(missing_project_ids),
+                )
+                for row in result.valid_rows:
+                    if row.project_id and row.project_id.strip() in missing_project_ids:
+                        row.project_id = None
+
         # Les écrans du workflow manuel peuvent être remontés plusieurs fois
         # (retour arrière, remount React, double clic). Une ligne déjà liée au
         # même projet est donc la source de vérité : on réutilise son batch au
@@ -824,6 +859,41 @@ class PipelineOrchestrator:
                 except Exception:
                     pass
 
+    async def _generate_legende_fallback(self, script: str) -> str:
+        """Fournit toujours une légende de publication non vide.
+
+        La légende est le message publié avec le post : elle doit être générée
+        par l'IA à partir de la narration validée. Si aucun provider n'est
+        disponible ou si la sortie est inexploitable, un extrait déterministe
+        de la narration sert de dernier recours afin de ne jamais publier sans
+        légende.
+
+        Args:
+            script: Narration validée de la vidéo.
+
+        Returns:
+            Une légende non vide, ou ``""`` si la narration elle-même est vide.
+        """
+        narration = (script or "").strip()
+        if not narration:
+            return ""
+
+        generate_legende = getattr(self._ai_service, "generate_legende", None)
+        if callable(generate_legende):
+            try:
+                candidate = await generate_legende(narration)
+            except Exception:
+                logger.warning(
+                    "_generate_legende_fallback : échec de la génération IA de "
+                    "la légende, repli déterministe utilisé.",
+                    exc_info=True,
+                )
+            else:
+                if isinstance(candidate, str) and candidate.strip():
+                    return candidate.strip()
+
+        return fallback_legende(narration)
+
     async def _run_video_pipeline(
         self,
         excel_row: "ExcelRowV2",
@@ -997,6 +1067,9 @@ class PipelineOrchestrator:
         script_version = None
         script = ""
         legende = ""
+        # Hashtags validés à concaténer à la légende finale (jamais confondus
+        # avec le CTA, qui n'est jamais publié comme légende).
+        validated_hashtags = ""
         requested_version_id = (getattr(excel_row, "script_version_id", None) or "").strip()
         logger.info(
             "_run_video_pipeline : script selection — project_id=%s requested_version_id=%s",
@@ -1071,7 +1144,11 @@ class PipelineOrchestrator:
                 "content_length": len(script_version.content),
             })
             
-            # Récupérer la légende depuis generation_params.extracted_terms
+            # Récupérer la légende depuis generation_params.extracted_terms.
+            # La légende est le message publié avec le post : elle provient de
+            # l'IA (champ ``legende``/``caption`` des termes validés). Le CTA
+            # n'est jamais utilisé comme légende ; les hashtags sont conservés
+            # à part pour être ajoutés en fin de légende.
             if pipeline_row.project_id:
                 gen_params = db.query(GenerationParams).filter(
                     GenerationParams.project_id == pipeline_row.project_id
@@ -1079,10 +1156,14 @@ class PipelineOrchestrator:
                 
                 if gen_params and gen_params.extracted_terms:
                     terms = gen_params.extracted_terms
-                    hashtags = terms.get("hashtags_suggeres", "") or terms.get("hashtags", "")
-                    cta = terms.get("appel_action", "") or terms.get("cta", "")
-                    legende = f"{cta}\n\n{hashtags}" if cta and hashtags else (cta or hashtags or "")
-                    logger.info("✅ Légende construite depuis termes validés")
+                    legende = legende_caption_from_terms(terms)
+                    validated_hashtags = hashtags_from_terms(terms)
+                    logger.info(
+                        "✅ Légende IA récupérée depuis les termes validés "
+                        "(length=%d, hashtags=%s)",
+                        len(legende),
+                        bool(validated_hashtags),
+                    )
         elif requested_version_id:
             raise ValueError(f"La version de script demandée ne contient aucune narration : {requested_version_id}")
         else:
@@ -1135,6 +1216,17 @@ class PipelineOrchestrator:
                 len(script.split()),
             )
         
+        # La légende est obligatoire : elle accompagne toujours la publication.
+        # Si l'IA n'en a pas fourni (script validé sans légende validée), on en
+        # demande une à partir de la narration ; en dernier recours, un extrait
+        # déterministe évite toute légende vide.
+        if not legende:
+            legende = await self._generate_legende_fallback(script)
+
+        # Les hashtags validés restent séparés de la légende IA jusqu'à
+        # l'assemblage final.
+        legende = merge_caption_hashtags(legende, validated_hashtags)
+
         # Stocker le script et la légende dans pipeline_row pour accès ultérieur
         if pipeline_row:
             pipeline_row.script = script
@@ -1338,7 +1430,11 @@ class PipelineOrchestrator:
             video_title, excel_row.plateforme_cible
         )
 
-        video_url: str = self._video_composer.compose(
+        # VideoComposer réalise du téléchargement, du rendu MoviePy/FFmpeg et
+        # un upload de manière synchrone.  L'exécuter directement ici bloquerait
+        # le thread asyncio et donc les autres requêtes HTTP/SSE.
+        video_url: str = await asyncio.to_thread(
+            self._video_composer.compose,
             params=composition_params,
             batch_id=batch_id,
             row_id=row_id,
@@ -1374,7 +1470,10 @@ class PipelineOrchestrator:
         }
         platform = _platform_map.get(excel_row.plateforme_cible, PlatformEnum.TIKTOK)
 
-        publish_result: dict = self._social_publisher.publish(
+        # La publication peut également effectuer des appels réseau bloquants;
+        # elle ne doit pas reprendre le thread de la boucle événementielle.
+        publish_result: dict = await asyncio.to_thread(
+            self._social_publisher.publish,
             video_url=video_url,
             content=legende,
             platform=platform,  # type: ignore[arg-type]
@@ -1551,7 +1650,8 @@ class PipelineOrchestrator:
 
         from app.models.enums import Platform as PlatformEnum
 
-        publish_result: dict = self._social_publisher.publish(
+        publish_result: dict = await asyncio.to_thread(
+            self._social_publisher.publish,
             video_url="",
             content=message_linkedin,
             platform=PlatformEnum.LINKEDIN,

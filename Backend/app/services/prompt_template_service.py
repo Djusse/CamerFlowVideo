@@ -6,8 +6,8 @@ Ce module gère le cycle de vie complet des PromptTemplate :
 - Modification du body (éditable par l'admin)
 - Réinitialisation vers le contenu par défaut
 - Routage vers le bon template pour une ligne Excel
-- Seeding / migration des 12 templates par défaut au démarrage
-  (9 vidéo + 3 message LinkedIn)
+- Seeding / migration des 15 templates par défaut au démarrage
+  (12 vidéo + 3 message LinkedIn)
 """
 
 import logging
@@ -131,6 +131,30 @@ Légende LinkedIn (règles strictes) :
 
 {_VIDEO_OUTPUT_FORMAT}"""
 
+_DOC1_YOUTUBE_BODY = f"""\
+En tant qu'expert en marketing vidéo pour logiciels B2B, génère un SCRIPT de voix-off SCÈNE PAR SCÈNE et une LÉGENDE pour une vidéo YouTube promouvant le logiciel ci-dessous.
+
+{_DOC1_VIDEO_DATA}
+
+{_DOC1_SCRIPT_STRUCTURE}
+
+Instructions complémentaires YouTube :
+- Accroche obligatoire dans les 5 premières secondes : question engageante, promesse de valeur claire ou curiosity gap. Le premier palier de rétention se joue avant 30 secondes : annonce immédiatement ce que le spectateur va apprendre.
+- Structure narrative linéaire et explicite : Problème → Solution → Bénéfice → Preuve → Appel à l'action. Chaque étape est annoncée à l'oral pour maintenir la rétention.
+- Phrases de longueur moyenne (8-12 mots), ton éducatif et informatif, sans jargon inutile.
+- Privilégie la démonstration concrète (cas d'usage, avant/après) à la promesse abstraite.
+- Appel à l'action final sur les 15-20 dernières secondes : {{cta}}, invitation à s'abonner.
+- Ne dépasse pas {{duree}} secondes.
+
+LÉGENDE YouTube (champ ``legende`` du JSON de sortie) :
+- Cette légende tient lieu de description de la vidéo YouTube.
+- 1re ligne (≈100 caractères visibles avant « …plus ») : reformule la promesse en intégrant le nom du logiciel ({{nom_produit}}).
+- 2e et 3e lignes : problème traité puis bénéfice attendu, en langage naturel.
+- Corps de légende : rappel des points clés du script, puis appel à l'action.
+- Maximum 3 hashtags, en fin de légende : {{hashtags}}.
+
+{_VIDEO_OUTPUT_FORMAT}"""
+
 _DOC1_MESSAGE_LINKEDIN_BODY = """\
 En tant que rédacteur expert en communication B2B sur LinkedIn, génère un message de publication (texte seul, sans vidéo) pour promouvoir {{nom_produit}}.
 
@@ -236,6 +260,30 @@ Légende LinkedIn (règles strictes) :
 - Interdictions : aucun lien externe ; pas de formules génériques ; pas d'incitation artificielle.
 - Paragraphes courts, retours à la ligne, émojis limités, question ouverte professionnelle.
 - Hashtags : maximum 3, en fin de message.
+
+{_VIDEO_OUTPUT_FORMAT}"""
+
+_DOC2_YOUTUBE_BODY = f"""\
+En tant qu'expert en marketing vidéo pour formations professionnelles, génère un SCRIPT de voix-off SCÈNE PAR SCÈNE et une LÉGENDE pour une vidéo YouTube promouvant la formation ci-dessous.
+
+{_DOC2_VIDEO_DATA}
+
+{_DOC2_SCRIPT_STRUCTURE}
+
+Instructions complémentaires YouTube :
+- Accroche dans les 5 premières secondes : promesse de compétence concrète (« À la fin de cette vidéo, vous saurez… ») ou frustration identitaire. Le premier palier de rétention se joue avant 30 secondes.
+- Structure pédagogique explicite : Problème → Transformation → Chemin (la formation) → Preuve → Appel à l'action. Annonce le plan à l'oral.
+- Phrases de longueur moyenne (8-12 mots), ton humain et inspirant, orienté progression.
+- Valorise le formateur ({{formateur}}) et le résultat des anciens participants ({{temoignage}}) pour la crédibilité.
+- Appel à l'action final sur les 15-20 dernières secondes : {{cta}}, invitation à s'abonner.
+- Ne dépasse pas {{duree}} secondes.
+
+LÉGENDE YouTube (champ ``legende`` du JSON de sortie) :
+- Cette légende tient lieu de description de la vidéo YouTube.
+- 1re ligne (≈100 caractères visibles avant « …plus ») : promesse de transformation avec le nom de la formation ({{nom_formation}}).
+- 2e et 3e lignes : compétence visée et public concerné, en langage naturel.
+- Corps de légende : rappel du plan de la vidéo, puis appel à l'action.
+- Maximum 3 hashtags, en fin de légende : {{hashtags}}.
 
 {_VIDEO_OUTPUT_FORMAT}"""
 
@@ -357,6 +405,30 @@ Légende LinkedIn (règles strictes) :
 
 {_VIDEO_OUTPUT_FORMAT}"""
 
+_DOC3_YOUTUBE_BODY = f"""\
+En tant que spécialiste en communication de marque, génère un SCRIPT de voix-off SCÈNE PAR SCÈNE et une LÉGENDE pour une vidéo YouTube de branding Megasoft.
+
+{_DOC3_VIDEO_DATA}
+
+{_DOC3_SCRIPT_STRUCTURE}
+
+Instructions complémentaires YouTube :
+- Accroche dans les 5 premières secondes : chiffre frappant, question ou fait marquant sur l'expertise Megasoft. Le premier palier de rétention se joue avant 30 secondes.
+- Structure explicite : Accroche → Contexte et enjeu → Valeur apportée → Preuve/impact → Appel à l'action, annoncée à l'oral.
+- Phrases de longueur moyenne (8-12 mots), ton institutionnel mais humain, orienté transmission de savoir.
+- Pour le contenu éducatif ({{type_contenu}} = educatif) : privilégie la bonne pratique concrète et une mention discrète de Megasoft, sans promotion excessive.
+- Appel à l'action final sur les 15-20 dernières secondes : {{cta}}, invitation à s'abonner.
+- Ne dépasse pas {{duree}} secondes.
+
+LÉGENDE YouTube (champ ``legende`` du JSON de sortie) :
+- Cette légende tient lieu de description de la vidéo YouTube.
+- 1re ligne (≈100 caractères visibles avant « …plus ») : angle fort de la vidéo (sujet éducatif ou projet marquant).
+- 2e et 3e lignes : enjeu présenté et apport de Megasoft, en langage naturel.
+- Corps de légende : rappel des points clés du script, puis appel à l'action.
+- Maximum 3 hashtags, en fin de légende : {{hashtags}}.
+
+{_VIDEO_OUTPUT_FORMAT}"""
+
 _DOC3_MESSAGE_LINKEDIN_BODY = """\
 En tant que rédacteur expert en communication institutionnelle sur LinkedIn, génère un message de publication (texte seul, sans vidéo) pour renforcer la notoriété de {{nom_entreprise}}.
 
@@ -388,7 +460,7 @@ Génère le message LinkedIn maintenant.
 """
 
 # ---------------------------------------------------------------------------
-# Matrice de seed : 12 templates (9 vidéo + 3 message LinkedIn)
+# Matrice de seed : 15 templates (12 vidéo + 3 message LinkedIn)
 # ---------------------------------------------------------------------------
 
 _DEFAULT_TEMPLATES: List[dict] = [
@@ -401,6 +473,15 @@ _DEFAULT_TEMPLATES: List[dict] = [
         "publication_type": "video",
         "body": _DOC1_TIKTOK_BODY,
         "default_body": _DOC1_TIKTOK_BODY,
+    },
+    {
+        "name": "Logiciel × YouTube (vidéo)",
+        "category": "doc1",
+        "content_type": "logiciel",
+        "platform": "YouTube",
+        "publication_type": "video",
+        "body": _DOC1_YOUTUBE_BODY,
+        "default_body": _DOC1_YOUTUBE_BODY,
     },
     {
         "name": "Logiciel × Facebook (vidéo)",
@@ -440,6 +521,15 @@ _DEFAULT_TEMPLATES: List[dict] = [
         "default_body": _DOC2_TIKTOK_BODY,
     },
     {
+        "name": "Formation × YouTube (vidéo)",
+        "category": "doc2",
+        "content_type": "formation",
+        "platform": "YouTube",
+        "publication_type": "video",
+        "body": _DOC2_YOUTUBE_BODY,
+        "default_body": _DOC2_YOUTUBE_BODY,
+    },
+    {
         "name": "Formation × Facebook (vidéo)",
         "category": "doc2",
         "content_type": "formation",
@@ -475,6 +565,15 @@ _DEFAULT_TEMPLATES: List[dict] = [
         "publication_type": "video",
         "body": _DOC3_TIKTOK_BODY,
         "default_body": _DOC3_TIKTOK_BODY,
+    },
+    {
+        "name": "Branding & Éducatif × YouTube (vidéo)",
+        "category": "doc3",
+        "content_type": "all",
+        "platform": "YouTube",
+        "publication_type": "video",
+        "body": _DOC3_YOUTUBE_BODY,
+        "default_body": _DOC3_YOUTUBE_BODY,
     },
     {
         "name": "Branding & Éducatif × Facebook (vidéo)",
@@ -730,7 +829,7 @@ class PromptTemplateService:
 
     def seed_defaults(self, db: Session) -> None:
         """
-        Insère les 12 templates par défaut si la table ``prompt_templates`` est vide.
+        Insère les 15 templates par défaut si la table ``prompt_templates`` est vide.
 
         Idempotent : un second appel sur table non vide ne fait rien
         (utiliser ``migrate_seeds`` pour mettre à jour les seeds existants).

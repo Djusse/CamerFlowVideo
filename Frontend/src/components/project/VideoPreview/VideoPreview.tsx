@@ -11,7 +11,7 @@ import PipelineMonitor, { type PipelineRowStatus } from '../../pipeline/Pipeline
 import VideoPlayer from '../../pipeline/VideoPlayer';
 import { getProject, updateProject } from '../../../api/projects';
 import { getVideoStreamUrl } from '../../../api/pipeline';
-import { normalizePlatform } from './platform';
+import { normalizePlatform, getPlatformPreviewClass } from './platform';
 
 function defaultPublicationDate(): string {
     const d = new Date();
@@ -304,7 +304,7 @@ const VideoPreview = ({
                     )}
                 </div>
 
-                {/* Video Preview Card carré et interactif */}
+                {/* Aperçu vidéo — ratio dynamique selon la plateforme cible */}
                 {publishedVideoRow && (
                     <div className="bg-white rounded-2xl border border-gray-200 shadow-lg p-6 max-w-lg mx-auto">
                         <div className="flex items-center justify-between mb-4">
@@ -317,14 +317,14 @@ const VideoPreview = ({
                             </span>
                         </div>
 
-                        {/* Format Carré avec CTA Lecture */}
-                        <div 
+                        {/* Ratio de la plateforme cible + CTA Lecture */}
+                        <div
                             onClick={() => setViewingRow({
                                 rowId: publishedVideoRow.row_id,
                                 idVideo: publishedVideoRow.id_video ?? publishedVideoRow.row_id,
                                 platFormeCible: publishedVideoRow.plateforme_cible
                             })}
-                            className="aspect-square w-full max-w-sm mx-auto bg-gradient-to-br from-slate-900 via-indigo-950 to-slate-900 rounded-xl overflow-hidden relative cursor-pointer group shadow-inner border border-gray-800 flex items-center justify-center transition-all hover:scale-[1.01]"
+                            className={`${getPlatformPreviewClass(publishedVideoRow.plateforme_cible)} bg-gradient-to-br from-slate-900 via-indigo-950 to-slate-900 rounded-xl overflow-hidden relative cursor-pointer group shadow-inner border border-gray-800 flex items-center justify-center transition-all hover:scale-[1.01]`}
                         >
                             <div className="text-center p-6 space-y-4">
                                 <div className="w-20 h-20 mx-auto bg-white/10 group-hover:bg-white/20 backdrop-blur-md rounded-full flex items-center justify-center shadow-xl transition-all duration-300 group-hover:scale-110">
@@ -420,12 +420,18 @@ const VideoPreview = ({
         );
     }
     
-    // ── Vue avant lancement : Écran de chargement ──────────────────────────
+    // ── Vue avant lancement : Écran de préparation ─────────────────────────
+    // Le spinner n'est affiché que pendant une opération réellement en cours
+    // (chargement des paramètres ou lancement du pipeline). Au repos, l'écran
+    // invite explicitement l'utilisateur à cliquer sur « Lancer la génération ».
     return (
         <div className="p-12 text-center">
             <div className="inline-block relative mb-8">
-                <Loader2 className="w-20 h-20 text-blue-600 animate-spin" />
-                <Sparkles className="w-8 h-8 text-purple-600 absolute -top-2 -right-2 animate-pulse" />
+                {loading ? (
+                    <Loader2 className="w-20 h-20 text-blue-600 animate-spin" />
+                ) : (
+                    <Sparkles className="w-20 h-20 text-blue-600" />
+                )}
             </div>
             
             <h3 className="text-2xl font-bold text-gray-900  mb-3">
@@ -433,9 +439,11 @@ const VideoPreview = ({
             </h3>
             
             <p className="text-gray-600  max-w-md mx-auto mb-6">
-                {termsLoaded
-                    ? 'Les paramètres validés sont prêts. Lancez la génération lorsque vous le souhaitez.'
-                    : 'Chargement des paramètres du projet...'}
+                {loading
+                    ? 'Le pipeline démarre, veuillez patienter...'
+                    : termsLoaded
+                        ? 'Les paramètres validés sont prêts. Lancez la génération lorsque vous le souhaitez.'
+                        : 'Chargement des paramètres du projet...'}
             </p>
             
             {termsLoaded && Object.keys(terms).length > 0 && (

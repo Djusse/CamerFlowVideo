@@ -2,6 +2,7 @@ import pytest
 from unittest.mock import Mock, patch, MagicMock
 from sqlalchemy.orm import Session
 from sqlalchemy.exc import SQLAlchemyError
+from pydantic import ValidationError
 from app.crud.project import (
     create_project, get_projects, get_project, get_project_by_id,
     update_project, delete_project
@@ -21,7 +22,7 @@ class TestProjectCRUD:
         
         self.test_project_create = ProjectCreate(
             name="Test Project",
-            platforms=["YOUTUBE", "LINKEDIN"]
+            platforms=["YOUTUBE"]
         )
         
         self.test_project_update = ProjectUpdate(
@@ -33,7 +34,7 @@ class TestProjectCRUD:
         self.mock_project.id = self.test_project_id
         self.mock_project.name = "Test Project"
         self.mock_project.status = WorkflowStatus.DRAFT
-        self.mock_project.platforms = ["YOUTUBE", "LINKEDIN"]
+        self.mock_project.platforms = ["YOUTUBE"]
         self.mock_project.user_id = self.test_user_id
         
     def test_create_project_success(self):
@@ -348,14 +349,14 @@ class TestProjectCRUDIntegration:
         # 1. Création du projet
         project_create = ProjectCreate(
             name="Integration Test Project",
-            platforms=["YOUTUBE", "LINKEDIN"]
+            platforms=["YOUTUBE"]
         )
         
         mock_project = Mock(spec=Project)
         mock_project.id = "project-123"
         mock_project.name = "Integration Test Project"
         mock_project.status = WorkflowStatus.DRAFT
-        mock_project.platforms = ["YOUTUBE", "LINKEDIN"]
+        mock_project.platforms = ["YOUTUBE"]
         mock_project.user_id = user_id
         
         # Mock des retours de base de données
@@ -431,3 +432,31 @@ class TestProjectCRUDIntegration:
         # User2 ne peut pas accéder au projet
         project_user2 = get_project(mock_db, project_id, user2_id)
         assert project_user2 is None
+
+
+class TestProjectCreateSingleTargetPlatform:
+    """
+    Un projet est généré pour une seule plateforme cible : c'est ce choix qui
+    détermine les prompts utilisés et l'interface présentée. Le schéma doit
+    donc accepter exactement une plateforme et rejeter les autres cas.
+    """
+
+    def test_accepts_exactly_one_platform(self):
+        """Une liste d'une seule plateforme est valide."""
+        project = ProjectCreate(name="Projet unique", platforms=["LINKEDIN"])
+        assert project.platforms == ["LINKEDIN"]
+
+    def test_rejects_empty_platform_list(self):
+        """Une liste vide doit être rejetée."""
+        with pytest.raises(ValidationError):
+            ProjectCreate(name="Projet vide", platforms=[])
+
+    def test_rejects_multiple_platforms(self):
+        """Plusieurs plateformes doivent être rejetées."""
+        with pytest.raises(ValidationError):
+            ProjectCreate(name="Projet multiple", platforms=["YOUTUBE", "LINKEDIN"])
+
+    def test_rejects_duplicated_single_platform(self):
+        """Une même plateforme répétée deux fois reste une erreur (len != 1)."""
+        with pytest.raises(ValidationError):
+            ProjectCreate(name="Projet doublon", platforms=["YOUTUBE", "YOUTUBE"])

@@ -315,14 +315,11 @@ const ProjectsTable = () => {
         }
     }, [platformSelectionProject]);
 
+    // Sélection unique : un projet ne vise qu'une seule plateforme cible.
+    // Un projet existant doit toujours conserver une plateforme, donc cliquer
+    // sur la plateforme déjà active ne la désélectionne pas.
     const handleToggleModalPlatform = (p: string) => {
-        if (selectedModalPlatforms.includes(p)) {
-            if (selectedModalPlatforms.length > 1) {
-                setSelectedModalPlatforms(selectedModalPlatforms.filter(item => item !== p));
-            }
-        } else {
-            setSelectedModalPlatforms([...selectedModalPlatforms, p]);
-        }
+        setSelectedModalPlatforms(prev => (prev.includes(p) ? prev : [p]));
     };
 
     const handleSavePlatforms = async () => {
@@ -932,7 +929,8 @@ const ProjectsTable = () => {
                                 {[
                                     { id: 'TIKTOK', icon: <Music className="w-5 h-5 text-black " />, title: t('projects.platforms.tiktok.title'), desc: t('projects.platforms.tiktok.desc') },
                                     { id: 'YOUTUBE', icon: <Youtube className="w-5 h-5 text-red-500" />, title: t('projects.platforms.youtube.title'), desc: t('projects.platforms.youtube.desc') },
-                                    { id: 'LINKEDIN', icon: <Linkedin className="w-5 h-5 text-sky-700" />, title: t('projects.platforms.linkedin.title'), desc: t('projects.platforms.linkedin.desc') }
+                                    { id: 'LINKEDIN', icon: <Linkedin className="w-5 h-5 text-sky-700" />, title: t('projects.platforms.linkedin.title'), desc: t('projects.platforms.linkedin.desc') },
+                                    { id: 'FACEBOOK', icon: <Facebook className="w-5 h-5 text-blue-600" />, title: t('projects.platforms.facebook.title'), desc: t('projects.platforms.facebook.desc') }
                                 ].map((p) => {
                                     const isSelected = selectedModalPlatforms.includes(p.id);
                                     return (

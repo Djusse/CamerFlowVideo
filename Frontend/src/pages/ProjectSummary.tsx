@@ -12,6 +12,7 @@ import { ArrowLeft, Download, Eye, FileText, Share2, CheckCircle2, ExternalLink,
 import { getProject, type Project } from '../api/projects';
 import { getScript } from '../api/scripts';
 import type { Scene } from '../components/project/ScriptEditor/SceneCard';
+import { getPlatformAspectClass } from '../components/project/VideoPreview/platform';
 
 const ProjectSummary = () => {
     const { projectId } = useParams<{ projectId: string }>();
@@ -252,18 +253,18 @@ const ProjectSummary = () => {
                             </div>
                             
                             {videoUrl ? (
-                                <div className="relative aspect-[9/16] bg-black rounded-xl overflow-hidden">
+                                <div className={`relative ${getPlatformAspectClass(platform)} bg-black rounded-xl overflow-hidden`}>
                                     <video
                                         src={videoUrl}
                                         controls
-                                        className="w-full h-full"
+                                        className="w-full h-full object-contain"
                                         aria-label="Aperçu vidéo du projet"
                                     >
                                         Votre navigateur ne supporte pas la lecture vidéo HTML5.
                                     </video>
                                 </div>
                             ) : (
-                                <div className="relative aspect-[9/16] bg-gray-100  rounded-xl flex items-center justify-center">
+                                <div className={`relative ${getPlatformAspectClass(platform)} bg-gray-100  rounded-xl flex items-center justify-center`}>
                                     <p className="text-gray-500 ">Vidéo non disponible</p>
                                 </div>
                             )}

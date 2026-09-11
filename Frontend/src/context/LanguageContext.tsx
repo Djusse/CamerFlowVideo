@@ -119,12 +119,15 @@ interface TranslationBundle {
   'projects.modal.delete.warning': string;
   'projects.modal.platform.title': string;
   'projects.modal.platform.description': string;
+  'projects.modal.platform.singleHint': string;
   'projects.platforms.tiktok.title': string;
   'projects.platforms.tiktok.desc': string;
   'projects.platforms.youtube.title': string;
   'projects.platforms.youtube.desc': string;
   'projects.platforms.linkedin.title': string;
   'projects.platforms.linkedin.desc': string;
+  'projects.platforms.facebook.title': string;
+  'projects.platforms.facebook.desc': string;
   'projects.actions.platform': string;
   // Historique des scripts
   'history.title': string;
@@ -229,6 +232,7 @@ interface TranslationBundle {
   'projects.modal.create.submit': string;
   'projects.modal.create.submitting': string;
   'projects.modal.create.error.nameRequired': string;
+  'projects.modal.create.error.platformRequired': string;
   'projects.modal.create.error.generic': string;
   'projects.loading': string;
   'projects.errorLoading': string;
@@ -421,12 +425,15 @@ const translations: Record<Language, TranslationBundle> = {
     'projects.modal.delete.warning': 'Cette action est irréversible',
     'projects.modal.platform.title': 'Choisir la plateforme',
     'projects.modal.platform.description': 'Sélectionnez la plateforme pour le projet :',
+    'projects.modal.platform.singleHint': 'Une seule plateforme cible par projet : les prompts et l\'interface s\'adaptent à ce choix.',
     'projects.platforms.tiktok.title': 'TikTok',
     'projects.platforms.tiktok.desc': 'Courts formats vidéo',
     'projects.platforms.youtube.title': 'YouTube',
     'projects.platforms.youtube.desc': 'Vidéos long format',
     'projects.platforms.linkedin.title': 'LinkedIn',
     'projects.platforms.linkedin.desc': 'Contenu professionnel',
+    'projects.platforms.facebook.title': 'Facebook',
+    'projects.platforms.facebook.desc': 'Réseau social grand public',
     'projects.actions.platform': 'Choisir la plateforme',
     'history.title': 'Historique des Scripts',
     'history.searchPlaceholder': 'Rechercher un script...',
@@ -524,6 +531,7 @@ const translations: Record<Language, TranslationBundle> = {
     'projects.modal.create.submit': 'Créer le projet',
     'projects.modal.create.submitting': 'Création...',
     'projects.modal.create.error.nameRequired': 'Le nom du projet est requis',
+    'projects.modal.create.error.platformRequired': 'Choisissez une plateforme cible',
     'projects.modal.create.error.generic': 'Erreur lors de la création du projet',
     'projects.loading': 'Chargement des projets...',
     'projects.errorLoading': 'Impossible de charger les projets.',
@@ -543,7 +551,7 @@ const translations: Record<Language, TranslationBundle> = {
     'projects.create.source.idea.label': 'Saisir une idée brute',
     'projects.create.source.idea.placeholder': 'Décrivez le sujet de votre vidéo, les points clés à aborder...',
     'projects.create.config.title': 'Configuration du projet',
-    'projects.create.config.platforms': 'Plateformes de diffusion',
+    'projects.create.config.platforms': 'Plateforme cible',
     'projects.create.config.duration': 'Durée cible',
     'projects.create.config.style': 'Style éditorial',
     'projects.create.config.objective': 'Objectif marketing',
@@ -712,12 +720,15 @@ const translations: Record<Language, TranslationBundle> = {
     'projects.modal.delete.warning': 'This action cannot be undone',
     'projects.modal.platform.title': 'Choose Platform',
     'projects.modal.platform.description': 'Select the platform for project:',
+    'projects.modal.platform.singleHint': 'One target platform per project: prompts and interface adapt to this choice.',
     'projects.platforms.tiktok.title': 'TikTok',
     'projects.platforms.tiktok.desc': 'Short video formats',
     'projects.platforms.youtube.title': 'YouTube',
     'projects.platforms.youtube.desc': 'Long video formats',
     'projects.platforms.linkedin.title': 'LinkedIn',
     'projects.platforms.linkedin.desc': 'Professional content',
+    'projects.platforms.facebook.title': 'Facebook',
+    'projects.platforms.facebook.desc': 'Mainstream social network',
     'projects.actions.platform': 'Choose platform',
     'history.title': 'Script History',
     'history.searchPlaceholder': 'Search for a script...',
@@ -815,6 +826,7 @@ const translations: Record<Language, TranslationBundle> = {
     'projects.modal.create.submit': 'Create Project',
     'projects.modal.create.submitting': 'Creating...',
     'projects.modal.create.error.nameRequired': 'Project name is required',
+    'projects.modal.create.error.platformRequired': 'Choose a target platform',
     'projects.modal.create.error.generic': 'Error creating project',
     'projects.loading': 'Loading projects...',
     'projects.errorLoading': 'Unable to load projects.',
@@ -834,7 +846,7 @@ const translations: Record<Language, TranslationBundle> = {
     'projects.create.source.idea.label': 'Enter raw idea',
     'projects.create.source.idea.placeholder': 'Describe the subject of your video, key points to cover...',
     'projects.create.config.title': 'Project Configuration',
-    'projects.create.config.platforms': 'Distribution Platforms',
+    'projects.create.config.platforms': 'Target Platform',
     'projects.create.config.duration': 'Target duration',
     'projects.create.config.style': 'Editorial style',
     'projects.create.config.objective': 'Marketing objective',

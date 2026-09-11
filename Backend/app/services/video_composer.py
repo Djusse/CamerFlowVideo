@@ -10,8 +10,9 @@ Compose une vidéo finale à partir des couches suivantes :
 
 Résolutions supportées :
   TikTok   → 1080×1920 (9:16)
-  Facebook → 1080×1920 (9:16)
+  Facebook → 1080×1080 (1:1)
   LinkedIn → 1920×1080 (16:9)
+  YouTube  → 1920×1080 (16:9)
 
 Requirements : 7.1, 7.2, 7.3, 7.4, 7.5, 7.6, 7.7, 7.8, 7.9
 """
@@ -61,11 +62,21 @@ from app.utils.font_utils import FONTS_CACHE_DIR, get_font_path  # noqa: E402
 # ---------------------------------------------------------------------------
 # Constants
 # ---------------------------------------------------------------------------
+# Source unique de vérité des formats par plateforme (résolution, fps, ratio).
+# Toute constante dérivée (RESOLUTIONS, dimensions, profils de layout…) doit
+# être calculée à partir de ce dictionnaire afin d'éviter toute contradiction.
+PLATFORM_FORMATS: dict[str, dict[str, Any]] = {
+    "TikTok": {"width": 1080, "height": 1920, "fps": 30, "ratio": "9:16"},   # Portrait
+    "Facebook": {"width": 1080, "height": 1080, "fps": 30, "ratio": "1:1"},  # Carré
+    "LinkedIn": {"width": 1920, "height": 1080, "fps": 30, "ratio": "16:9"},  # Paysage
+    "YouTube": {"width": 1920, "height": 1080, "fps": 30, "ratio": "16:9"},  # Paysage
+}
+
+# Dérivé de PLATFORM_FORMATS : supprime la duplication historiquement
+# contradictoire (Facebook était 1080×1920 ici et 1080×1080 là).
 RESOLUTIONS: dict[str, tuple[int, int]] = {
-    "TikTok": (1080, 1920),
-    "Facebook": (1080, 1920),
-    "LinkedIn": (1920, 1080),
-    "YouTube": (1920, 1080),
+    platform: (config["width"], config["height"])
+    for platform, config in PLATFORM_FORMATS.items()
 }
 
 _DEFAULT_RESOLUTION = (1080, 1920)
@@ -170,6 +181,154 @@ def _resolve_quality_mode(
 
 
 # ---------------------------------------------------------------------------
+# Retour à la ligne équilibré (titre, coordonnées, sous-titres)
+# ---------------------------------------------------------------------------
+#
+# Le retour à la ligne « glouton » historique remplit chaque ligne au maximum
+# avant de passer à la suivante. Sur un texte comme :
+#     « ... structurer vos équipes commerciales Chaque instant compte »
+# cela laisse un mot unique (« Chaque ») orphelin sur sa propre ligne, en
+# plein milieu d'une phrase — visuellement une accroche coupée en deux.
+#
+# ``_wrap_balanced`` conserve le même nombre de lignes que l'algorithme glouton
+# (donc jamais plus grand, jamais rogné) mais répartit les mots plus
+# uniformément entre elles, en cherchant la largeur de référence minimale qui
+# ne fait pas apparaître de ligne supplémentaire — le même principe que
+# `text-wrap: balance` en CSS.
+
+
+def _greedy_wrap_words(words, measure_fn, max_width) -> "List[List[str]]":
+    """Retour à la ligne glouton — brique de base de ``_wrap_balanced``.
+
+    Jamais utilisé seul pour le rendu final : c'est cet algorithme qui produit
+    le défaut du mot orphelin que ``_wrap_balanced`` corrige.
+    """
+    lines: List[List[str]] = []
+    current: List[str] = []
+    for word in words:
+        candidate = current + [word]
+        if not current or measure_fn(" ".join(candidate)) <= max_width:
+            current = candidate
+        else:
+            lines.append(current)
+            current = [word]
+    if current:
+        lines.append(current)
+    return lines
+
+
+def _wrap_balanced(words: "List[str]", measure_fn, max_width: float) -> "List[str]":
+    """Découpe une liste de mots en lignes équilibrées, sans orphelin évitable.
+
+    Le nombre de lignes retenu est celui du retour à la ligne glouton avec
+    ``max_width`` (donc jamais plus). Parmi toutes les façons de découper les
+    mots en ce même nombre de lignes sans qu'aucune ne dépasse
+    ``max_width``, une programmation dynamique choisit celle qui minimise la
+    somme des largeurs au carré (donc la plus équilibrée) — avec une forte
+    pénalité si la toute dernière ligne ne contient qu'un seul mot. Un
+    réarrangement qui évite l'orphelin est donc **toujours préféré** dès
+    qu'il existe, quelle que soit sa répartition par ailleurs.
+
+    Un texte d'un seul mot reste sur une seule ligne (aucun réarrangement
+    n'est possible). Un mot dont la largeur dépasse ``max_width`` conserve
+    tout de même sa propre ligne (impossible à éviter).
+    """
+    if not words:
+        return []
+    if len(words) == 1:
+        return [words[0]]
+
+    reference_lines = _greedy_wrap_words(words, measure_fn, max_width)
+    k = len(reference_lines)
+    if k <= 1:
+        return [" ".join(words)]
+
+    n = len(words)
+    width_cache: dict[tuple[int, int], float] = {}
+
+    def group_width(start: int, end: int) -> float:
+        key = (start, end)
+        cached = width_cache.get(key)
+        if cached is None:
+            cached = measure_fn(" ".join(words[start:end]))
+            width_cache[key] = cached
+        return cached
+
+    # Une pénalité largement supérieure à toute somme plausible de largeurs au
+    # carré : elle ne s'applique qu'à la dernière ligne globale, et domine
+    # toujours le critère d'équilibrage pur.
+    orphan_penalty = 10.0 ** 12
+    INF = float("inf")
+
+    # cost[i][j] : coût minimal pour placer words[:i] en j lignes.
+    cost: List[List[float]] = [[INF] * (k + 1) for _ in range(n + 1)]
+    prev: List[List[int]] = [[-1] * (k + 1) for _ in range(n + 1)]
+    cost[0][0] = 0.0
+
+    for j in range(1, k + 1):
+        for i in range(j, n + 1):
+            best = INF
+            best_m = -1
+            for m in range(j - 1, i):
+                previous_cost = cost[m][j - 1]
+                if previous_cost == INF:
+                    continue
+                width = group_width(m, i)
+                if width > max_width:
+                    continue
+                is_last_line_globally = j == k and i == n
+                penalty = (
+                    orphan_penalty
+                    if is_last_line_globally and (i - m) == 1
+                    else 0.0
+                )
+                candidate_cost = previous_cost + width * width + penalty
+                if candidate_cost < best:
+                    best = candidate_cost
+                    best_m = m
+            cost[i][j] = best
+            prev[i][j] = best_m
+
+    if cost[n][k] == INF or prev[n][k] == -1:
+        # Ne devrait pas arriver : le glouton garantit la faisabilité à k
+        # lignes. Filet de sécurité : conserver le découpage glouton.
+        return [" ".join(line) for line in reference_lines]
+
+    splits: List[tuple[int, int]] = []
+    i, j = n, k
+    while j > 0:
+        m = prev[i][j]
+        if m < 0:
+            return [" ".join(line) for line in reference_lines]
+        splits.append((m, i))
+        i, j = m, j - 1
+    splits.reverse()
+
+    return [" ".join(words[a:b]) for a, b in splits]
+
+
+def _supersample_factor(scale: float) -> int:
+    """Facteur de sur-échantillonnage pour un rendu net des couches texte.
+
+    Le mode de qualité réduit la résolution finale de la vidéo (jusqu'à 25 %
+    en mode ``test``, le défaut de l'application). Sans compensation, les
+    polices sont rasterisées directement à cette résolution réduite : le
+    texte paraît flou/crénelé une fois réaffiché en plein écran.
+
+    On dessine donc les couches de texte (en-tête, coordonnées, sous-titres)
+    à un multiple de la résolution cible, puis on les réduit par
+    interpolation Lanczos avant de les composer — l'équivalent d'un rendu à
+    pleine résolution suivi d'un redimensionnement à l'encodage, localisé aux
+    calques où l'aliasing est visible.
+    """
+    if scale >= 1.0:
+        return 1
+    if scale >= 0.5:
+        return 2
+    return 4
+
+
+# ---------------------------------------------------------------------------
 # VideoComposer
 # ---------------------------------------------------------------------------
 
@@ -220,15 +379,218 @@ class VideoComposer:
         }
     }
     
-    PLATFORM_FORMATS = {
-        "TikTok": {"width": 1080, "height": 1920, "fps": 30, "ratio": "9:16"},  # Portrait
-        "LinkedIn": {"width": 1920, "height": 1080, "fps": 30, "ratio": "16:9"},  # Paysage
-        "YouTube": {"width": 1920, "height": 1080, "fps": 30, "ratio": "16:9"},  # Paysage
-        "Facebook": {"width": 1080, "height": 1080, "fps": 30, "ratio": "1:1"},  # Carré
-    }
+    # Alias de la source unique module-level (compatibilité des appelants qui
+    # utilisent VideoComposer.PLATFORM_FORMATS).
+    PLATFORM_FORMATS = PLATFORM_FORMATS
     DEFAULT_FORMAT = {"width": 1080, "height": 1920, "fps": 30, "ratio": "9:16"}  # TikTok par défaut
 
     RESOLUTIONS: dict[str, tuple[int, int]] = RESOLUTIONS
+
+    # ------------------------------------------------------------------
+    # Zones réservées (safe-zones) — ratios de la hauteur
+    # ------------------------------------------------------------------
+    # Modèle en « flux vertical » : la hauteur est découpée en bandes
+    # strictement disjointes et ordonnées, de haut en bas :
+    #
+    #   band_top → [en-tête] → [sous-titres] → [bande partagée onde + logo]
+    #            → band_bottom
+    #
+    # L'onde et le logo partagent une seule bande basse. Les clés wave_* et
+    # logo_* désignent volontairement les mêmes bornes verticales ; la marge
+    # entre les éléments est horizontale et calculée par WAVE_LOGO_GAP_*.
+    #
+    # La marge basse du profil portrait est volontairement plus haute (zone
+    # d'interface mobile TikTok) sans concentrer les blocs au centre : l'espace
+    # est redistribué à l'en-tête et aux sous-titres.
+    LAYOUT_ZONES: dict[str, dict[str, float]] = {
+        "portrait": {   # 9:16 — TikTok
+            "band_top": 0.03,
+            "header_top": 0.03,
+            "header_bottom": 0.38,
+            "subtitle_top": 0.40,
+            "subtitle_bottom": 0.62,
+            "wave_top": 0.66,
+            "wave_bottom": 0.88,
+            "logo_top": 0.66,
+            "logo_bottom": 0.88,
+            "band_bottom": 0.88,
+        },
+        "square": {     # 1:1 — Facebook
+            "band_top": 0.03,
+            "header_top": 0.04,
+            "header_bottom": 0.40,
+            "subtitle_top": 0.42,
+            "subtitle_bottom": 0.64,
+            "wave_top": 0.68,
+            "wave_bottom": 0.90,
+            "logo_top": 0.68,
+            "logo_bottom": 0.90,
+            "band_bottom": 0.90,
+        },
+        "landscape": {  # 16:9 — LinkedIn
+            # Bande d'en-tête élargie (0.32 → 0.39) : avec un titre de trois
+            # lignes et l'intégralité des coordonnées (7 champs), le bloc
+            # mesuré (≈ 391 px sur 1080) ne tenait pas dans 0.29 de hauteur et
+            # était rogné par le garde-fou. La bande sous-titres est décalée
+            # d'autant tout en conservant l'ordre disjoint des six bandes.
+            "band_top": 0.02,
+            "header_top": 0.03,
+            "header_bottom": 0.41,
+            "subtitle_top": 0.42,
+            "subtitle_bottom": 0.62,
+            "wave_top": 0.68,
+            "wave_bottom": 0.94,
+            "logo_top": 0.68,
+            "logo_bottom": 0.94,
+            "band_bottom": 0.94,
+        },
+        "youtube": {    # 16:9 — YouTube : en-tête agrandi, coordonnées entières
+            # La bande en-tête est agrandie et la bande sous-titres décalée vers
+            # le bas afin que TOUTES les coordonnées de l'entreprise restent
+            # visibles, là où le profil paysage partagé avec LinkedIn les
+            # tronquait.
+            "band_top": 0.02,
+            "header_top": 0.02,
+            "header_bottom": 0.42,
+            "subtitle_top": 0.45,
+            "subtitle_bottom": 0.62,
+            "wave_top": 0.68,
+            "wave_bottom": 0.92,
+            "logo_top": 0.68,
+            "logo_bottom": 0.92,
+            "band_bottom": 0.92,
+        },
+    }
+
+    # Plafond de sécurité du nombre de lignes de coordonnées. Il est
+    # volontairement élevé : le bloc entreprise est dimensionné par
+    # « shrink-to-fit » dans sa bande mesurée, l'abréviation avec ellipsis ne
+    # devant intervenir qu'en tout dernier recours.
+    MAX_INFO_LINES = 4
+
+    MAX_INFO_LINES_BY_PROFILE: dict[str, int] = {
+        "portrait": 12,
+        "square": 12,
+        "landscape": 12,
+        "youtube": 12,
+    }
+
+    # ------------------------------------------------------------------
+    # Dimensionnement du bloc d'en-tête (titre + coordonnées)
+    # ------------------------------------------------------------------
+    # Le bloc d'en-tête doit exploiter au mieux sa bande réservée plutôt que
+    # de rester bridé à une taille fixe proportionnelle à la seule largeur.
+    # On recherche donc, par dichotomie, la plus grande taille de titre qui
+    # tient dans ``header_bottom - header_top`` (voir ``_build_branding_overlay_ex``),
+    # bornée par ``TITLE_FILL_RATIO`` afin de laisser un peu de respiration —
+    # jamais 100 % de la bande, pour ne jamais coller aux sous-titres.
+    TITLE_FILL_RATIO = 0.30
+    # Taille des coordonnées relative à celle du titre retenu. Volontairement
+    # un peu plus généreuse que l'historique 0,65 (décision produit : les
+    # coordonnées profitent, elles aussi, de l'agrandissement du bloc).
+    INFO_TITLE_RATIO = 0.72
+    # Marge horizontale minimale entre le dernier pixel de l'onde et le logo.
+    # Elle est proportionnelle à la largeur, avec un plancher pour les modes
+    # réduits ; cette valeur est partagée par le rendu et les validations.
+    WAVE_LOGO_GAP_RATIO = 0.03
+    WAVE_LOGO_GAP_MIN_PX = 12
+    # Planchers ABSOLUS (en plus des planchers proportionnels à la largeur) :
+    # en-dessous, le texte ne reste plus lisible sur un écran de téléphone,
+    # quel que soit le mode de qualité (y compris ``test``, le défaut).
+    TITLE_MIN_PT_ABS = 22
+    INFO_MIN_PT_ABS = 14
+    SUBTITLE_MIN_PT_ABS = 20
+    # Ratios typographiques (espacement / taille de police) utilisés pour
+    # mesurer ET dessiner l'en-tête — source unique, comme les incréments
+    # historiques en pixels absolus qu'ils remplacent.
+    TITLE_LINE_GAP_RATIO = 0.25
+    TITLE_SEP_GAP_RATIO = 0.35
+    SEP_INFO_GAP_RATIO = 0.45
+    HEADER_BOTTOM_PAD_RATIO = 0.18
+    INFO_LINE_GAP_RATIO = 0.30
+
+    @staticmethod
+    def _layout_profile(width: int, height: int) -> str:
+        """Classe le format en 'portrait', 'square' ou 'landscape'.
+
+        Une tolérance de 2 % absorbe les arrondis introduits par les modes de
+        qualité réduits (scale 0.25 / 0.5 / 0.75) afin que le format carré
+        Facebook 1:1 reste correctement détecté à toutes les résolutions.
+        """
+        if abs(width - height) <= max(width, height) * 0.02:
+            return "square"
+        return "portrait" if height > width else "landscape"
+
+    @staticmethod
+    def _is_youtube(platform: Optional[str]) -> bool:
+        """Indique si la plateforme cible est YouTube."""
+        return bool(platform) and str(platform).strip().lower() == "youtube"
+
+    @classmethod
+    def _zones_profile(
+        cls, width: int, height: int, platform: Optional[str] = None
+    ) -> str:
+        """Profil de zones à appliquer.
+
+        YouTube dispose de son propre profil 16:9 : un en-tête plus compact et
+        une bande coordonnées agrandie, distincts du profil paysage partagé
+        avec LinkedIn.
+        """
+        profile = cls._layout_profile(width, height)
+        if profile == "landscape" and cls._is_youtube(platform):
+            return "youtube"
+        return profile
+
+    @classmethod
+    def _max_info_lines(cls, profile: str) -> int:
+        """Nombre maximal de lignes de coordonnées pour un profil donné.
+
+        Les formats disposant d'un peu d'espace libre dans leur en-tête
+        affichent l'intégralité du bloc entreprise ; les profils inconnus
+        retombent sur le garde-fou historique ``MAX_INFO_LINES``.
+        """
+        return cls.MAX_INFO_LINES_BY_PROFILE.get(profile, cls.MAX_INFO_LINES)
+
+    @classmethod
+    def _wave_geometry(
+        cls, width: int, height: int, platform: Optional[str] = None
+    ) -> dict[str, int]:
+        """Calcule la géométrie commune de l'onde avant le logo.
+
+        L'onde est centrée dans l'espace disponible entre la marge gauche et
+        le gap réservé au logo. Cette méthode est volontairement pure afin que
+        les tests et le harnais de validation vérifient exactement la même
+        géométrie que le rendu.
+        """
+        zones = cls.LAYOUT_ZONES[cls._zones_profile(width, height, platform)]
+        logo_reserved_w = max(1, int(width * 0.13))
+        logo_margin_x = max(1, int(width * 0.04))
+        wave_logo_gap = max(
+            cls.WAVE_LOGO_GAP_MIN_PX,
+            int(width * cls.WAVE_LOGO_GAP_RATIO),
+        )
+        wave_margin_x = max(1, int(width * 0.04))
+        area_left = wave_margin_x
+        area_right = max(
+            area_left + 1,
+            width - logo_margin_x - logo_reserved_w - wave_logo_gap,
+        )
+        area_width = max(1, area_right - area_left)
+        wave_width = max(1, min(int(width * 0.42), area_width))
+        wave_x = area_left + max(0, (area_width - wave_width) // 2)
+        wave_height = max(1, int(height * 0.035))
+        band_top = int(height * zones["wave_top"])
+        band_bottom = int(height * zones["wave_bottom"])
+        center_y = (band_top + band_bottom) // 2
+        return {
+            "x": wave_x,
+            "y": max(0, center_y - wave_height // 2),
+            "width": wave_width,
+            "height": wave_height,
+            "area_left": area_left,
+            "area_right": area_right,
+            "gap": wave_logo_gap,
+        }
 
     # ------------------------------------------------------------------
     # Layer 1 — Background
@@ -329,25 +691,35 @@ class VideoComposer:
     # Layer 2 — Branding overlay (veil + logo)
     # ------------------------------------------------------------------
 
-    def _build_branding_overlay(
+    def _build_branding_overlay_ex(
         self,
         width: int,
         height: int,
         logo_url: Optional[str],
         title: Optional[str] = None,
         branding_data: Optional[dict] = None,
+        platform: Optional[str] = None,
+        quality_scale: float = 1.0,
         # CORRECTION : legende retiré - pas nécessaire pour la composition vidéo
-    ) -> "CompositeVideoClip":
+    ) -> tuple["CompositeVideoClip", int]:
         """
         Construit la couche de branding :
           - Voile semi-transparent noir (50 % opacité) couvrant toute la surface
-          - En-tête centré : titre (product title) + séparateur + infos entreprise (32pt)
+          - En-tête centré : titre (product title) + séparateur + infos entreprise,
+            dimensionnés pour occuper le maximum de leur bande réservée.
           - Logo PNG (si disponible) positionné en bas à droite avec 5 % de marge
 
         Ne lève jamais d'exception si le logo est absent ou inaccessible.
 
+        ``quality_scale`` est le facteur d'échelle du mode de qualité choisi
+        (1.0 en ``high``, 0.25 en ``test``…) : il pilote le sur-échantillonnage
+        du texte (voir :func:`_supersample_factor`) pour un rendu net à toute
+        résolution, indépendamment de la taille finale de la vidéo.
+
         Returns:
-            CompositeVideoClip contenant le voile et, éventuellement, le logo.
+            Un couple ``(clip, header_bottom)`` où ``header_bottom`` est l'ordonnée
+            (en pixels) du bas réel de l'en-tête. Cette valeur est transmise à la
+            couche de sous-titres pour garantir l'absence de chevauchement.
         """
         if not _MOVIEPY_AVAILABLE:
             raise ImportError(_MP_IMPORT_ERROR)
@@ -355,12 +727,26 @@ class VideoComposer:
         import numpy as np
         from PIL import Image, ImageDraw, ImageFont
 
+        def _load_font(path: str, size: float):
+            try:
+                return ImageFont.truetype(path, max(1, int(round(size))))
+            except Exception:
+                return ImageFont.load_default()
+
         # --- Voile semi-transparent ---
         veil_rgba = np.zeros((height, width, 4), dtype=np.uint8)
         veil_rgba[:, :, 3] = 120  # 47 % opacité
         veil_clip = ImageClip(veil_rgba, ismask=False)
 
         clips = [veil_clip]
+
+        # Zones réservées du format courant (portrait / carré / paysage).
+        # YouTube dispose de son propre profil (en-tête compact + coordonnées
+        # agrandies) au lieu du profil paysage partagé avec LinkedIn.
+        zones_profile = self._zones_profile(width, height, platform)
+        zones = self.LAYOUT_ZONES[zones_profile]
+        # Bas réel de l'en-tête (valeur de repli si le rendu du header échoue).
+        header_bottom_px = int(height * zones["header_top"])
 
         # --- Bannière d'en-tête (titre + séparateur + infos entreprise, centré, SANS CADRE BLEU) ---
         try:
@@ -370,97 +756,39 @@ class VideoComposer:
                 or "/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf"
             )
 
-            # Dimensions adaptatives par format
-            if height > width:  # 9:16 (TikTok/Shorts)
-                title_pt = max(24, int(56 * width / 1080))
-                info_pt = max(14, int(30 * width / 1080))
-                top_margin_ratio = 0.08
-            elif width > height:  # 16:9 (YouTube/LinkedIn)
-                title_pt = max(22, int(48 * width / 1920))
-                info_pt = max(13, int(24 * width / 1920))
-                top_margin_ratio = 0.06
-            else:  # 4:5 (LinkedIn portrait court)
-                title_pt = max(22, int(44 * width / 1080))
-                info_pt = max(13, int(26 * width / 1080))
-                top_margin_ratio = 0.07
-
-            try:
-                title_font = ImageFont.truetype(font_bold_p, title_pt)
-            except Exception:
-                title_font = ImageFont.load_default()
-
             # Mesureur utilisé pour le découpage et le dessin du texte.
             dummy = ImageDraw.Draw(Image.new("RGBA", (1, 1)))
+
+            def _text_width(text: str, font) -> int:
+                bbox = dummy.textbbox((0, 0), text, font=font)
+                return bbox[2] - bbox[0]
+
+            def _text_height(text: str, font) -> int:
+                bbox = dummy.textbbox((0, 0), text, font=font)
+                return bbox[3] - bbox[1]
+
+            # Planchers ABSOLUS + proportionnels à la largeur : en-dessous, le
+            # texte cesse d'être lisible sur un écran de téléphone, quel que
+            # soit le mode de qualité — y compris "test" (le défaut de
+            # l'application). Le bloc d'en-tête grandit ensuite pour exploiter
+            # au mieux sa bande réservée (voir ``_fit_header`` ci-dessous),
+            # au lieu de rester bridé à une taille fixe proportionnelle à la
+            # seule largeur.
+            title_min_pt = max(self.TITLE_MIN_PT_ABS, round(width * 0.018))
+            info_min_pt = max(self.INFO_MIN_PT_ABS, round(width * 0.012))
+            top_margin_ratio = zones["header_top"]
+            spacing_unit = max(0.5, width / 1080.0)
 
             # Titre de la vidéo (nom du produit / titre spécifié, pas la légende complète)
             raw_title = (title or "").strip()
             if not raw_title:
                 # CORRECTION : utiliser titre par défaut au lieu de legende
                 raw_title = "CAMERFLOW VIDEO"
-
             video_title = raw_title.upper()
-
-            # AMÉLIORATION : Découpage intelligent du titre selon la largeur réelle
-            # au lieu d'une limite fixe de 26 caractères
             words_t = video_title.split()
-            lines_title = []
-            cur_line = []
-            
+
             # Largeur maximale : 90% de la largeur de l'écran
             max_text_width = int(width * 0.90)
-            
-            for w_t in words_t:
-                test_line = " ".join(cur_line + [w_t])
-                # Mesurer la largeur réelle du texte
-                bbox = dummy.textbbox((0, 0), test_line, font=title_font)
-                text_width = bbox[2] - bbox[0]
-                
-                if text_width <= max_text_width:
-                    cur_line.append(w_t)
-                else:
-                    if cur_line:
-                        lines_title.append(" ".join(cur_line))
-                    cur_line = [w_t]
-            
-            if cur_line:
-                lines_title.append(" ".join(cur_line))
-            
-            # Si le titre est trop long (plus de 3 lignes), réduire la taille de police
-            if len(lines_title) > 3:
-                logger.warning(
-                    "Titre trop long (%d lignes), réduction taille police", 
-                    len(lines_title)
-                )
-                # Réduire la taille de 20%
-                title_pt = int(title_pt * 0.8)
-                try:
-                    title_font = ImageFont.truetype(font_bold_p, title_pt)
-                except Exception:
-                    title_font = ImageFont.load_default()
-                
-                # Recalculer avec la nouvelle police
-                lines_title = []
-                cur_line = []
-                for w_t in words_t:
-                    test_line = " ".join(cur_line + [w_t])
-                    bbox = dummy.textbbox((0, 0), test_line, font=title_font)
-                    text_width = bbox[2] - bbox[0]
-                    
-                    if text_width <= max_text_width:
-                        cur_line.append(w_t)
-                    else:
-                        if cur_line:
-                            lines_title.append(" ".join(cur_line))
-                        cur_line = [w_t]
-                
-                if cur_line:
-                    lines_title.append(" ".join(cur_line))
-            
-            logger.info(
-                "Titre découpé en %d lignes : %s", 
-                len(lines_title), 
-                lines_title[:2]  # Afficher les 2 premières lignes dans les logs
-            )
 
             branding = branding_data or {}
             company_lines = [
@@ -478,117 +806,274 @@ class VideoComposer:
                 company_lines = ["CamerFlow Video"]
 
             # Les coordonnées doivent rester dans la largeur disponible et ne
-            # pas pousser le bloc sous-titres. On réduit donc progressivement
-            # la police et on effectue un retour à la ligne intelligent.
+            # pas pousser le bloc sous-titres.
             max_info_width = int(width * 0.86)
-            title_heights = [
-                dummy.textbbox((0, 0), lt, font=title_font)[3]
-                - dummy.textbbox((0, 0), lt, font=title_font)[1]
-                for lt in lines_title
-            ]
-            header_max_bottom = int(height * 0.58)
+            # Chaque format autorise autant de lignes de coordonnées que sa
+            # bande d'en-tête le permet : le bloc entreprise exploite l'espace
+            # disponible sans jamais franchir la zone réservée.
+            max_info_lines = self._max_info_lines(zones_profile)
 
-            def wrap_company_lines(font):
-                wrapped = []
+            def wrap_company_lines(font) -> List[str]:
+                """Retour à la ligne équilibré, champ par champ.
+
+                Chaque champ (nom, site, email…) est réparti sur ses propres
+                lignes sans mot orphelin évitable (voir ``_wrap_balanced``).
+                """
+                wrapped: List[str] = []
                 for value in company_lines:
                     words = str(value).split()
-                    current = ""
-                    for word in words:
-                        candidate = f"{current} {word}".strip()
-                        bbox = dummy.textbbox((0, 0), candidate, font=font)
-                        if current and bbox[2] - bbox[0] > max_info_width:
-                            wrapped.append(current)
-                            current = word
-                        else:
-                            current = candidate
-                    if current:
-                        wrapped.append(current)
+                    if not words:
+                        continue
+                    wrapped.extend(
+                        _wrap_balanced(
+                            words, lambda t, f=font: _text_width(t, f), max_info_width
+                        )
+                    )
+
+                # Ne jamais supprimer une ligne de coordonnées : la boucle de
+                # shrink-to-fit doit réduire la police, pas tronquer le dernier
+                # champ. Le plafond reste un garde-fou uniquement pour les
+                # profils/appels historiques sans configuration complète.
+                if len(wrapped) > max_info_lines and max_info_lines < 7:
+                    wrapped = wrapped[:max_info_lines]
+                    wrapped[-1] = f"{wrapped[-1].rstrip()}…"
                 return wrapped
 
-            info_font = ImageFont.load_default()
-            info_lines = company_lines
-            info_line_heights = []
-            line_gap = 0
-            for candidate_size in range(info_pt, 11, -1):
-                try:
-                    candidate_font = ImageFont.truetype(font_bold_p, candidate_size)
-                except Exception:
-                    candidate_font = ImageFont.load_default()
-                candidate_lines = wrap_company_lines(candidate_font)
-                candidate_heights = [
-                    dummy.textbbox((0, 0), line, font=candidate_font)[3]
-                    - dummy.textbbox((0, 0), line, font=candidate_font)[1]
-                    for line in candidate_lines
-                ]
-                candidate_gap = max(4, int(candidate_size * 0.30))
-                candidate_header_h = (
-                    sum(title_heights)
-                    + 15  # espace titre / séparateur
-                    + 2  # ligne de séparation
-                    + 25  # séparateur / coordonnées
-                    + sum(candidate_heights)
-                    + candidate_gap * max(0, len(candidate_lines) - 1)
-                    + 12
+            header_top_px = int(height * top_margin_ratio)
+            header_max_bottom = int(height * zones["header_bottom"])
+            header_avail_h = max(1, header_max_bottom - header_top_px)
+
+            # Le bloc d'en-tête doit occuper le plus grand espace possible de
+            # sa bande : on cherche par dichotomie la plus grande taille de
+            # titre (bornée par ``TITLE_FILL_RATIO`` pour laisser une marge de
+            # respiration) pour laquelle il existe une taille de coordonnées
+            # qui tient dans la bande. Titre et coordonnées grandissent donc
+            # ensemble, au lieu d'une taille fixe proportionnelle à la seule
+            # largeur qui laissait un grand vide sous l'en-tête.
+            title_pt_ceiling = max(
+                title_min_pt, int(header_avail_h * self.TITLE_FILL_RATIO)
+            )
+
+            def _fit_header(candidate_title_pt: int, *, enforce_fit: bool):
+                """Mesure le bloc en-tête complet pour une taille de titre.
+
+                Retourne ``None`` si, avec ``enforce_fit=True``, le titre
+                dépasse 3 lignes ou qu'aucune taille de coordonnées ne permet
+                de tenir dans la bande. Avec ``enforce_fit=False`` (utilisé
+                uniquement comme filet de sécurité ultime), retourne toujours
+                un résultat — le plus compact possible.
+                """
+                candidate_title_font = _load_font(font_bold_p, candidate_title_pt)
+                candidate_lines_title = _wrap_balanced(
+                    words_t,
+                    lambda t, f=candidate_title_font: _text_width(t, f),
+                    max_text_width,
                 )
-                if int(height * top_margin_ratio) + candidate_header_h <= header_max_bottom:
-                    info_font = candidate_font
-                    info_lines = candidate_lines
-                    info_line_heights = candidate_heights
-                    line_gap = candidate_gap
-                    break
-            else:
-                # Cas extrême : conserver la plus petite police calculée.
-                try:
-                    info_font = ImageFont.truetype(font_bold_p, 11)
-                except Exception:
-                    info_font = ImageFont.load_default()
-                info_lines = wrap_company_lines(info_font)
-                info_line_heights = [
-                    dummy.textbbox((0, 0), line, font=info_font)[3]
-                    - dummy.textbbox((0, 0), line, font=info_font)[1]
-                    for line in info_lines
+                if len(candidate_lines_title) > 3 and enforce_fit:
+                    return None
+
+                candidate_title_heights = [
+                    _text_height(lt, candidate_title_font) for lt in candidate_lines_title
                 ]
-                line_gap = 4
+                t_line_gap = max(2, round(candidate_title_pt * self.TITLE_LINE_GAP_RATIO))
+                t_sep_gap = max(3, round(candidate_title_pt * self.TITLE_SEP_GAP_RATIO))
+                sep_h = max(1, round(2 * spacing_unit))
+                sep_info_gap = max(4, round(candidate_title_pt * self.SEP_INFO_GAP_RATIO))
+                bottom_pad = max(2, round(candidate_title_pt * self.HEADER_BOTTOM_PAD_RATIO))
+                info_pt_start = max(
+                    info_min_pt, round(candidate_title_pt * self.INFO_TITLE_RATIO)
+                )
 
-            # Calculer hauteurs des lignes de titre (déjà découpé intelligemment)
-            info_total_h = sum(info_line_heights) + line_gap * max(0, len(info_lines) - 1)
-            header_h = sum(title_heights) + 15 + 2 + 25 + info_total_h + 12
+                def _measure(info_pt: int):
+                    info_font = _load_font(font_bold_p, info_pt)
+                    info_lines_c = wrap_company_lines(info_font)
+                    info_heights_c = [_text_height(l, info_font) for l in info_lines_c]
+                    gap = max(1, round(info_pt * self.INFO_LINE_GAP_RATIO))
+                    header_h_c = (
+                        sum(candidate_title_heights)
+                        + t_line_gap * max(0, len(candidate_title_heights) - 1)
+                        + t_sep_gap + sep_h + sep_info_gap
+                        + sum(info_heights_c)
+                        + gap * max(0, len(info_lines_c) - 1)
+                        + bottom_pad
+                    )
+                    return info_font, info_lines_c, info_heights_c, gap, header_h_c
 
-            header_img = Image.new("RGBA", (width, header_h), (0, 0, 0, 0))
+                def _pack(info_pt, info_font, info_lines_c, info_heights_c, gap, header_h_c):
+                    return {
+                        "title_pt": candidate_title_pt,
+                        "title_font": candidate_title_font,
+                        "lines_title": candidate_lines_title,
+                        "title_heights": candidate_title_heights,
+                        "info_pt": info_pt,
+                        "info_font": info_font,
+                        "info_lines": info_lines_c,
+                        "info_heights": info_heights_c,
+                        "line_gap": gap,
+                        "header_h": header_h_c,
+                        "title_line_gap": t_line_gap,
+                        "title_sep_gap": t_sep_gap,
+                        "sep_height": sep_h,
+                        "sep_info_gap": sep_info_gap,
+                        "bottom_pad": bottom_pad,
+                    }
+
+                for candidate_info_pt in range(info_pt_start, info_min_pt - 1, -1):
+                    info_font, info_lines_c, info_heights_c, gap, header_h_c = _measure(
+                        candidate_info_pt
+                    )
+                    if header_top_px + header_h_c <= header_max_bottom:
+                        return _pack(
+                            candidate_info_pt, info_font, info_lines_c, info_heights_c, gap, header_h_c
+                        )
+
+                if not enforce_fit:
+                    # Repli ultime : même le plancher de confort ``info_min_pt``
+                    # peut ne pas suffire sur un très petit canevas (mode
+                    # ``test``…) avec un bloc entreprise conséquent. On
+                    # continue alors de réduire jusqu'à un plancher DUR
+                    # (illisible, mais jamais tronqué) plutôt que de laisser
+                    # le garde-fou rogner le bloc.
+                    hard_info_floor = max(4, round(width * 0.006))
+                    last_result = None
+                    for candidate_info_pt in range(
+                        info_min_pt - 1, hard_info_floor - 1, -1
+                    ):
+                        info_font, info_lines_c, info_heights_c, gap, header_h_c = _measure(
+                            candidate_info_pt
+                        )
+                        last_result = _pack(
+                            candidate_info_pt, info_font, info_lines_c, info_heights_c, gap, header_h_c
+                        )
+                        if header_top_px + header_h_c <= header_max_bottom:
+                            return last_result
+                    if last_result is not None:
+                        return last_result
+                    info_font, info_lines_c, info_heights_c, gap, header_h_c = _measure(
+                        info_min_pt
+                    )
+                    return _pack(
+                        info_min_pt, info_font, info_lines_c, info_heights_c, gap, header_h_c
+                    )
+                return None
+
+            # Filet de sécurité : même le plancher de lisibilité ABSOLU peut
+            # ne pas tenir sur un très petit canevas (mode ``test`` à 25 % de
+            # résolution, avec un titre très long). Dans ce cas pathologique,
+            # on préfère rogner encore la police plutôt que de tronquer ou
+            # clamper le bloc — l'absence de troncature prime sur le plancher
+            # de confort (qui reste respecté dans tous les cas réalistes).
+            hard_floor_pt = max(6, round(width * 0.010))
+            fallback_pt = title_min_pt
+            best = _fit_header(fallback_pt, enforce_fit=False)
+            while (
+                best is not None
+                and header_top_px + best["header_h"] > header_max_bottom
+                and fallback_pt > hard_floor_pt
+            ):
+                fallback_pt = max(hard_floor_pt, int(fallback_pt * 0.85))
+                best = _fit_header(fallback_pt, enforce_fit=False)
+
+            lo, hi = title_min_pt, title_pt_ceiling
+            while lo < hi:
+                mid = (lo + hi + 1) // 2
+                result = _fit_header(mid, enforce_fit=True)
+                if result is not None:
+                    best = result
+                    lo = mid
+                else:
+                    hi = mid - 1
+
+            assert best is not None, (
+                "_fit_header(enforce_fit=False) doit toujours retourner un "
+                "résultat (filet de sécurité)"
+            )
+            title_pt = best["title_pt"]
+            title_font = best["title_font"]
+            lines_title = best["lines_title"]
+            title_heights = best["title_heights"]
+            info_pt = best["info_pt"]
+            info_font = best["info_font"]
+            info_lines = best["info_lines"]
+            info_line_heights = best["info_heights"]
+            line_gap = best["line_gap"]
+            header_h = best["header_h"]
+            TITLE_LINE_GAP = best["title_line_gap"]
+            TITLE_SEP_GAP = best["title_sep_gap"]
+            SEP_HEIGHT = best["sep_height"]
+            SEP_INFO_GAP = best["sep_info_gap"]
+            HEADER_BOTTOM_PAD = best["bottom_pad"]
+
+            logger.info(
+                "VideoComposer: en-tête %dx%d (%s) — titre %dpt (%d ligne(s)), "
+                "coordonnées %dpt (%d ligne(s)), hauteur %d/%d px",
+                width, height, zones_profile, title_pt, len(lines_title),
+                info_pt, len(info_lines), header_h, header_avail_h,
+            )
+
+            # Garde-fou : le bas réel de l'en-tête ne peut jamais franchir sa
+            # bande réservée (donc jamais mordre sur la zone sous-titres).
+            header_bottom_px = header_top_px + header_h
+            if header_bottom_px > header_max_bottom:
+                logger.warning(
+                    "VideoComposer: en-tête (%d px) dépasserait sa zone (%d px) "
+                    "pour %dx%d (%s) — clamp appliqué",
+                    header_bottom_px,
+                    header_max_bottom,
+                    width,
+                    height,
+                    zones_profile,
+                )
+                header_bottom_px = header_max_bottom
+                header_h = max(1, header_max_bottom - header_top_px)
+
+            # Rendu sur-échantillonné : on dessine à un multiple de la
+            # résolution cible puis on réduit par interpolation Lanczos, pour
+            # un texte net même en mode de qualité réduit (voir
+            # ``_supersample_factor``). Le placement (``header_top_px``,
+            # ``header_h``) reste inchangé : seule la netteté du rendu varie.
+            ss = _supersample_factor(quality_scale)
+            render_w = width * ss
+            title_font_draw = title_font if ss == 1 else _load_font(font_bold_p, title_pt * ss)
+            info_font_draw = info_font if ss == 1 else _load_font(font_bold_p, info_pt * ss)
+
+            header_img = Image.new("RGBA", (render_w, max(1, header_h * ss)), (0, 0, 0, 0))
             draw = ImageDraw.Draw(header_img)
+            title_rgb = _hex_to_rgb(branding.get("text_color", "#000000"))
 
             # 1. Titre (Centré, SANS AUCUN CADRE BLEU/FOND)
             y_t = 0
             for lt in lines_title:
-                bb = dummy.textbbox((0, 0), lt, font=title_font)
+                bb = dummy.textbbox((0, 0), lt, font=title_font_draw)
                 tw = bb[2] - bb[0]
                 th = bb[3] - bb[1]
-                title_rgb = _hex_to_rgb(branding.get("text_color", "#000000"))
-                draw.text(((width - tw) // 2, y_t), lt, font=title_font, fill=(*title_rgb, 255))
-                y_t += th + 10
+                draw.text(((render_w - tw) // 2, y_t), lt, font=title_font_draw, fill=(*title_rgb, 255))
+                y_t += th + TITLE_LINE_GAP * ss
 
             # 2. Ligne de séparation fine centrée
-            sep_y = y_t + 15
-            sep_w = int(width * 0.45)
+            sep_y = y_t + TITLE_SEP_GAP * ss
+            sep_w = int(render_w * 0.45)
             draw.line(
-                [((width - sep_w) // 2, sep_y), ((width + sep_w) // 2, sep_y)],
+                [((render_w - sep_w) // 2, sep_y), ((render_w + sep_w) // 2, sep_y)],
                 fill=(70, 95, 130, 255),
-                width=2,
+                width=max(1, SEP_HEIGHT * ss),
             )
 
             # 3. Infos entreprise centrées, SANS CADRE
-            y_cursor = sep_y + 25
-            for idx, text in enumerate(info_lines):
-                text_rgb = _hex_to_rgb(branding.get("text_color", "#000000"))
-                fill_color = (*text_rgb, 255)
-                bb = dummy.textbbox((0, 0), text, font=info_font)
+            y_cursor = sep_y + SEP_INFO_GAP * ss
+            for text in info_lines:
+                fill_color = (*title_rgb, 255)
+                bb = dummy.textbbox((0, 0), text, font=info_font_draw)
                 tw = bb[2] - bb[0]
-                draw.text(((width - tw) // 2, y_cursor), text, font=info_font, fill=fill_color)
+                draw.text(((render_w - tw) // 2, y_cursor), text, font=info_font_draw, fill=fill_color)
                 line_height = bb[3] - bb[1]
-                y_cursor += line_height + line_gap
+                y_cursor += line_height + line_gap * ss
+
+            if ss > 1:
+                header_img = header_img.resize((width, max(1, header_h)), Image.LANCZOS)
 
             header_clip = ImageClip(np.array(header_img)).set_position(
-                (0, int(height * top_margin_ratio))
+                (0, header_top_px)
             )
             clips.append(header_clip)
         except Exception as exc:
@@ -607,9 +1092,22 @@ class VideoComposer:
 
                 logo_img = Image.open(BytesIO(response.content)).convert("RGBA")
 
-                logo_target_width = int(width * 0.15)
+                # Le logo partage la bande basse avec l'onde. Sa taille est
+                # réduite si nécessaire pour tenir intégralement dans cette
+                # bande, sans jamais recouvrir les sous-titres.
+                logo_zone_top = int(height * zones["logo_top"])
+                logo_zone_bottom = int(height * zones["logo_bottom"])
+                available_logo_h = max(1, logo_zone_bottom - logo_zone_top)
+
+                logo_target_width = int(width * 0.13)
                 ratio = logo_target_width / logo_img.width
                 logo_target_height = int(logo_img.height * ratio)
+
+                if logo_target_height > available_logo_h:
+                    ratio = available_logo_h / max(1, logo_img.height)
+                    logo_target_width = max(1, int(logo_img.width * ratio))
+                    logo_target_height = available_logo_h
+
                 logo_img = logo_img.resize(
                     (logo_target_width, logo_target_height), Image.LANCZOS
                 )
@@ -617,10 +1115,10 @@ class VideoComposer:
                 logo_array = np.array(logo_img)
                 logo_clip = ImageClip(logo_array, ismask=False)
 
-                margin_x = int(width * 0.05)
-                margin_y = int(height * 0.05)
+                margin_x = int(width * 0.04)
+                # Centrage vertical du logo dans la bande commune onde/logo.
                 pos_x = width - logo_target_width - margin_x
-                pos_y = height - logo_target_height - margin_y
+                pos_y = logo_zone_top + max(0, (available_logo_h - logo_target_height) // 2)
 
                 logo_clip = logo_clip.set_position((pos_x, pos_y))
                 clips.append(logo_clip)
@@ -628,7 +1126,27 @@ class VideoComposer:
             except Exception as exc:
                 logger.warning("VideoComposer: impossible de charger le logo (%s).", exc)
 
-        return CompositeVideoClip(clips, size=(width, height))
+        return CompositeVideoClip(clips, size=(width, height)), header_bottom_px
+
+    def _build_branding_overlay(
+        self,
+        width: int,
+        height: int,
+        logo_url: Optional[str],
+        title: Optional[str] = None,
+        branding_data: Optional[dict] = None,
+        platform: Optional[str] = None,
+    ) -> "CompositeVideoClip":
+        """Rétro-compatibilité : retourne uniquement le clip d'overlay.
+
+        Conserve la signature historique attendue par les tests. Les appelants
+        ayant besoin du bas réel de l'en-tête utilisent
+        :meth:`_build_branding_overlay_ex`.
+        """
+        clip, _ = self._build_branding_overlay_ex(
+            width, height, logo_url, title, branding_data, platform
+        )
+        return clip
 
     # ------------------------------------------------------------------
     # Layer 3 — Animated text layer
@@ -643,10 +1161,24 @@ class VideoComposer:
         font_path: Optional[str],
         text_color: str = "#000000",
         audio_duration_ms: Optional[int] = None,
+        header_bottom: Optional[int] = None,
+        platform: Optional[str] = None,
+        quality_scale: float = 1.0,
     ) -> "CompositeVideoClip":
         """
         Construit la couche de texte animé synchronisé avec les timings TTS.
-        Simplifié pour garantir l'affichage des sous-titres comme dans le script de référence.
+
+        Les sous-titres sont positionnés **sous** le bas réel de l'en-tête
+        (`header_bottom`) et confinés dans la zone réservée du format. L'onde
+        sonore est ancrée sous le bloc de sous-titres, elle-même plafonnée
+        avant le début de la zone du logo. Aucun chevauchement n'est donc
+        possible, quelle que soit la longueur du titre ou des coordonnées.
+
+        ``platform`` permet d'utiliser les zones YouTube (décalées vers le bas)
+        afin que les sous-titres restent sous l'en-tête agrandi.
+
+        ``quality_scale`` pilote le sur-échantillonnage du rendu texte (voir
+        ``_supersample_factor``) pour un rendu net à toute résolution.
         """
         if not _MOVIEPY_AVAILABLE:
             raise ImportError(_MP_IMPORT_ERROR)
@@ -655,22 +1187,63 @@ class VideoComposer:
         from PIL import Image, ImageDraw, ImageFont
         import numpy as np
 
-        # La résolution finale peut être réduite par VIDEO_QUALITY_MODE. Une
-        # taille minimale fixe de 40 px rendait alors les sous-titres énormes
-        # en mode low/test. La taille est proportionnelle à la largeur et
-        # bornée pour rester lisible sur tous les formats.
-        if height > width:
-            sub_pt = int(48 * width / 1080)
-        else:
-            sub_pt = int(42 * width / 1920)
-        sub_pt = max(18, min(58, sub_pt))
-        try:
-            font_obj = ImageFont.truetype('/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf', sub_pt)
-        except Exception:
-            font_obj = ImageFont.load_default()
+        font_path_bold = "/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf"
+
+        def _load_font(size: float):
+            try:
+                return ImageFont.truetype(font_path_bold, max(1, int(round(size))))
+            except Exception:
+                return ImageFont.load_default()
+
+        # Zones réservées propres au format (portrait / carré / paysage).
+        # Pour YouTube, la bande sous-titres est décalée vers le bas afin de
+        # tenir compte de l'en-tête agrandi (coordonnées complètes).
+        zones = self.LAYOUT_ZONES[self._zones_profile(width, height, platform)]
+        subtitle_zone_top = int(height * zones["subtitle_top"])
+        subtitle_zone_bottom = int(height * zones["subtitle_bottom"])
+        # Bande commune onde/logo, disjointe des sous-titres. Les deux éléments
+        # sont séparés horizontalement, jamais par une bande verticale distincte.
+        wave_zone_top = int(height * zones["wave_top"])
+        wave_zone_bottom = int(height * zones["wave_bottom"])
+        # Marge de sécurité entre le bas du header et le haut des sous-titres.
+        safe_gap = max(8, int(height * 0.02))
+        # Ordonnée d'ancrage des sous-titres : jamais au-dessus du header réel,
+        # et jamais au-delà du début de la bande onde/logo. Cette seconde borne
+        # est indispensable : le bas du header ne doit pas pouvoir pousser le
+        # bloc dans la bande basse.
+        anchor_y = max(
+            subtitle_zone_top,
+            (header_bottom + safe_gap) if header_bottom else subtitle_zone_top,
+        )
+        anchor_y = min(
+            anchor_y,
+            subtitle_zone_bottom - 1,
+            wave_zone_top - 1,
+        )
+        # La borne absolue du bloc est le début de la bande onde/logo, et non
+        # seulement le bas nominal de la bande sous-titres. Cette borne reste
+        # vraie même si un appelant fournit un header très grand ou si le
+        # découpage produit plusieurs lignes.
+        max_block_h = max(1, wave_zone_top - anchor_y)
+
+        # on part d'une taille généreuse (proportionnelle à la hauteur
+        # disponible) plutôt que d'une taille fixe proportionnelle à la seule
+        # largeur. Le plancher de confort est dépassable en dernier recours :
+        # l'invariant de non-chevauchement prime sur la taille minimale.
+        SUBTITLE_MIN_PT = self.SUBTITLE_MIN_PT_ABS
+        subtitle_hard_floor = max(1, round(width * 0.004))
+        sub_pt = max(SUBTITLE_MIN_PT, int(max_block_h * 0.34))
+        sub_pt = min(sub_pt, int(width * 0.10))
+        # Ces espacements sont inclus dans la mesure et le dessin. Ils se
+        # réduisent avec la bande disponible afin que le plancher de police ne
+        # puisse pas, à lui seul, faire déborder le bloc.
+        subtitle_line_gap = max(1, min(10, int(max_block_h * 0.04)))
+        subtitle_pad = max(1, min(10, int(max_block_h * 0.08)))
+        font_obj = _load_font(sub_pt)
 
         dummy_draw = ImageDraw.Draw(Image.new('RGBA', (1, 1)))
         text_clips: List["ImageClip"] = []
+        ss = _supersample_factor(quality_scale)
 
         def _timing_value(timing: Any, name: str, default: int = 0) -> int:
             value = getattr(timing, name, None) if not isinstance(timing, dict) else timing.get(name)
@@ -687,7 +1260,7 @@ class VideoComposer:
                 raise ValueError(
                     "Les timings TTS sont requis pour générer des sous-titres synchronisés."
                 )
-            sub_y = int(height * 0.65) if height > width else int(height * 0.68)
+            sub_y = anchor_y
 
             word_cursor = 0
             for i, scene_text in enumerate(script_segments):
@@ -698,60 +1271,84 @@ class VideoComposer:
                 max_w = int(width * 0.88)
 
                 # Réduire progressivement la police si le bloc est trop large
-                # ou trop haut. Cela s'applique également aux rendus basse
-                # résolution et évite le clipping des sous-titres.
+                # ou trop haut. La condition d'arrêt porte uniquement sur la
+                # hauteur réelle : même 4 lignes sont acceptées si elles
+                # tiennent, mais aucune ligne ne peut atteindre wave_top.
                 subtitle_font = font_obj
-                lines = []
+                seg_sub_pt = sub_pt
+                lines: List[str] = []
+                block_height = 0
                 while True:
-                    lines, cur = [], []
-                    for word in words:
-                        test = " ".join(cur + [word])
-                        bb = dummy_draw.textbbox((0, 0), test, font=subtitle_font)
-                        if bb[2] - bb[0] <= max_w:
-                            cur.append(word)
-                        else:
-                            if cur:
-                                lines.append(" ".join(cur))
-                            cur = [word]
-                    if cur:
-                        lines.append(" ".join(cur))
+                    lines = _wrap_balanced(
+                        words,
+                        lambda t, f=subtitle_font: (
+                            dummy_draw.textbbox((0, 0), t, font=f)[2]
+                            - dummy_draw.textbbox((0, 0), t, font=f)[0]
+                        ),
+                        max_w,
+                    )
 
                     line_heights = [
                         dummy_draw.textbbox((0, 0), line, font=subtitle_font)[3]
                         - dummy_draw.textbbox((0, 0), line, font=subtitle_font)[1]
                         for line in lines
                     ]
-                    block_height = sum(line_heights) + 10 * max(0, len(lines) - 1) + 20
-                    if (len(lines) <= 3 and block_height <= int(height * 0.20)) or sub_pt <= 18:
+                    block_height = (
+                        sum(line_heights)
+                        + subtitle_line_gap * max(0, len(lines) - 1)
+                        + subtitle_pad * 2
+                    )
+                    if block_height <= max_block_h:
                         break
-                    sub_pt = max(18, int(sub_pt * 0.88))
-                    try:
-                        subtitle_font = ImageFont.truetype(
-                            "/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf",
-                            sub_pt,
+                    # Le non-chevauchement est prioritaire sur la lisibilité :
+                    # le plancher de confort peut être franchi sur un canevas
+                    # exceptionnellement petit. On continue jusqu'à une taille
+                    # réellement contenue, avec 1 pt comme borne terminale.
+                    if seg_sub_pt <= subtitle_hard_floor:
+                        logger.warning(
+                            "VideoComposer: sous-titre sous le plancher de confort "
+                            "(%dpt) pour rester au-dessus de la bande onde/logo",
+                            subtitle_hard_floor,
                         )
-                    except Exception:
-                        break
+                    next_pt = max(1, int(seg_sub_pt * 0.88))
+                    if next_pt >= seg_sub_pt:
+                        next_pt = seg_sub_pt - 1
+                    seg_sub_pt = max(1, next_pt)
+                    subtitle_font = _load_font(seg_sub_pt)
 
                 line_heights = [
                     dummy_draw.textbbox((0, 0), line, font=subtitle_font)[3]
                     - dummy_draw.textbbox((0, 0), line, font=subtitle_font)[1]
                     for line in lines
                 ]
-                th = sum(line_heights) + 10 * (len(lines) - 1)
-                pad_y = 10
-                bh = th + pad_y * 2
+                th = sum(line_heights) + subtitle_line_gap * (len(lines) - 1)
+                pad_y = subtitle_pad
+                bh = min(max_block_h, th + pad_y * 2)
+                # Le calcul ci-dessus doit normalement suffire. Cette borne
+                # défensive protège toutefois les très petits canevas contre
+                # un arrondi de police : le bitmap ne dépasse jamais wave_top.
+                if bh < th + 2:
+                    pad_y = 1
+                    bh = min(max_block_h, th + 2)
 
-                img = Image.new('RGBA', (width, bh), (0, 0, 0, 0))
+                # Rendu sur-échantillonné pour un texte net à toute résolution
+                # (voir ``_supersample_factor``) : dessin à ``ss``× la taille,
+                # puis réduction Lanczos avant de composer.
+                render_w = width * ss
+                draw_font = subtitle_font if ss == 1 else _load_font(seg_sub_pt * ss)
+                img = Image.new('RGBA', (render_w, max(1, bh * ss)), (0, 0, 0, 0))
                 draw = ImageDraw.Draw(img)
 
-                y_l = pad_y
+                y_l = pad_y * ss
                 for line in lines:
-                    bb = dummy_draw.textbbox((0, 0), line, font=subtitle_font)
+                    bb = dummy_draw.textbbox((0, 0), line, font=draw_font)
                     tw = bb[2] - bb[0]
                     lh = bb[3] - bb[1]
-                    draw.text(((width - tw) // 2, y_l), line, font=subtitle_font, fill=(*_hex_to_rgb(text_color), 255))
-                    y_l += lh + 10
+                    draw.text(((render_w - tw) // 2, y_l), line, font=draw_font, fill=(*_hex_to_rgb(text_color), 255))
+                    y_l += lh + subtitle_line_gap * ss
+
+                if ss > 1:
+                    img = img.resize((width, max(1, bh)), Image.LANCZOS)
 
                 # Les sous-titres visibles suivent exactement la même timeline
                 # TTS que le SRT, sans extension à la durée du fichier audio.
@@ -796,10 +1393,13 @@ class VideoComposer:
             else:
                 total_dur = 10.0
 
-            wave_w = int(width * 0.42)
-            wave_h = int(height * 0.035)
-            sub_y = int(height * 0.65) if height > width else int(height * 0.68)
-            wave_y = sub_y + int(height * 0.12)
+            wave_geometry = self._wave_geometry(width, height, platform)
+            wave_x = wave_geometry["x"]
+            wave_w = wave_geometry["width"]
+            wave_h = wave_geometry["height"]
+            # L'onde et le logo sont centrés sur la même ligne dans la bande
+            # commune. Le logo est ancré à droite par _build_branding_overlay_ex.
+            wave_y = wave_geometry["y"]
 
             # Utiliser un FPS réduit pour l'animation (10 FPS suffit pour onde sonore)
             wave_fps = 10  # Animation simple, pas besoin de plus
@@ -836,7 +1436,7 @@ class VideoComposer:
 
             clip_rgb = ImageSequenceClip(frames_rgb, fps=wave_fps).fx(vfx.loop, duration=total_dur)
             mask_clip = VideoClip(lambda t: mask_frames[int((t * wave_fps) % wave_fps)], ismask=True, duration=total_dur)
-            wave_clip = clip_rgb.set_mask(mask_clip).set_position(('center', wave_y))
+            wave_clip = clip_rgb.set_mask(mask_clip).set_position((wave_x, wave_y))
             text_clips.append(wave_clip)
         except Exception as exc_wave:
             logger.warning("VideoComposer: impossible de créer l'onde sonore animée: %s", exc_wave)
@@ -962,13 +1562,15 @@ class VideoComposer:
                 background_color=(params.branding_data or {}).get("background_color", "#ffffff"),
             )
 
-            # 3 — Branding overlay
-            branding = self._build_branding_overlay(
+            # 3 — Branding overlay (retourne aussi le bas réel de l'en-tête)
+            branding, header_bottom = self._build_branding_overlay_ex(
                 width=width,
                 height=height,
                 logo_url=params.logo_url,
                 title=params.title,
                 branding_data=params.branding_data,
+                platform=params.plateforme_cible,
+                quality_scale=scale,
                 # CORRECTION : ne plus passer legende
             )
 
@@ -988,6 +1590,9 @@ class VideoComposer:
                 font_path=font_path,
                 text_color=(params.branding_data or {}).get("text_color", "#000000"),
                 audio_duration_ms=params.audio_duration_ms,
+                header_bottom=header_bottom,
+                platform=params.plateforme_cible,
+                quality_scale=scale,
             )
 
             # 6 — Audio : lecture directe depuis le stockage (MySQL ou MinIO) sans HTTP

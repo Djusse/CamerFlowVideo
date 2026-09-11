@@ -44,7 +44,7 @@ def service():
 
 @pytest.fixture
 def seeded_db(db, service):
-    """Base pré-remplie avec les 12 templates par défaut via seed_defaults."""
+    """Base pré-remplie avec les 15 templates par défaut via seed_defaults."""
     service.seed_defaults(db)
     return db
 
@@ -299,15 +299,15 @@ def test_seed_defaults_is_idempotent(db, service):
     """
     service.seed_defaults(db)
     count_after_first = db.query(PromptTemplate).count()
-    assert count_after_first == 12, (
-        f"Le premier seed doit insérer 12 templates, got {count_after_first}"
+    assert count_after_first == 15, (
+        f"Le premier seed doit insérer 15 templates, got {count_after_first}"
     )
 
     service.seed_defaults(db)
     count_after_second = db.query(PromptTemplate).count()
-    assert count_after_second == 12, (
+    assert count_after_second == 15, (
         f"Le second seed ne doit pas créer de doublons : "
-        f"attendu 12, obtenu {count_after_second}"
+        f"attendu 15, obtenu {count_after_second}"
     )
 
 
@@ -386,7 +386,7 @@ def test_migrate_seeds_inserts_message_linkedin_templates(db, service):
 
     service.migrate_seeds(db)
     count = db.query(PromptTemplate).count()
-    assert count == 12, f"Attendu 12 templates après migration, got {count}"
+    assert count == 15, f"Attendu 15 templates après migration, got {count}"
 
     msg_count = (
         db.query(PromptTemplate)
@@ -394,3 +394,235 @@ def test_migrate_seeds_inserts_message_linkedin_templates(db, service):
         .count()
     )
     assert msg_count == 3
+
+
+# ---------------------------------------------------------------------------
+# Tests YouTube — présence et contrat de sortie (scènes + légende)
+# ---------------------------------------------------------------------------
+
+# Mapping catégorie → content_type du seed YouTube correspondant
+_YOUTUBE_SEEDS = {
+    "doc1": "logiciel",
+    "doc2": "formation",
+    "doc3": "all",
+}
+
+# Nom lisible attendu pour chaque catégorie de seed YouTube
+_YOUTUBE_SEED_NAMES = {
+    "doc1": "Logiciel × YouTube (vidéo)",
+    "doc2": "Formation × YouTube (vidéo)",
+    "doc3": "Branding & Éducatif × YouTube (vidéo)",
+}
+
+# type_contenu réellement présent dans une ligne Excel, par catégorie
+# (doc3 est routé via ses 4 types métier, pas via "all").
+_YOUTUBE_ROW_CONTENT_TYPES = {
+    "doc1": "logiciel",
+    "doc2": "formation",
+    "doc3": "branding_projet",
+}
+
+
+def _get_youtube_template(db, category):
+    """Retourne le template seed YouTube de la catégorie donnée."""
+    return (
+        db.query(PromptTemplate)
+        .filter(
+            PromptTemplate.category == category,
+            PromptTemplate.platform == "YouTube",
+            PromptTemplate.publication_type == "video",
+        )
+        .first()
+    )
+
+
+@pytest.mark.parametrize("category,content_type", list(_YOUTUBE_SEEDS.items()))
+def test_seed_defaults_inserts_youtube_templates(
+    seeded_db, category, content_type
+):
+    """
+    seed_defaults() doit créer un template YouTube (vidéo) par catégorie,
+    avec la plateforme et le content_type attendus.
+    """
+    template = _get_youtube_template(seeded_db, category)
+
+    assert template is not None, (
+        f"Aucun template YouTube seedé pour la catégorie {category!r}"
+    )
+    assert template.platform == "YouTube"
+    assert template.publication_type == "video"
+    assert template.content_type == content_type
+    assert template.name == _YOUTUBE_SEED_NAMES[category]
+
+
+@pytest.mark.parametrize("category", list(_YOUTUBE_SEEDS.keys()))
+def test_youtube_body_contains_scenes_and_legende_contract(
+    seeded_db, category
+):
+    """
+    Chaque corps YouTube doit inclure le contrat de sortie :
+    un tableau ``scenes`` (réponse en scènes) ET un champ ``legende``.
+    """
+    template = _get_youtube_template(seeded_db, category)
+    assert template is not None
+    body = template.body
+
+    # Contrat JSON : réponse en scènes
+    assert '"scenes"' in body, (
+        f"Le prompt YouTube {category} doit exiger un tableau 'scenes'"
+    )
+    # Contrat JSON : légende
+    assert '"legende"' in body, (
+        f"Le prompt YouTube {category} doit exiger un champ 'legende'"
+    )
+
+
+@pytest.mark.parametrize("category", list(_YOUTUBE_SEEDS.keys()))
+def test_youtube_body_declares_scene_by_scene_and_legende(
+    seeded_db, category
+):
+    """
+    Le corps doit explicitement demander une génération SCÈNE PAR SCÈNE
+    et une LÉGENDE (et non une simple description).
+    """
+    template = _get_youtube_template(seeded_db, category)
+    assert template is not None
+    body = template.body
+
+    assert "SCÈNE PAR SCÈNE" in body, (
+        f"Le prompt YouTube {category} doit demander un script SCÈNE PAR SCÈNE"
+    )
+    assert "LÉGENDE YouTube" in body, (
+        f"Le prompt YouTube {category} doit définir une LÉGENDE YouTube"
+    )
+
+
+@pytest.mark.parametrize("category", list(_YOUTUBE_SEEDS.keys()))
+def test_youtube_body_defines_all_required_scene_keys(
+    seeded_db, category
+):
+    """
+    Les trois clés obligatoires de chaque scène (index, title, narration)
+    doivent apparaître dans le contrat de sortie du prompt YouTube.
+    """
+    template = _get_youtube_template(seeded_db, category)
+    assert template is not None
+    body = template.body
+
+    for key in ('"index"', '"title"', '"narration"'):
+        assert key in body, (
+            f"Le contrat de scènes du prompt YouTube {category} "
+            f"doit définir la clé {key}"
+        )
+
+
+@pytest.mark.parametrize("category", list(_YOUTUBE_SEEDS.keys()))
+def test_youtube_body_carries_youtube_specific_instructions(
+    seeded_db, category
+):
+    """
+    Chaque prompt YouTube doit porter les instructions propres à la
+    plateforme (hook 5 s, rétention, phrases 8-12 mots, max 3 hashtags).
+    """
+    template = _get_youtube_template(seeded_db, category)
+    assert template is not None
+    body = template.body
+
+    assert "Instructions complémentaires YouTube" in body
+    assert "5 premières secondes" in body
+    assert "8-12 mots" in body
+    assert "Maximum 3 hashtags" in body
+
+
+def test_youtube_seed_is_migrated_when_absent(db, service):
+    """
+    migrate_seeds() doit insérer les 3 templates YouTube sur une base
+    historique qui n'en contient aucun (scénario d'une base existante).
+    """
+    from app.services.prompt_template_service import _DEFAULT_TEMPLATES
+
+    # Base historique : tous les seeds SAUF les 3 YouTube.
+    for entry in _DEFAULT_TEMPLATES:
+        if entry["platform"] == "YouTube":
+            continue
+        db.add(PromptTemplate(**entry))
+    db.commit()
+
+    assert db.query(PromptTemplate).count() == 12
+    assert (
+        db.query(PromptTemplate)
+        .filter(PromptTemplate.platform == "YouTube")
+        .count()
+        == 0
+    )
+
+    service.migrate_seeds(db)
+
+    youtube_count = (
+        db.query(PromptTemplate)
+        .filter(
+            PromptTemplate.platform == "YouTube",
+            PromptTemplate.publication_type == "video",
+        )
+        .count()
+    )
+    assert youtube_count == 3, (
+        f"migrate_seeds doit insérer 3 templates YouTube, got {youtube_count}"
+    )
+    assert db.query(PromptTemplate).count() == 15
+
+
+@pytest.mark.parametrize("category", list(_YOUTUBE_SEEDS.keys()))
+def test_youtube_template_is_selectable_via_find_for_row(
+    seeded_db, service, category
+):
+    """
+    find_for_row() doit résoudre les lignes YouTube vers le template seedé
+    correspondant (plus de TemplateNotFoundError).
+    """
+    content_type = _YOUTUBE_ROW_CONTENT_TYPES[category]
+
+    template = service.find_for_row(
+        seeded_db,
+        type_contenu=content_type,
+        plateforme="YouTube",
+        publication_type="video",
+    )
+
+    assert template is not None, (
+        f"find_for_row doit trouver un template YouTube pour {content_type!r}"
+    )
+    assert template.category == category
+    assert template.platform == "YouTube"
+
+
+def test_seed_matrix_covers_all_fifteen_combinations(seeded_db):
+    """
+    Contrôle global : 15 seeds = 3 catégories × 4 plateformes (vidéo)
+    + 3 catégories × 1 plateforme (message_linkedin).
+    """
+    templates = seeded_db.query(PromptTemplate).all()
+    assert len(templates) == 15
+
+    video_combos = {
+        (t.category, t.platform)
+        for t in templates
+        if t.publication_type == "video"
+    }
+    expected_video = {
+        (cat, plat)
+        for cat in ("doc1", "doc2", "doc3")
+        for plat in ("TikTok", "Facebook", "LinkedIn", "YouTube")
+    }
+    assert video_combos == expected_video, (
+        f"Combinaisons vidéo manquantes : {expected_video - video_combos}"
+    )
+
+    msg_combos = {
+        (t.category, t.platform)
+        for t in templates
+        if t.publication_type == "message_linkedin"
+    }
+    assert msg_combos == {
+        (cat, "LinkedIn") for cat in ("doc1", "doc2", "doc3")
+    }

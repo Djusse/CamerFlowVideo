@@ -21,7 +21,7 @@
 
 import {
     LayoutDashboard,
-    FileText,
+    Video,
     Settings,
     LogOut,
     ChevronLeft,
@@ -80,7 +80,7 @@ const Sidebar = ({ isCollapsed, setIsCollapsed, currentProjectId, showScriptHist
      */
     const navItems = [
         { icon: LayoutDashboard, label: t('nav.projects'), path: '/dashboard' },
-        { icon: FileText, label: t('nav.logs'), path: '/logs' },
+        { icon: Video, label: 'Suivi des vidéos', path: '/video-monitor' },
         { icon: Share2, label: 'Réseaux Sociaux', path: '/social' },
         { icon: LayoutTemplate, label: 'Templates', path: '/templates' },
         { icon: Building2, label: 'Branding', path: '/branding' },

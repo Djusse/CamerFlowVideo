@@ -1,4 +1,4 @@
-from pydantic import BaseModel
+from pydantic import BaseModel, Field, field_validator
 from datetime import datetime
 from typing import Optional, List, Any
 from app.models.project import WorkflowStatus, PublicationType
@@ -49,17 +49,48 @@ class ProjectBase(BaseModel):
     publication_type: PublicationType = PublicationType.VIDEO
 
 class ProjectCreate(BaseModel):
-    """Schéma de validation pour l'initialisation d'un nouveau projet."""
+    """
+    Schéma de validation pour l'initialisation d'un nouveau projet.
+
+    Un projet est généré pour **une seule plateforme cible** : c'est ce choix
+    qui détermine les prompts utilisés et l'interface présentée à l'utilisateur.
+    La liste ``platforms`` doit donc contenir exactement une plateforme.
+    """
     name: str
-    platforms: List[str] # Listes des réseaux cibles (ex: ["LINKEDIN", "TIKTOK"])
+    platforms: List[str] = Field(
+        ...,
+        min_length=1,
+        max_length=1,
+        description="Plateforme cible unique (ex: ['LINKEDIN'])",
+    )
     publication_type: PublicationType = PublicationType.VIDEO
+
+    @field_validator("platforms")
+    @classmethod
+    def _validate_single_platform(cls, value: List[str]) -> List[str]:
+        """Garantit qu'une seule plateforme cible est fournie."""
+        if len(value) != 1:
+            raise ValueError("Un projet doit cibler exactement une seule plateforme.")
+        return value
 
 class ProjectUpdate(BaseModel):
     """Schéma permettant la modification partielle d'un projet."""
     name: Optional[str] = None
     status: Optional[WorkflowStatus] = None
-    platforms: Optional[List[str]] = None
+    platforms: Optional[List[str]] = Field(
+        default=None,
+        max_length=1,
+        description="Plateforme cible unique (ex: ['LINKEDIN'])",
+    )
     publication_type: Optional[PublicationType] = None
+
+    @field_validator("platforms")
+    @classmethod
+    def _validate_single_platform(cls, value: Optional[List[str]]) -> Optional[List[str]]:
+        """Garantit qu'une mise à jour ne cible pas plus d'une plateforme."""
+        if value is not None and len(value) > 1:
+            raise ValueError("Un projet doit cibler exactement une seule plateforme.")
+        return value
 
 class ProjectResponse(ProjectBase):
     """Format de sortie standard d'un projet renvoyé par l'API."""

@@ -13,6 +13,7 @@
 
 import { useState, useEffect, useRef } from 'react';
 import { X, Loader2, AlertCircle, Film, Download } from 'lucide-react';
+import { getPlatformPreviewClass } from '../project/VideoPreview/platform';
 
 interface VideoPlayerProps {
   rowId: string;
@@ -112,8 +113,8 @@ export default function VideoPlayer({
           </div>
         </div>
 
-        {/* Video area */}
-        <div className="bg-black aspect-video flex items-center justify-center">
+        {/* Video area — ratio aligné sur la plateforme cible (9:16, 1:1, 16:9) */}
+        <div className={`bg-black ${getPlatformPreviewClass(platFormeCible)} flex items-center justify-center`}>
           {loading ? (
             <div className="flex flex-col items-center gap-3 text-white">
               <Loader2 className="w-8 h-8 animate-spin" />
@@ -135,7 +136,7 @@ export default function VideoPlayer({
               ref={videoRef}
               src={url}
               controls
-              className="w-full h-full"
+              className="w-full h-full object-contain"
               aria-label={`Vidéo — ${idVideo}`}
               onError={() => {
                 void fetchUrl();

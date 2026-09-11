@@ -25,6 +25,27 @@ import api from './axios';
 // INTERFACES TYPESCRIPT VIDEOS
 // ========================================
 
+export type VideoStatus = 'PENDING' | 'GENERATING' | 'PROCESSING' | 'READY' | 'FAILED';
+
+export interface VideoMonitorItem {
+    id: number | string;
+    source: 'video_version' | 'pipeline_row';
+    source_id?: string | null;
+    project_id?: string | null;
+    project_name: string;
+    project_type: string;
+    version: number;
+    status: VideoStatus;
+    video_url?: string | null;
+    job_id?: string | null;
+    provider?: string | null;
+    duration: number;
+    format: string;
+    quality: string;
+    created_at: string;
+    updated_at: string;
+}
+
 /**
  * Interface représentant une version vidéo générée
  * Contient toutes les métadonnées de la vidéo et son statut de traitement
@@ -137,6 +158,13 @@ export const getVideo = async (videoId: number): Promise<VideoVersion> => {
  * @param projectId - ID du projet pour filtrage (optionnel)
  * @returns Promise<VideoHistoryItem[]> - Liste des vidéos avec métadonnées
  */
+export const getVideoMonitor = async (skip = 0, limit = 500): Promise<VideoMonitorItem[]> => {
+    const response = await api.get<VideoMonitorItem[]>('/monitor/videos', {
+        params: { skip, limit },
+    });
+    return response.data;
+};
+
 export const getVideoHistory = async (projectId?: string): Promise<VideoHistoryItem[]> => {
     const params = projectId ? { project_id: projectId } : {};
     const response = await api.get('/videos/history', { params });

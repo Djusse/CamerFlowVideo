@@ -67,17 +67,16 @@ const CreateProjectModal = ({ isOpen, onClose, onSubmit }: CreateProjectModalPro
     ];
 
     /**
-     * Bascule la sélection d'une plateforme
-     * Ajoute ou retire une plateforme de la sélection
-     * 
-     * @param id - ID de la plateforme à basculer
+     * Sélectionne la plateforme cible (sélection unique / exclusive)
+     *
+     * Un projet ne vise qu'UNE seule plateforme : les prompts et l'interface
+     * s'adaptent à ce choix. Cliquer sur la plateforme déjà sélectionnée la
+     * désélectionne, cliquer sur une autre la remplace.
+     *
+     * @param id - ID de la plateforme à sélectionner
      */
     const togglePlatform = (id: string) => {
-        if (selectedPlatforms.includes(id)) {
-            setSelectedPlatforms(selectedPlatforms.filter(p => p !== id));
-        } else {
-            setSelectedPlatforms([...selectedPlatforms, id]);
-        }
+        setSelectedPlatforms(prev => (prev.includes(id) ? [] : [id]));
     };
 
     /**
@@ -95,9 +94,9 @@ const CreateProjectModal = ({ isOpen, onClose, onSubmit }: CreateProjectModalPro
             return;
         }
 
-        // Validation de la sélection des plateformes
-        if (selectedPlatforms.length === 0) {
-            setError(t('projects.modal.platform.description'));
+        // Validation de la plateforme cible (exactement une)
+        if (selectedPlatforms.length !== 1) {
+            setError(t('projects.modal.create.error.platformRequired'));
             return;
         }
 
@@ -178,23 +177,30 @@ const CreateProjectModal = ({ isOpen, onClose, onSubmit }: CreateProjectModalPro
                         />
                     </div>
 
-                    {/* Platform Selection */}
+                    {/* Target Platform Selection (single choice) */}
                     <div>
-                        <label className="block text-sm font-semibold text-gray-700  mb-3">
+                        <label className="block text-sm font-semibold text-gray-700  mb-1">
                             {t('projects.create.config.platforms')} <span className="text-red-500">*</span>
                         </label>
+                        <p className="text-xs text-gray-500  mb-3">
+                            {t('projects.modal.platform.singleHint')}
+                        </p>
                         <div className="flex gap-2">
                             {platforms.map((p) => {
                                 const isSelected = selectedPlatforms.includes(p.id);
+                                const isDimmed = selectedPlatforms.length > 0 && !isSelected;
                                 return (
                                     <button
                                         key={p.id}
                                         type="button"
                                         onClick={() => togglePlatform(p.id)}
                                         disabled={isSubmitting}
+                                        aria-pressed={isSelected}
                                         className={`flex-1 flex flex-col items-center justify-center p-3 rounded-xl border-2 transition-all duration-300 ${isSelected
                                             ? 'bg-primary/5 border-primary text-primary'
-                                            : 'bg-white  border-gray-100  text-gray-400 hover:border-gray-200 '
+                                            : isDimmed
+                                                ? 'bg-white  border-gray-100  text-gray-300 opacity-50 hover:opacity-100 hover:border-gray-200 '
+                                                : 'bg-white  border-gray-100  text-gray-400 hover:border-gray-200 '
                                             }`}
                                     >
                                         <div className={`w-8 h-8 rounded-lg flex items-center justify-center mb-1.5 transition-colors ${isSelected ? 'bg-primary/10' : 'bg-gray-50 '

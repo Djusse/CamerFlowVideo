@@ -166,6 +166,92 @@ class AIServiceV2:
                 message_linkedin=message,
             )
 
+    async def generate_legende(self, script: str) -> Optional[str]:
+        """Génère la légende de publication à partir de la narration.
+
+        La légende est le message publié avec le post : c'est l'IA qui la
+        rédige à partir de la vidéo. Les hashtags sont exclus de cette sortie
+        car le pipeline les récupère séparément depuis les termes validés.
+
+        Args:
+            script: Narration validée de la vidéo.
+
+        Returns:
+            Une légende nettoyée, ou ``None`` si la narration est vide ou si
+            aucun provider n'a produit de texte exploitable.
+        """
+        narration = (script or "").strip()
+        if not narration:
+            return None
+
+        prompt = (
+            "Tu es rédacteur de publications pour les réseaux sociaux.\n"
+            "À partir de la narration vidéo ci-dessous, rédige la LÉGENDE qui "
+            "accompagnera la publication.\n"
+            "Contraintes :\n"
+            "- Écris dans la même langue que la narration.\n"
+            "- 1 à 3 phrases, 250 caractères maximum.\n"
+            "- Commence par une accroche mémorable puis expose le bénéfice.\n"
+            "- N'inclus AUCUN hashtag et AUCUN appel à l'action.\n"
+            "- N'ajoute aucun préfixe (pas de « Légende : »).\n"
+            "- Réponds uniquement avec le texte de la légende.\n\n"
+            f"Narration :\n{narration}"
+        )
+
+        try:
+            raw_text, _provider = await self._try_providers(prompt)
+        except Exception:
+            logger.warning(
+                "AIServiceV2.generate_legende : aucun provider n'a pu générer "
+                "de légende.",
+                exc_info=True,
+            )
+            return None
+
+        return self._clean_legende_output(raw_text)
+
+    @staticmethod
+    def _clean_legende_output(raw_text: str) -> Optional[str]:
+        """Nettoie une sortie brute pour ne conserver que le texte de légende.
+
+        Accepte un JSON ``{"legende": "..."}``, retire un éventuel préfixe
+        « Légende : » et les guillemets d'encadrement, puis borne la longueur.
+        """
+        text = (raw_text or "").strip()
+        if not text:
+            return None
+
+        try:
+            data = json.loads(AIServiceV2._extract_json_block(text))
+        except (json.JSONDecodeError, ValueError, TypeError):
+            data = None
+        if isinstance(data, dict):
+            candidate = (
+                data.get("legende")
+                or data.get("légende")
+                or data.get("caption")
+            )
+            if isinstance(candidate, str) and candidate.strip():
+                text = candidate.strip()
+
+        # Retire un éventuel préfixe « Légende : » / « LEGENDE: ».
+        text = re.sub(r"(?i)^\s*l[eé]gende\s*:\s*", "", text).strip()
+
+        # Retire les guillemets d'encadrement.
+        if len(text) >= 2 and text[0] == text[-1] and text[0] in "\"'«»":
+            text = text[1:-1].strip()
+
+        if not text:
+            return None
+
+        # Garde-fou : la légende reste un texte court.
+        if len(text) > 400:
+            truncated = text[:400]
+            last_space = truncated.rfind(" ")
+            text = (truncated[:last_space] if last_space > 120 else truncated)
+            text = text.rstrip(" ,;:.") + "…"
+        return text
+
     async def _try_providers(self, prompt: str) -> Tuple[str, str]:
         """
         Tente la génération sur chaque provider dans l'ordre jusqu'au succès.

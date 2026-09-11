@@ -15,6 +15,8 @@ import app.models.script_version
 import app.models.video_version
 import app.models.publication
 import app.models.company_branding
+from app.models.company_branding import CompanyBranding
+from app.models.video_settings import VideoSettings
 import app.models.pipeline
 import app.models.prompt_template
 import app.models.social_oauth
@@ -70,6 +72,41 @@ class TestAuthEndpoints:
         assert "access_token" in data
         assert "refresh_token" in data
         assert data["token_type"] == "bearer"
+
+    def test_register_seeds_default_branding_and_video_settings(
+        self, client, test_user_data
+    ):
+        """L'inscription initialise les paramètres par défaut du compte.
+
+        Après un vidage complet de la base, chaque nouvel utilisateur doit
+        disposer automatiquement d'un branding et de préférences vidéo.
+        """
+        response = client.post("/auth/register", json=test_user_data)
+        assert response.status_code == 200
+
+        db = TestingSessionLocal()
+        try:
+            user = db.query(User).filter(User.email == test_user_data["email"]).first()
+            assert user is not None
+
+            branding = (
+                db.query(CompanyBranding)
+                .filter(CompanyBranding.user_id == user.id)
+                .first()
+            )
+            assert branding is not None
+            assert branding.company_name
+            assert branding.primary_color
+
+            settings = (
+                db.query(VideoSettings)
+                .filter(VideoSettings.user_id == user.id)
+                .first()
+            )
+            assert settings is not None
+            assert settings.quality == "test"
+        finally:
+            db.close()
 
     def test_register_duplicate_email(self, client, test_user_data):
         client.post("/auth/register", json=test_user_data)

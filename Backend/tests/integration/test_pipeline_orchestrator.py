@@ -36,6 +36,8 @@ for _mod in [
 
 # ─── Imports applicatifs (après patch) ───────────────────────────────────────
 from app.models.base import Base
+from app.models.enums import VideoFormat
+from app.models.generation_params import GenerationParams
 from app.models.pipeline import PipelineBatch, PipelineRow, PipelineStatus
 from app.models.project import Project
 from app.models.script_version import ScriptVersion
@@ -762,6 +764,119 @@ def test_video_pipeline_persists_multiple_scenes_from_excel_generation():
         orchestrator._tts_service.synthesize.await_args.kwargs["text"]
         == "Première scène. Deuxième scène. Troisième scène."
     )
+    db.close()
+
+
+# ─── Tests : la légende publiée n'est jamais le CTA ───────────────────────────
+
+def _attach_generation_params(db, project_id, terms):
+    """Attache des termes validés (grille de paramètres) au projet."""
+    params = GenerationParams(
+        id=str(uuid.uuid4()),
+        format=VideoFormat.PORTRAIT_HD,
+        duration_target_sec=30,
+        category="LOGICIEL",
+        extracted_terms=terms,
+        project_id=project_id,
+    )
+    db.add(params)
+    db.commit()
+    return params
+
+
+def test_video_pipeline_legende_uses_ai_legend_not_call_to_action():
+    """La légende persistée provient de l'IA, jamais du CTA des termes validés."""
+    db = Session()
+    batch_id = str(uuid.uuid4())
+    user_id = str(uuid.uuid4())
+    excel_row = make_excel_row()
+    pipeline_row = _create_db_fixtures(db, batch_id, user_id, [excel_row])[0]
+
+    scripts = [
+        ScriptVersion(
+            id=str(uuid.uuid4()),
+            version=1,
+            content="Narration validée pour la vidéo.",
+            is_validated=True,
+        )
+    ]
+    project = _attach_project_with_scripts(db, user_id, pipeline_row, scripts)
+    excel_row.project_id = project.id
+
+    _attach_generation_params(db, project.id, {
+        "legende": "Découvrez notre logiciel de gestion pour PME.",
+        "appel_action": "Contactez-nous dès maintenant pour une démo !",
+        "hashtags_suggeres": "#Megasoft #GestionPME",
+    })
+
+    orchestrator = make_orchestrator()
+    asyncio.run(
+        orchestrator._run_video_pipeline(excel_row, pipeline_row.id, batch_id, db)
+    )
+
+    db.expire_all()
+    stored = db.query(PipelineRow).filter(PipelineRow.id == pipeline_row.id).first()
+    assert stored.caption == (
+        "Découvrez notre logiciel de gestion pour PME.\n\n#Megasoft #GestionPME"
+    )
+    assert "Contactez-nous" not in stored.caption
+    db.close()
+
+
+def test_video_pipeline_legende_falls_back_to_ai_then_narration():
+    """Sans légende validée, l'IA est sollicitée puis la narration sert de repli."""
+    db = Session()
+    batch_id = str(uuid.uuid4())
+    user_id = str(uuid.uuid4())
+    excel_row = make_excel_row()
+    pipeline_row = _create_db_fixtures(db, batch_id, user_id, [excel_row])[0]
+
+    narration = (
+        "Optimisez la gestion de votre entreprise grâce à notre solution. "
+        "Gagnez du temps chaque jour."
+    )
+    scripts = [
+        ScriptVersion(
+            id=str(uuid.uuid4()),
+            version=1,
+            content=narration,
+            is_validated=True,
+        )
+    ]
+    project = _attach_project_with_scripts(db, user_id, pipeline_row, scripts)
+    excel_row.project_id = project.id
+    _attach_generation_params(db, project.id, {
+        "appel_action": "Contactez-nous vite !",
+    })
+
+    # Cas 1 : l'IA fournit la légende.
+    ai_with_legende = MagicMock()
+    ai_with_legende.generate_legende = AsyncMock(
+        return_value="Une légende rédigée par l'IA."
+    )
+    orchestrator = make_orchestrator(ai_mock=ai_with_legende)
+    asyncio.run(
+        orchestrator._run_video_pipeline(excel_row, pipeline_row.id, batch_id, db)
+    )
+    db.expire_all()
+    stored = db.query(PipelineRow).filter(PipelineRow.id == pipeline_row.id).first()
+    assert stored.caption == "Une légende rédigée par l'IA."
+    ai_with_legende.generate_legende.assert_awaited_once()
+
+    # Cas 2 : l'IA échoue → repli déterministe sur la narration, jamais le CTA.
+    ai_without_legende = MagicMock()
+    ai_without_legende.generate_legende = AsyncMock(
+        side_effect=RuntimeError("provider indisponible")
+    )
+    orchestrator = make_orchestrator(ai_mock=ai_without_legende)
+    asyncio.run(
+        orchestrator._run_video_pipeline(excel_row, pipeline_row.id, batch_id, db)
+    )
+    db.expire_all()
+    stored = db.query(PipelineRow).filter(PipelineRow.id == pipeline_row.id).first()
+    assert stored.caption
+    assert stored.caption.startswith("Optimisez la gestion")
+    assert "Contactez-nous" not in stored.caption
     db.close()
 
 

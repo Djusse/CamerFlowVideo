@@ -3,26 +3,248 @@ Endpoints API pour la surveillance du système (Monitoring).
 Permet de consulter l'état des services tiers, l'historique des opérations (logs) 
 et les indicateurs clés de performance (KPI) du tableau de bord.
 """
-from fastapi import APIRouter, Query, Depends
+from fastapi import APIRouter, Query, Depends, Request
+from fastapi.responses import StreamingResponse
+from datetime import datetime
 from typing import List, Optional
 from sqlalchemy.orm import joinedload, Session
 from sqlalchemy import func
+import asyncio
+import json
 import logging
 
-from app.schemas.monitor import ServiceStatus, LogEntry, LogsResponse, DashboardStats
+from app.schemas.monitor import (
+    ServiceStatus,
+    LogEntry,
+    LogsResponse,
+    DashboardStats,
+    VideoMonitorItem,
+)
 from app.services.monitor_service import monitor
 from app.core.db import get_db
-from app.api.deps import get_current_active_user
+from app.api.deps import get_current_active_user, get_current_user_from_query
 from app.models.user import User
 from app.models.video_version import VideoVersion
 from app.models.project import Project
 from app.models.generation_params import GenerationParams
+from app.models.pipeline import PipelineRow, PipelineStatus
 from app.models.publication import Publication
 from app.models.script_version import ScriptVersion
 from app.models.enums import PublishStatus, VideoStatus
 
 logger = logging.getLogger(__name__)
 router = APIRouter()
+
+
+def _project_video_context(
+    project: Optional[Project],
+    params: Optional[GenerationParams],
+    fallback_name: str = "Vidéo Pipeline",
+) -> tuple[Optional[str], str, str, int, str]:
+    """Construit les informations communes affichées par le moniteur."""
+    if project is None:
+        return None, fallback_name, "Projet vidéo", 0, ""
+
+    project_type = "Projet vidéo"
+    if params and params.objective:
+        project_type = params.objective
+    elif project.platforms:
+        platforms = project.platforms if isinstance(project.platforms, list) else [project.platforms]
+        project_type = ", ".join(str(platform).capitalize() for platform in platforms)
+
+    duration = int(params.duration_target_sec or 0) if params else 0
+    output_format = ""
+    if params:
+        output_format = (
+            params.format.value
+            if hasattr(params.format, "value")
+            else str(params.format or "")
+        )
+    return project.id, project.name, project_type, duration, output_format
+
+
+def _video_monitor_item(
+    video: VideoVersion,
+    project: Project,
+    params: Optional[GenerationParams],
+) -> VideoMonitorItem:
+    project_id, project_name, project_type, duration, output_format = _project_video_context(
+        project, params
+    )
+    created_at = video.created_at
+    return VideoMonitorItem(
+        id=video.id,
+        source="video_version",
+        source_id=str(video.id),
+        project_id=project_id,
+        project_name=project_name,
+        project_type=project_type,
+        version=video.version,
+        status=video.status.value if hasattr(video.status, "value") else str(video.status),
+        video_url=video.video_url,
+        job_id=video.job_id,
+        provider=video.provider,
+        duration=duration,
+        format=output_format,
+        created_at=created_at,
+        updated_at=created_at,
+    )
+
+
+_PIPELINE_PROCESSING_STATUSES = {
+    PipelineStatus.TTS,
+    PipelineStatus.SRT,
+    PipelineStatus.COMPOSING,
+    PipelineStatus.PUBLISHING,
+}
+
+
+def _pipeline_monitor_status(status: PipelineStatus) -> str:
+    """Convertit les étapes détaillées du Pipeline V2 en états UI communs."""
+    if status in {PipelineStatus.PENDING, PipelineStatus.SCHEDULED}:
+        return "PENDING"
+    if status in {PipelineStatus.ROUTING, PipelineStatus.GENERATING}:
+        return "GENERATING"
+    if status in _PIPELINE_PROCESSING_STATUSES:
+        return "PROCESSING"
+    if status == PipelineStatus.PUBLISHED:
+        return "READY"
+    return "FAILED"
+
+
+def _pipeline_monitor_item(
+    row: PipelineRow,
+    project: Optional[Project],
+    params: Optional[GenerationParams],
+) -> VideoMonitorItem:
+    fallback_name = row.id_video or f"Vidéo Pipeline {row.row_number}"
+    project_id, project_name, project_type, duration, output_format = _project_video_context(
+        project, params, fallback_name=fallback_name
+    )
+    created_at = row.created_at or row.updated_at or datetime.utcnow()
+    updated_at = row.updated_at or created_at
+    pipeline_status = row.status.value if hasattr(row.status, "value") else str(row.status)
+    return VideoMonitorItem(
+        id=row.id,
+        source="pipeline_row",
+        source_id=row.id,
+        project_id=project_id,
+        project_name=project_name,
+        project_type=project_type,
+        version=1,
+        status=_pipeline_monitor_status(row.status),
+        video_url=row.video_url,
+        job_id=row.id,
+        provider="Pipeline V2",
+        duration=duration,
+        format=output_format or row.plateforme_cible,
+        quality=pipeline_status,
+        created_at=created_at,
+        updated_at=updated_at,
+    )
+
+
+def _video_snapshot(db: Session, user_id: str) -> list[dict]:
+    """Retourne les versions legacy et les lignes vidéo du Pipeline V2."""
+    legacy_items = [
+        _video_monitor_item(video, project, params)
+        for video, project, params in (
+            db.query(VideoVersion, Project, GenerationParams)
+            .join(Project, VideoVersion.project_id == Project.id)
+            .outerjoin(GenerationParams, Project.id == GenerationParams.project_id)
+            .filter(Project.user_id == user_id)
+            .all()
+        )
+    ]
+
+    pipeline_items = [
+        _pipeline_monitor_item(row, project, params)
+        for row, project, params in (
+            db.query(PipelineRow, Project, GenerationParams)
+            .outerjoin(Project, PipelineRow.project_id == Project.id)
+            .outerjoin(GenerationParams, Project.id == GenerationParams.project_id)
+            .filter(PipelineRow.user_id == user_id)
+            .filter(PipelineRow.type_publication != "message_linkedin")
+            .all()
+        )
+    ]
+
+    # Une future liaison VideoVersion/PipelineRow pourra utiliser job_id ou
+    # video_url. On évite déjà de présenter deux fois un artefact identique,
+    # y compris lorsque les deux lignes possèdent des identifiants techniques
+    # différents mais pointent vers le même fichier.
+    legacy_job_ids = {item.job_id for item in legacy_items if item.job_id}
+    legacy_video_urls = {item.video_url for item in legacy_items if item.video_url}
+    pipeline_items = [
+        item for item in pipeline_items
+        if item.job_id not in legacy_job_ids
+        and item.video_url not in legacy_video_urls
+    ]
+
+    items = legacy_items + pipeline_items
+    items.sort(key=lambda item: item.updated_at, reverse=True)
+    return [item.model_dump(mode="json") for item in items]
+
+
+@router.get("/videos", response_model=List[VideoMonitorItem])
+async def get_video_monitor(
+    skip: int = Query(0, ge=0),
+    limit: int = Query(100, ge=1, le=500),
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_active_user),
+):
+    """Retourne toutes les vidéos legacy et Pipeline V2 de l'utilisateur."""
+    snapshot = _video_snapshot(db, current_user.id)
+    return snapshot[skip:skip + limit]
+
+
+def _load_video_snapshot(user_id: str) -> list[dict]:
+    """Charge un snapshot avec une session courte dans un thread worker."""
+    from app.core.db import SessionLocal
+
+    db = SessionLocal()
+    try:
+        return _video_snapshot(db, user_id)
+    finally:
+        db.close()
+
+
+@router.get("/videos/stream")
+async def stream_video_monitor(
+    request: Request,
+    current_user: User = Depends(get_current_user_from_query),
+):
+    """Diffuse le snapshot global et les changements de vidéos via SSE."""
+    user_id = current_user.id
+
+    async def event_generator():
+        last_snapshot = None
+        while True:
+            if await request.is_disconnected():
+                break
+
+            # Chaque itération ouvre une session courte : la connexion SSE ne
+            # conserve jamais une transaction SQLAlchemy ouverte.
+            snapshot = await asyncio.to_thread(_load_video_snapshot, user_id)
+
+            if snapshot != last_snapshot:
+                yield f"event: videos_update\ndata: {json.dumps(snapshot, ensure_ascii=False)}\n\n"
+                last_snapshot = snapshot
+            else:
+                yield ": heartbeat\n\n"
+
+            await asyncio.sleep(1)
+
+    return StreamingResponse(
+        event_generator(),
+        media_type="text/event-stream",
+        headers={
+            "Cache-Control": "no-cache, no-transform",
+            "Connection": "keep-alive",
+            "X-Accel-Buffering": "no",
+        },
+    )
+
 
 @router.get("/status", response_model=List[ServiceStatus])
 async def get_services_status(db: Session = Depends(get_db)):

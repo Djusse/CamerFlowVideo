@@ -7,11 +7,15 @@ from fastapi.security import OAuth2PasswordRequestForm
 from sqlalchemy.orm import Session
 
 from app.core import security
+from app.core.branding_defaults import DEFAULT_BRANDING
 from app.core.config import settings
 from app.core.db import get_db
+from app.models.company_branding import CompanyBranding
 from app.models.user import User
+from app.models.video_settings import VideoSettings
 from app.schemas.user import Token, UserCreate, UserResponse, TokenRefresh
 from app.api.deps import get_current_active_user
+from app.services.branding_seed import ensure_default_branding
 from app.services.refresh_token_service import refresh_token_service
 
 logger = logging.getLogger(__name__)
@@ -48,7 +52,26 @@ def register(user_in: UserCreate, db: Session = Depends(get_db)):
         db.add(user)
         db.commit()
         db.refresh(user)
-        
+
+        # Initialiser les paramètres par défaut du compte :
+        # branding (identité visuelle) et préférences vidéo. Idempotent et
+        # non bloquant : un échec du seed (ex. MinIO indisponible) ne doit
+        # jamais empêcher la création du compte.
+        try:
+            branding = CompanyBranding(user_id=user.id, **DEFAULT_BRANDING)
+            db.add(branding)
+            settings_obj = VideoSettings(user_id=user.id, quality="test")
+            db.add(settings_obj)
+            db.commit()
+            db.refresh(branding)
+            try:
+                ensure_default_branding(db, branding)
+            except Exception as seed_err:  # pragma: no cover - dépend de MinIO
+                logger.warning(f"Seed branding impossible pour {user.email}: {seed_err}")
+        except Exception as init_err:  # pragma: no cover - dépend de la base
+            logger.warning(f"Initialisation des défauts impossible pour {user.email}: {init_err}")
+            db.rollback()
+
         # Génération du jeton d'accès initial (Access Token)
         access_token_expires = timedelta(minutes=settings.ACCESS_TOKEN_EXPIRE_MINUTES)
         access_token = security.create_access_token(
