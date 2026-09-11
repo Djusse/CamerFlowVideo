@@ -5,7 +5,7 @@ Endpoints API pour OAuth et publication sociale
 from fastapi import APIRouter, HTTPException, Depends, Query
 from fastapi.responses import RedirectResponse
 from sqlalchemy.orm import Session
-from typing import Dict, Any, List, Optional
+from typing import Dict, Any, List, Optional, Literal
 from pydantic import BaseModel
 
 from app.core.db import get_db
@@ -14,8 +14,10 @@ from app.models.user import User
 from app.models.social_oauth import SocialOAuthConnection, SocialPost
 from app.models.video_version import VideoVersion
 from app.models.project import Project
+from app.models.video_settings import VideoSettings
 from app.services.oauth_service import oauth_manager
 from app.services.social_publishing import social_publishing_manager
+from app.services.social_simulation import social_simulation_service
 from app.services.ai_service import ai_service
 from datetime import datetime, timezone
 
@@ -55,6 +57,10 @@ class PublishVideoRequest(BaseModel):
     video_version_id: str
     platforms: List[str]
     title: str
+    # La simulation est le mode par défaut et ne contacte aucune API externe.
+    publication_mode: Literal["SIMULATION", "REAL"] = "SIMULATION"
+    # Une publication réelle exige une confirmation explicite du client.
+    real_publication_confirmed: bool = False
     description: Optional[str] = ""
     privacy_level: Optional[str] = "PUBLIC_TO_EVERYONE"
     scheduled_at: Optional[datetime] = None
@@ -69,6 +75,7 @@ class PublishVideoRequest(BaseModel):
 
 class PublishVideoResponse(BaseModel):
     success: bool
+    publication_mode: Literal["SIMULATION", "REAL"]
     posts: List[Dict[str, Any]]
     message: str
 
@@ -291,6 +298,28 @@ async def publish_video(
                 )
                 scheduled_at = None
 
+        if request.publication_mode == "REAL" and not request.real_publication_confirmed:
+            raise HTTPException(
+                status_code=400,
+                detail="Confirmation explicite obligatoire avant toute publication réelle",
+            )
+
+        # Défense en profondeur : l'autorisation persistante est distincte de la
+        # confirmation ponctuelle. Une requête réelle reste interdite tant que
+        # l'utilisateur n'a pas explicitement activé REAL_ALLOWED dans Paramètres.
+        if request.publication_mode == "REAL":
+            video_settings = db.query(VideoSettings).filter(
+                VideoSettings.user_id == current_user.id
+            ).first()
+            if not video_settings or video_settings.publication_mode != "REAL_ALLOWED":
+                raise HTTPException(
+                    status_code=403,
+                    detail=(
+                        "Les publications réelles sont désactivées. "
+                        "Activez d'abord le mode réel autorisé dans Paramètres."
+                    ),
+                )
+
         # Préparer les données de publication
         post_data = {
             "title": request.title,
@@ -303,22 +332,30 @@ async def publish_video(
             "video_cover_timestamp_ms": request.video_cover_timestamp_ms,
         }
         
-        # Publier sur les plateformes
-        logging.info(f"🚀 Lancement publication sur plateformes: {request.platforms}")
-        logging.info(f"📝 Post data: {post_data}")
-        
-        posts = await social_publishing_manager.publish_to_platforms(
-            user_id=str(current_user.id),
-            video_version_id=request.video_version_id,
-            platforms=request.platforms,
-            post_data=post_data,
-            db=db
-        )
+        # Une simulation est isolée des publishers réels : aucun token OAuth
+        # n'est lu et aucune requête HTTP externe n'est exécutée.
+        if request.publication_mode == "SIMULATION":
+            posts = await social_simulation_service.simulate(
+                user_id=str(current_user.id),
+                video_version=video_version,
+                platforms=request.platforms,
+                post_data=post_data,
+                db=db,
+            )
+        else:
+            logging.info(f"🚀 Publication réelle sur plateformes: {request.platforms}")
+            posts = await social_publishing_manager.publish_to_platforms(
+                user_id=str(current_user.id),
+                video_version_id=request.video_version_id,
+                platforms=request.platforms,
+                post_data=post_data,
+                db=db
+            )
         
         logging.info(f"✅ Publication réussie - {len(posts)} posts créés")
         
         from app.models.enums import WorkflowStatus
-        if video_version:
+        if video_version and request.publication_mode == "REAL":
             project = db.query(Project).filter(Project.id == video_version.project_id).first()
             if project:
                 # Ne jamais rétrograder un projet déjà publié : une republication
@@ -332,16 +369,22 @@ async def publish_video(
         
         response = PublishVideoResponse(
             success=True,
+            publication_mode=request.publication_mode,
             posts=[
                 {
                     "id": str(post.id),
                     "platform": post.provider_name,
                     "status": post.status,
-                    "post_url": post.post_url
+                    "post_url": post.post_url,
+                    "publication_mode": request.publication_mode,
                 }
                 for post in posts
             ],
-            message=f"Vidéo publiée sur {len(posts)} plateforme(s)"
+            message=(
+                f"Simulation terminée sur {len(posts)} plateforme(s)"
+                if request.publication_mode == "SIMULATION"
+                else f"Vidéo publiée sur {len(posts)} plateforme(s)"
+            )
         )
         
         logging.info(f"📤 Response: {response.dict()}")

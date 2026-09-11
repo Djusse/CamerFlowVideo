@@ -44,7 +44,12 @@ import {
   Loader2,
   Sparkles
 } from 'lucide-react';
-import { googleSheetsApi, type GoogleSheetsResult, type GoogleConnection } from '../api/googleSheetsApi';
+import {
+  googleSheetsApi,
+  type GoogleSheetsResult,
+  type GoogleConnection,
+  type AutoPublicationMode,
+} from '../api/googleSheetsApi';
 
 /**
  * Interface pour l'état du composant GoogleSheetsIntegration
@@ -62,6 +67,8 @@ interface GoogleSheetsState {
   success: string;                      // Message de succès
   selectedRowNumbers: number[];       // Numéros de lignes sélectionnées
   autoPublishActive: boolean;          // État de la publication automatique
+  autoPublicationMode: AutoPublicationMode;
+  autoRealPublicationConfirmed: boolean;
   batchId: string | null;              // Batch Pipeline V2 en cours
 }
 
@@ -97,6 +104,8 @@ export const GoogleSheetsIntegration: React.FC = () => {
     success: '',
     selectedRowNumbers: [],
     autoPublishActive: false,
+    autoPublicationMode: 'SIMULATION',
+    autoRealPublicationConfirmed: false,
     batchId: null,
   });
 
@@ -116,7 +125,12 @@ export const GoogleSheetsIntegration: React.FC = () => {
     try {
       const config = await googleSheetsApi.getAutoPublishConfig(state.spreadsheetId);
       if (config) {
-        setState(prev => ({ ...prev, autoPublishActive: config.is_active }));
+        setState(prev => ({
+          ...prev,
+          autoPublishActive: config.is_active,
+          autoPublicationMode: config.publication_mode || 'SIMULATION',
+          autoRealPublicationConfirmed: config.real_publication_confirmed,
+        }));
       }
     } catch (err) {
       console.error('Erreur lors du chargement de la config auto-publish:', err);
@@ -127,15 +141,33 @@ export const GoogleSheetsIntegration: React.FC = () => {
     try {
       setState(prev => ({ ...prev, loading: true }));
       const newStatus = !state.autoPublishActive;
+      const wantsRealPublication = state.autoPublicationMode === 'REAL_ALLOWED';
+      const confirmed = newStatus && wantsRealPublication
+        ? window.confirm(
+            'Autoriser les publications réelles automatiques ? Le robot publiera sans demander de confirmation au moment prévu.'
+          )
+        : state.autoRealPublicationConfirmed;
+      if (newStatus && wantsRealPublication && !confirmed) {
+        setState(prev => ({ ...prev, loading: false }));
+        return;
+      }
       const config = await googleSheetsApi.setAutoPublishConfig(
         state.spreadsheetId,
         state.rangeName,
-        newStatus
+        newStatus,
+        state.autoPublicationMode,
+        confirmed || state.autoRealPublicationConfirmed,
       );
       setState(prev => ({
         ...prev,
         autoPublishActive: config.is_active,
-        success: newStatus ? 'Mode automatique activé !' : 'Mode automatique désactivé.'
+        autoPublicationMode: config.publication_mode,
+        autoRealPublicationConfirmed: config.real_publication_confirmed,
+        success: newStatus
+          ? config.publication_mode === 'REAL_ALLOWED'
+            ? 'Mode automatique réel activé : les publications seront envoyées sans présence de l’utilisateur.'
+            : 'Mode automatique activé en simulation : aucun contenu ne sera envoyé.'
+          : 'Mode automatique désactivé.'
       }));
     } catch (err: any) {
       setState(prev => ({
@@ -551,15 +583,15 @@ export const GoogleSheetsIntegration: React.FC = () => {
                   </Button>
                 </div>
 
-                <div className="pt-4 border-t">
-                  <div className="flex items-center justify-between p-4 bg-blue-50/50  rounded-xl border border-blue-100 ">
+                <div className="pt-4 border-t space-y-3">
+                  <div className="flex items-center justify-between p-4 bg-blue-50/50 rounded-xl border border-blue-100">
                     <div className="flex items-center gap-3">
                       <div className={`p-2 rounded-lg ${state.autoPublishActive ? 'bg-green-100 text-green-600' : 'bg-gray-100 text-gray-400'}`}>
                         <Sparkles className="h-5 w-5" />
                       </div>
                       <div>
                         <h4 className="text-sm font-semibold">Mode Automatique (Robot)</h4>
-                        <p className="text-xs text-gray-500">Traite les nouvelles lignes dès qu'elles sont ajoutées au sheet.</p>
+                        <p className="text-xs text-gray-500">Traite les nouvelles lignes selon la date et l'heure du tableau, même si vous êtes absent.</p>
                       </div>
                     </div>
                     <Button
@@ -569,17 +601,36 @@ export const GoogleSheetsIntegration: React.FC = () => {
                       className={state.autoPublishActive ? 'bg-green-600 hover:bg-green-700 text-white' : ''}
                     >
                       {state.autoPublishActive ? (
-                        <>
-                          <CheckCircle className="h-4 w-4 mr-2" />
-                          Activé
-                        </>
+                        <><CheckCircle className="h-4 w-4 mr-2" />Activé</>
                       ) : (
-                        <>
-                          <Settings className="h-4 w-4 mr-2" />
-                          Activer
-                        </>
+                        <><Settings className="h-4 w-4 mr-2" />Activer</>
                       )}
                     </Button>
+                  </div>
+
+                  <div className="rounded-xl border border-gray-200 bg-white p-4">
+                    <label htmlFor="auto-publication-mode" className="block text-sm font-semibold text-gray-800">
+                      Mode d’envoi du robot
+                    </label>
+                    <select
+                      id="auto-publication-mode"
+                      value={state.autoPublicationMode}
+                      onChange={(event) => setState(prev => ({
+                        ...prev,
+                        autoPublicationMode: event.target.value as AutoPublicationMode,
+                        ...(event.target.value === 'SIMULATION'
+                          ? { autoRealPublicationConfirmed: false }
+                          : {}),
+                      }))}
+                      disabled={state.loading || state.autoPublishActive}
+                      className="mt-2 w-full rounded-lg border border-gray-300 px-3 py-2 text-sm"
+                    >
+                      <option value="SIMULATION">Simulation — aucun envoi externe</option>
+                      <option value="REAL_ALLOWED">Réel — envoi automatique autorisé</option>
+                    </select>
+                    <p className="mt-2 text-xs text-gray-500">
+                      La simulation est le mode par défaut. En mode réel, une confirmation est demandée lors de l’activation, puis le robot publie sans nouvelle confirmation à chaque horaire.
+                    </p>
                   </div>
                 </div>
 

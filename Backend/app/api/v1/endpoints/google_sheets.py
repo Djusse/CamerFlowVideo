@@ -3,7 +3,7 @@ Endpoints API pour l'intégration Google Sheets (Pipeline V2 / Document 0).
 """
 
 from fastapi import APIRouter, HTTPException, Depends
-from typing import Dict, Any, Optional, List
+from typing import Dict, Any, Optional, List, Literal
 from pydantic import BaseModel
 import logging
 from sqlalchemy.orm import Session
@@ -56,6 +56,8 @@ def _compliance_data(result: GoogleSheetsParseResult) -> dict:
 class AutoPublishConfigRequest(BaseModel):
     range_name: str = "A:Z"
     is_active: bool = True
+    publication_mode: Literal["SIMULATION", "REAL_ALLOWED"] = "SIMULATION"
+    real_publication_confirmed: bool = False
 
 
 class AutoPublishConfigResponse(BaseModel):
@@ -64,6 +66,8 @@ class AutoPublishConfigResponse(BaseModel):
     range_name: str
     last_processed_row: int
     is_active: bool
+    publication_mode: Literal["SIMULATION", "REAL_ALLOWED"]
+    real_publication_confirmed: bool
 
 
 class GoogleAuthResponse(BaseModel):
@@ -166,6 +170,8 @@ async def get_auto_publish_config(
         range_name=config.range_name,
         last_processed_row=config.last_processed_row,
         is_active=config.is_active,
+        publication_mode=config.publication_mode or "SIMULATION",
+        real_publication_confirmed=bool(config.real_publication_confirmed),
     )
 
 
@@ -181,9 +187,17 @@ async def set_auto_publish_config(
         AutoPublishConfig.user_id == current_user.id,
         AutoPublishConfig.spreadsheet_id == spreadsheet_id,
     ).first()
+    if request.publication_mode == "REAL_ALLOWED" and not request.real_publication_confirmed:
+        raise HTTPException(
+            status_code=400,
+            detail="Confirmation explicite obligatoire pour activer les publications réelles automatiques",
+        )
+
     if config:
         config.range_name = request.range_name
         config.is_active = request.is_active
+        config.publication_mode = request.publication_mode
+        config.real_publication_confirmed = request.real_publication_confirmed
     else:
         config = AutoPublishConfig(
             user_id=current_user.id,
@@ -191,6 +205,8 @@ async def set_auto_publish_config(
             range_name=request.range_name,
             last_processed_row=0,
             is_active=request.is_active,
+            publication_mode=request.publication_mode,
+            real_publication_confirmed=request.real_publication_confirmed,
         )
         db.add(config)
     db.commit()
@@ -201,6 +217,8 @@ async def set_auto_publish_config(
         range_name=config.range_name,
         last_processed_row=config.last_processed_row,
         is_active=config.is_active,
+        publication_mode=config.publication_mode or "SIMULATION",
+        real_publication_confirmed=bool(config.real_publication_confirmed),
     )
 
 

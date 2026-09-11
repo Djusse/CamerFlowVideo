@@ -33,6 +33,7 @@ from app.models import (  # noqa: F401, E402
     CompanyBranding,
     StoredFile,
     AutoPublishConfig,
+    VideoSettings,
 )
 from app.models.social_oauth import SocialOAuthConnection, SocialPost  # noqa: F401, E402
 

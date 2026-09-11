@@ -29,9 +29,11 @@ import { getExternalServices, configureService, type ServiceConfig, type Service
 import {
     getVideoSettings,
     updateVideoSettings,
+    updatePublicationMode,
     VIDEO_QUALITY_PRESETS,
     DEFAULT_VIDEO_QUALITY,
     type VideoQuality,
+    type PublicationMode,
 } from '../api/videoSettings';
 
 /**
@@ -67,6 +69,9 @@ const Settings = () => {
     const [isQualityLoading, setIsQualityLoading] = useState(false);
     const [isQualitySaving, setIsQualitySaving] = useState(false);
     const [qualityMessage, setQualityMessage] = useState('');
+    const [publicationMode, setPublicationMode] = useState<PublicationMode>('SIMULATION');
+    const [isPublicationModeSaving, setIsPublicationModeSaving] = useState(false);
+    const [publicationModeMessage, setPublicationModeMessage] = useState('');
 
     /**
      * Charge la qualité vidéo préférée de l'utilisateur depuis le backend.
@@ -79,6 +84,7 @@ const Settings = () => {
             const quality = (settings?.quality as VideoQuality) || DEFAULT_VIDEO_QUALITY;
             setVideoQuality(quality);
             setSavedQuality(quality);
+            setPublicationMode(settings?.publication_mode || 'SIMULATION');
         } catch (error) {
             console.error('Erreur lors du chargement des préférences vidéo:', error);
             setVideoQuality(DEFAULT_VIDEO_QUALITY);
@@ -113,6 +119,31 @@ const Settings = () => {
         } finally {
             setIsQualitySaving(false);
             setTimeout(() => setQualityMessage(''), 5000);
+        }
+    };
+
+    const handlePublicationModeChange = async (mode: PublicationMode) => {
+        if (mode === publicationMode || isPublicationModeSaving) return;
+        if (mode === 'REAL_ALLOWED' && !window.confirm(
+            'Autoriser les publications réelles ? Chaque envoi réel demandera encore une confirmation.'
+        )) return;
+
+        setIsPublicationModeSaving(true);
+        setPublicationModeMessage('');
+        try {
+            const updated = await updatePublicationMode(mode, savedQuality);
+            setPublicationMode(updated.publication_mode || mode);
+            setPublicationModeMessage(
+                mode === 'SIMULATION'
+                    ? '✅ Le mode simulation est actif par défaut.'
+                    : '⚠️ Les publications réelles sont autorisées, mais une confirmation restera obligatoire.'
+            );
+        } catch (error) {
+            console.error('Erreur lors de la mise à jour du mode de publication:', error);
+            setPublicationModeMessage('❌ Impossible d’enregistrer le mode de publication.');
+        } finally {
+            setIsPublicationModeSaving(false);
+            setTimeout(() => setPublicationModeMessage(''), 5000);
         }
     };
 
@@ -664,6 +695,55 @@ const Settings = () => {
                                             Plus la qualité est élevée, plus la génération est longue et consomme de ressources.
                                             Le choix s'applique dès la prochaine génération de vidéo.
                                         </span>
+                                    </div>
+                                </div>
+                            </div>
+
+                            {/* Section Mode de publication sociale */}
+                            <div className="bg-white rounded-xl border border-gray-200 shadow-sm">
+                                <div className="p-6 border-b border-gray-100">
+                                    <div className="flex items-center gap-3">
+                                        <div className="w-10 h-10 bg-amber-100 rounded-lg flex items-center justify-center">
+                                            <Shield className="w-5 h-5 text-amber-600" />
+                                        </div>
+                                        <div>
+                                            <h2 className="text-lg font-semibold text-gray-900">Mode de publication sociale</h2>
+                                            <p className="text-sm text-gray-500">La simulation est activée par défaut et n'envoie aucun contenu.</p>
+                                        </div>
+                                    </div>
+                                </div>
+                                <div className="p-6 space-y-3">
+                                    {([
+                                        ['SIMULATION', 'Simulation', 'Valide le workflow sans contacter les réseaux sociaux.'],
+                                        ['REAL_ALLOWED', 'Publication réelle autorisée', 'Permet une publication réelle après confirmation explicite.'],
+                                    ] as const).map(([mode, label, description]) => (
+                                        <button
+                                            key={mode}
+                                            type="button"
+                                            onClick={() => handlePublicationModeChange(mode)}
+                                            disabled={isPublicationModeSaving}
+                                            className={`w-full text-left p-4 rounded-lg border transition-all ${publicationMode === mode
+                                                ? mode === 'SIMULATION' ? 'border-green-500 bg-green-50 ring-1 ring-green-400' : 'border-amber-500 bg-amber-50 ring-1 ring-amber-400'
+                                                : 'border-gray-200 hover:border-gray-300 hover:bg-gray-50'
+                                                } disabled:opacity-60`}
+                                        >
+                                            <div className="flex items-start justify-between gap-3">
+                                                <div>
+                                                    <div className="text-sm font-semibold text-gray-900">{label}</div>
+                                                    <p className="text-xs text-gray-500 mt-1">{description}</p>
+                                                </div>
+                                                {publicationMode === mode && <Check className="w-4 h-4 text-green-600" />}
+                                            </div>
+                                        </button>
+                                    ))}
+                                    {publicationModeMessage && (
+                                        <div className="text-xs p-2 rounded-md bg-blue-50 text-blue-700">
+                                            {publicationModeMessage}
+                                        </div>
+                                    )}
+                                    <div className="flex items-start gap-2 text-xs text-amber-700 bg-amber-50 p-3 rounded-md">
+                                        <AlertCircle className="w-4 h-4 flex-shrink-0 mt-0.5" />
+                                        <span>Le mode réel ne publie jamais automatiquement : chaque envoi réel demande une confirmation dans l'écran de publication.</span>
                                     </div>
                                 </div>
                             </div>

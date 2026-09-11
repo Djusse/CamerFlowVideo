@@ -15,7 +15,11 @@ router = APIRouter()
 def _get_or_create(db: Session, user: User) -> VideoSettings:
     settings = db.query(VideoSettings).filter(VideoSettings.user_id == user.id).first()
     if settings is None:
-        settings = VideoSettings(user_id=user.id, quality="test")
+        settings = VideoSettings(
+            user_id=user.id,
+            quality="test",
+            publication_mode="SIMULATION",
+        )
         db.add(settings)
         db.commit()
         db.refresh(settings)
@@ -35,6 +39,8 @@ def update_video_settings(
 ):
     settings = _get_or_create(db, current_user)
     settings.quality = payload.quality
+    if payload.publication_mode is not None:
+        settings.publication_mode = payload.publication_mode
     db.commit()
     db.refresh(settings)
     return settings

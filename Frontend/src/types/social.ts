@@ -18,6 +18,8 @@ export interface PublishVideoRequest {
   video_version_id: string;
   platforms: string[];
   title: string;
+  publication_mode?: 'SIMULATION' | 'REAL';
+  real_publication_confirmed?: boolean;
   description?: string;
   privacy_level?: string;
   scheduled_at?: string;
@@ -34,11 +36,13 @@ export interface PublishVideoRequest {
 
 export interface PublishVideoResponse {
   success: boolean;
+  publication_mode: 'SIMULATION' | 'REAL';
   posts: Array<{
     id: string;
     platform: string;
     status: string;
     post_url?: string;
+    publication_mode?: 'SIMULATION' | 'REAL';
   }>;
   message: string;
 }

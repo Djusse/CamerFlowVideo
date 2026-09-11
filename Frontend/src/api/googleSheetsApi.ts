@@ -64,12 +64,16 @@ export interface GoogleSheetsResult {
  * Interface pour la configuration de publication automatique
  * Contient les paramètres pour la publication planifiée
  */
+export type AutoPublicationMode = 'SIMULATION' | 'REAL_ALLOWED';
+
 export interface AutoPublishConfig {
   id: string;                        // Identifiant unique de la configuration
   spreadsheet_id: string;            // ID du spreadsheet source
   range_name: string;                // Plage de données à surveiller
   last_processed_row: number;        // Dernière ligne traitée
   is_active: boolean;                // État actif de la configuration
+  publication_mode: AutoPublicationMode;
+  real_publication_confirmed: boolean;
 }
 
 /**
@@ -238,17 +242,23 @@ export const googleSheetsApi = {
    * @param spreadsheetId - ID du spreadsheet à configurer
    * @param rangeName - Plage de données à surveiller
    * @param isActive - État de la configuration
+   * @param publicationMode - Mode d'envoi du robot
+   * @param realPublicationConfirmed - Autorisation persistante de l'envoi réel
    * @returns Promise<AutoPublishConfig> - Configuration créée/mise à jour
    */
-  setAutoPublishConfig: async (
-    spreadsheetId: string,
-    rangeName: string,
-    isActive: boolean
-  ): Promise<AutoPublishConfig> => {
-    const response = await api.post(`/v1/google-sheets/spreadsheet/${spreadsheetId}/auto-publish`, {
-      range_name: rangeName,
-      is_active: isActive
-    });
+   setAutoPublishConfig: async (
+     spreadsheetId: string,
+     rangeName: string,
+     isActive: boolean,
+     publicationMode: AutoPublicationMode = 'SIMULATION',
+     realPublicationConfirmed = false,
+   ): Promise<AutoPublishConfig> => {
+     const response = await api.post(`/v1/google-sheets/spreadsheet/${spreadsheetId}/auto-publish`, {
+       range_name: rangeName,
+       is_active: isActive,
+       publication_mode: publicationMode,
+       real_publication_confirmed: realPublicationConfirmed,
+     });
     return response.data;
   },
 

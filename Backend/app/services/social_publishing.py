@@ -8,6 +8,7 @@ import io
 import json
 import math
 import logging
+import tempfile
 import requests
 from typing import Dict, Any, Optional, List
 from abc import ABC, abstractmethod
@@ -85,6 +86,111 @@ class SocialPublisher(ABC):
                 raise Exception("Token expiré - Veuillez vous reconnecter à la plateforme")
         
         return oauth_manager.decrypt_token(connection.access_token_cipher)
+
+
+class FacebookPublisher(SocialPublisher):
+    """Adaptateur de publication Facebook vers le connecteur Graph existant."""
+
+    def __init__(self):
+        super().__init__("facebook")
+        from app.connectors.social.facebook_connector import FacebookConnector
+
+        self.connector = FacebookConnector()
+
+    async def publish_video(
+        self,
+        connection: SocialOAuthConnection,
+        video_version: VideoVersion,
+        post_data: Dict[str, Any],
+        db: Session,
+    ) -> SocialPost:
+        access_token = await self.get_access_token(connection, db)
+        video_data = await self._get_video_data(video_version)
+        suffix = ".mp4"
+        temp_path = None
+
+        try:
+            with tempfile.NamedTemporaryFile(suffix=suffix, delete=False) as handle:
+                handle.write(video_data)
+                temp_path = handle.name
+
+            result = await self._run_upload(
+                temp_path,
+                connection.provider_account_id,
+                access_token,
+                post_data,
+            )
+            post_id = result.get("platform_post_id") or result.get("post_id") or result.get("video_id")
+            if not post_id:
+                raise ValueError("Facebook n'a pas retourné d'identifiant de publication")
+
+            now = datetime.now(timezone.utc)
+            return SocialPost(
+                user_id=connection.user_id,
+                video_version_id=video_version.id,
+                project_id=video_version.project_id,
+                provider_name=self.provider_name,
+                post_id=str(post_id),
+                post_url=f"https://www.facebook.com/{post_id}",
+                status="published",
+                title=post_data.get("title", ""),
+                description=post_data.get("description", ""),
+                privacy_level=post_data.get("privacy_level", "PUBLIC_TO_EVERYONE"),
+                scheduled_at=post_data.get("scheduled_at"),
+                published_at=now,
+                created_at=now,
+            )
+        finally:
+            if temp_path:
+                try:
+                    os.unlink(temp_path)
+                except OSError:
+                    logger.warning("Impossible de supprimer le fichier temporaire Facebook")
+
+    async def _run_upload(
+        self,
+        video_path: str,
+        page_id: str,
+        access_token: str,
+        post_data: Dict[str, Any],
+    ) -> Dict[str, Any]:
+        # Le connecteur historique est synchrone ; son exécution est isolée dans
+        # un thread afin de ne pas bloquer la boucle asyncio de FastAPI.
+        import asyncio
+
+        def upload() -> Dict[str, Any]:
+            return asyncio.run(
+                self.connector.upload_video(
+                    video_path=video_path,
+                    title=post_data.get("title", ""),
+                    description=post_data.get("description", ""),
+                    access_token=access_token,
+                    page_id=page_id,
+                )
+            )
+
+        return await asyncio.to_thread(upload)
+
+    async def _get_video_data(self, video_version: VideoVersion) -> bytes:
+        if video_version.data:
+            return bytes(video_version.data)
+        if not video_version.video_url:
+            raise ValueError("Données vidéo indisponibles pour Facebook")
+        response = await self._download_video(video_version.video_url)
+        return response
+
+    async def _download_video(self, video_url: str) -> bytes:
+        import asyncio
+
+        def download() -> bytes:
+            response = requests.get(video_url, timeout=120)
+            response.raise_for_status()
+            return response.content
+
+        return await asyncio.to_thread(download)
+
+    async def check_post_status(self, post: SocialPost, db: Session) -> Dict[str, Any]:
+        return {"status": post.status, "post_id": post.post_id, "post_url": post.post_url}
 
 
 class TikTokPublisher(SocialPublisher):
@@ -1216,7 +1322,8 @@ class SocialPublishingManager:
         self.publishers = {
             "tiktok": TikTokPublisher(),
             "linkedin": LinkedInPublisher(),
-            "youtube": YouTubePublisher()
+            "youtube": YouTubePublisher(),
+            "facebook": FacebookPublisher(),
         }
     
     def get_publisher(self, provider_name: str) -> SocialPublisher:

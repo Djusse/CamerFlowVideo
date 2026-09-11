@@ -8,6 +8,7 @@ import io
 import json
 import math
 import logging
+import asyncio
 import requests
 from typing import Dict, Any, Optional, List, Tuple
 from datetime import datetime, timezone
@@ -396,18 +397,26 @@ class LinkedInVideoService:
             }
     
     async def _get_video_data(self, video_version: VideoVersion) -> bytes:
-        """
-        Récupérer les données binaires de la vidéo
-        
-        Args:
-            video_version: Version vidéo
-            
-        Returns:
-            Données binaires de la vidéo
-        """
-        # Implémenter la récupération depuis MinIO ou le stockage
-        # Pour l'instant, simulation
-        return b"fake_video_data" * 1000  # Placeholder
+        """Récupérer les octets réels de la vidéo à publier."""
+        if video_version.data:
+            return bytes(video_version.data)
+
+        if not video_version.video_url:
+            raise ValueError("Données vidéo indisponibles pour LinkedIn")
+
+        def download() -> bytes:
+            response = requests.get(
+                video_version.video_url,
+                timeout=120,
+                headers={"Accept": "video/*,application/octet-stream"},
+            )
+            response.raise_for_status()
+            content = response.content
+            if not content:
+                raise ValueError("La source vidéo LinkedIn est vide")
+            return content
+
+        return await asyncio.to_thread(download)
 
 
 # Instance globale du service

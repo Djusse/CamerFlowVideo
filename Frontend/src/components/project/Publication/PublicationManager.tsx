@@ -51,6 +51,7 @@ import PublicationResult from './components/PublicationResult';
 import HistorySection from './components/HistorySection';
 
 import type { PublishVideoRequest } from '../../../types/social';
+import { getVideoSettings, type PublicationMode } from '../../../api/videoSettings';
 
 interface PublicationManagerProps {
     projectId: string;
@@ -82,8 +83,25 @@ const PublicationManager: React.FC<PublicationManagerProps> = ({
     const [scheduledDate, setScheduledDate] = useState(() => toDateInputValue(tomorrowMidnight()));
     const [scheduledTime, setScheduledTime] = useState('12:00');
     const [toast, setToast] = useState<Toast | null>(null);
+    const [publicationMode, setPublicationMode] = useState<PublicationMode>('SIMULATION');
+    const [publicationModeLoading, setPublicationModeLoading] = useState(true);
 
     const isLinkedInMessage = draft.isLinkedInMessage;
+
+    useEffect(() => {
+        let cancelled = false;
+        getVideoSettings()
+            .then((settings) => {
+                if (!cancelled) setPublicationMode(settings.publication_mode || 'SIMULATION');
+            })
+            .catch(() => {
+                if (!cancelled) setPublicationMode('SIMULATION');
+            })
+            .finally(() => {
+                if (!cancelled) setPublicationModeLoading(false);
+            });
+        return () => { cancelled = true; };
+    }, []);
 
     // Réseaux activés et limite applicable (celle du premier réseau sélectionné).
     const enabledPlatforms = useMemo(
@@ -168,6 +186,13 @@ const PublicationManager: React.FC<PublicationManagerProps> = ({
 
         reset();
 
+        const isRealPublication = publicationMode === 'REAL_ALLOWED';
+        if (isRealPublication && !window.confirm(
+            'Confirmer la publication réelle ? La vidéo sera envoyée aux réseaux sélectionnés.'
+        )) {
+            return;
+        }
+
         const description = [draft.caption, draft.hashtags].filter(Boolean).join('\n\n');
         // Une date échue est envoyée en mode NOW : aucune date n'est transmise.
         const request: PublishVideoRequest = {
@@ -175,6 +200,8 @@ const PublicationManager: React.FC<PublicationManagerProps> = ({
             platforms: enabledPlatforms.map((platform) => platform.id),
             title: draft.title || draft.caption || 'Vidéo générée par CamerFlowVideo',
             description,
+            publication_mode: isRealPublication ? 'REAL' : 'SIMULATION',
+            real_publication_confirmed: isRealPublication,
             privacy_level: 'public',
             schedule_mode: isImmediate ? 'NOW' : 'LATER',
             ...(!isImmediate && scheduleValidation.scheduledAt
@@ -193,10 +220,11 @@ const PublicationManager: React.FC<PublicationManagerProps> = ({
             // Rafraîchit l'historique pour refléter immédiatement la publication.
             void draft.refresh();
         }
-    }, [draft, enabledPlatforms, scheduleMode, scheduleValidation, isImmediate, publish, reset, showToast]);
+    }, [draft, enabledPlatforms, scheduleMode, scheduleValidation, isImmediate, publicationMode, publish, reset, showToast]);
 
     const missingVideo = !draft.videoVersionId;
     const disablePrimary =
+        publicationModeLoading ||
         isPublishing ||
         missingVideo ||
         enabledPlatforms.length === 0 ||
@@ -299,7 +327,7 @@ const PublicationManager: React.FC<PublicationManagerProps> = ({
                         <div className="flex flex-col gap-3 rounded-2xl border border-gray-100 bg-white p-4 shadow-sm sm:flex-row sm:items-center sm:justify-between">
                             <div className="flex flex-col gap-1 text-center sm:text-left">
                                 <span className="text-sm font-semibold text-gray-800">
-                                    {isImmediate ? 'Publication immédiate' : `Planifiée pour ${scheduleLabel}`}
+                                    {publicationMode === 'REAL_ALLOWED' ? '⚠️ Mode réel autorisé' : '🧪 Mode simulation'} — {isImmediate ? 'Publication immédiate' : `Planifiée pour ${scheduleLabel}`}
                                 </span>
                                 {missingVideo && (
                                     <span className="flex items-center justify-center gap-1 text-xs font-medium text-red-500 sm:justify-start">

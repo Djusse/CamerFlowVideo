@@ -341,6 +341,15 @@ class GoogleSheetsService:
             from app.services.social_publishing import social_publishing_manager
             from app.services.oauth_service import oauth_manager
             
+            from app.models.auto_publish_config import AutoPublishConfig
+            auto_config = db.query(AutoPublishConfig).filter(
+                AutoPublishConfig.user_id == user_id,
+                AutoPublishConfig.is_active == True,
+            ).first()
+            if not auto_config:
+                logger.info("[Robot] Aucune configuration automatique active pour user=%s", user_id)
+                return results
+
             ready_posts = db.query(SocialPost).join(VideoVersion).filter(
                 and_(
                     SocialPost.status == "pending",
@@ -351,9 +360,17 @@ class GoogleSheetsService:
             
             for post in ready_posts:
                 try:
+                    if auto_config.publication_mode != "REAL_ALLOWED" or not auto_config.real_publication_confirmed:
+                        post.status = "simulated"
+                        post.error_message = "Simulation automatique : aucun appel externe effectué."
+                        db.commit()
+                        results["videos_published"] += 1
+                        logger.info("🧪 [Robot] Simulation automatique: post=%s", post.id)
+                        continue
+
                     logger.info(f"🚀 [Robot] Publication automatique: post={post.id}, platform={post.provider_name}, scheduled={post.scheduled_at}")
                     
-                    # 1. Vérifier la connexion
+                    # En mode réel uniquement, récupérer la connexion OAuth.
                     connection = oauth_manager.get_user_connection(post.user_id, post.provider_name, db=db)
                     if not connection:
                         post.status = "failed"

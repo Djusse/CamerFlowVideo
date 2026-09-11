@@ -27,12 +27,14 @@ import api from './axios';
  * Toute valeur en dehors de cette union sera rejetée par l'API.
  */
 export type VideoQuality = 'test' | 'low' | 'medium' | 'high';
+export type PublicationMode = 'SIMULATION' | 'REAL_ALLOWED';
 
 /**
  * Préférences vidéo de l'utilisateur courant.
  */
 export interface VideoSettingsData {
     quality: VideoQuality;
+    publication_mode: PublicationMode;
 }
 
 /**
@@ -96,6 +98,11 @@ export const getVideoSettings = async (): Promise<VideoSettingsData> => {
     return res.data;
 };
 
+export const updatePublicationMode = async (
+    publicationMode: PublicationMode,
+    quality: VideoQuality,
+): Promise<VideoSettingsData> => updateVideoSettings(quality, publicationMode);
+
 /**
  * Met à jour la qualité vidéo de l'utilisateur connecté.
  * La nouvelle valeur sera utilisée dès la prochaine génération.
@@ -104,7 +111,11 @@ export const getVideoSettings = async (): Promise<VideoSettingsData> => {
  */
 export const updateVideoSettings = async (
     quality: VideoQuality,
+    publicationMode?: PublicationMode,
 ): Promise<VideoSettingsData> => {
-    const res = await api.put('/video-settings/', { quality });
+    const res = await api.put('/video-settings/', {
+        quality,
+        ...(publicationMode ? { publication_mode: publicationMode } : {}),
+    });
     return res.data;
 };

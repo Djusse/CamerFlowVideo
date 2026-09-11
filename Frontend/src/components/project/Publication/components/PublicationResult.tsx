@@ -20,10 +20,11 @@ interface PublicationResultProps {
     scheduleLabel?: string;
 }
 
-type PostStatus = 'published' | 'scheduled' | 'error';
+type PostStatus = 'published' | 'scheduled' | 'simulated' | 'error';
 
 const resolveStatus = (status: string): PostStatus => {
     const value = (status || '').toLowerCase();
+    if (value === 'simulated' || value === 'simulation') return 'simulated';
     if (value === 'completed' || value === 'published' || value === 'success') {
         return 'published';
     }
@@ -36,6 +37,7 @@ const resolveStatus = (status: string): PostStatus => {
 const STATUS_STYLES: Record<PostStatus, { label: string; className: string; Icon: typeof CheckCircle2 }> = {
     published: { label: 'Publiée', className: 'text-green-600', Icon: CheckCircle2 },
     scheduled: { label: 'Planifiée', className: 'text-amber-600', Icon: Clock },
+    simulated: { label: 'Simulée', className: 'text-blue-600', Icon: CheckCircle2 },
     error: { label: 'Erreur', className: 'text-red-600', Icon: XCircle },
 };
 
@@ -45,15 +47,25 @@ const PublicationResult: React.FC<PublicationResultProps> = ({
     scheduleLabel,
 }) => {
     const posts = Array.isArray(result.posts) ? result.posts : [];
+    const isSimulation = result.publication_mode === 'SIMULATION';
 
     return (
         <section
-            className={`rounded-2xl border p-5 shadow-sm lg:p-6 ${isScheduled ? 'border-amber-200 bg-amber-50/60' : 'border-green-200 bg-green-50/60'
+            className={`rounded-2xl border p-5 shadow-sm lg:p-6 ${isSimulation
+                    ? 'border-blue-200 bg-blue-50/60'
+                    : isScheduled
+                        ? 'border-amber-200 bg-amber-50/60'
+                        : 'border-green-200 bg-green-50/60'
                 }`}
         >
-            <h2 className={`mb-4 text-base font-bold ${isScheduled ? 'text-amber-800' : 'text-green-800'}`}>
-                {isScheduled ? 'Publication planifiée' : 'Statut de la publication'}
-            </h2>
+            <div className="mb-4 flex items-start justify-between gap-3">
+                <h2 className={`text-base font-bold ${isSimulation ? 'text-blue-800' : isScheduled ? 'text-amber-800' : 'text-green-800'}`}>
+                    {isSimulation ? 'Simulation terminée' : isScheduled ? 'Publication planifiée' : 'Statut de la publication'}
+                </h2>
+                <span className={`rounded-full px-2.5 py-1 text-xs font-bold ${isSimulation ? 'bg-blue-100 text-blue-700' : 'bg-green-100 text-green-700'}`}>
+                    {isSimulation ? '🧪 SIMULATION' : '⚠️ RÉEL'}
+                </span>
+            </div>
 
             <ul className="space-y-2.5">
                 {posts.map((post, index) => {
@@ -92,7 +104,13 @@ const PublicationResult: React.FC<PublicationResultProps> = ({
                 })}
             </ul>
 
-            {isScheduled && scheduleLabel && (
+            {isSimulation && (
+                <p className="mt-4 border-t border-blue-200 pt-3 text-sm text-blue-700">
+                    Aucun appel externe n'a été effectué et aucun compte social n'a été modifié.
+                </p>
+            )}
+
+            {isScheduled && !isSimulation && scheduleLabel && (
                 <p className="mt-4 border-t border-amber-200 pt-3 text-sm text-amber-700">
                     Prévue pour : {scheduleLabel}
                 </p>
