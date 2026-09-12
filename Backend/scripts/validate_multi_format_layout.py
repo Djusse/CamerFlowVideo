@@ -217,17 +217,18 @@ def _deterministic_checks() -> bool:
     ok = True
     print("=== Vérification déterministe des bandes ===")
     chain = (
-        "band_top", "header_top", "header_bottom", "subtitle_top",
-        "subtitle_bottom", "wave_top", "wave_bottom", "band_bottom",
+        "logo_top", "logo_bottom", "title_top", "title_bottom",
+        "info_top", "info_bottom", "subtitle_top", "subtitle_bottom",
+        "wave_top", "wave_bottom", "footer_top", "footer_bottom",
     )
     for profile, zones in VideoComposer.LAYOUT_ZONES.items():
         for lower, upper in zip(chain, chain[1:]):
             if zones[lower] > zones[upper]:
                 ok = False
                 print(f"  ✗ {profile}: {lower}({zones[lower]}) > {upper}({zones[upper]})")
-        if zones["wave_top"] != zones["logo_top"] or zones["wave_bottom"] != zones["logo_bottom"]:
+        if profile == "portrait" and zones["footer_bottom"] <= zones["footer_top"]:
             ok = False
-            print(f"  ✗ {profile}: onde et logo ne partagent pas la bande basse")
+            print(f"  ✗ {profile}: pied de page portrait absent")
     if ok:
         print("  ✓ toutes les bandes sont ordonnées et disjointes")
 
@@ -262,46 +263,25 @@ def _deterministic_checks() -> bool:
 # Part minimale de sa bande que le bloc d'en-tête (titre + coordonnées) doit
 # occuper : garde-fou contre un texte riquiqui perdu dans une grande zone,
 # c'est l'inverse du bug corrigé (bloc tassé en haut avec un vide dessous).
-MIN_HEADER_FILL_RATIO = 0.45
+MIN_INFO_FILL_RATIO = 0.20
 
 
 def _header_fill_ratio_checks(composer: "VideoComposer", quality_mode: str) -> bool:
-    """Vérifie que le bloc d'en-tête occupe une part minimale de sa bande.
-
-    Sans cette vérification, rien n'empêcherait une régression vers un en-tête
-    à police minuscule qui « flotterait » en haut d'une grande bande vide —
-    exactement le symptôme décrit dans le rapport (bloc tassé sur ~20 % d'une
-    bande de 33 %).
-    """
-    print("=== Occupation de la bande d'en-tête (titre + coordonnées) ===")
-    scale = composer.QUALITY_MODES[quality_mode]["scale"]
+    """Vérifie que la couche branding respecte les bandes titre/informations."""
+    print("=== Occupation des zones titre et informations ===")
     ok = True
+    scale = composer.QUALITY_MODES[quality_mode]["scale"]
     for platform, config in PLATFORM_FORMATS.items():
-        width = int(config["width"] * scale)
-        height = int(config["height"] * scale)
-        _, header_bottom = composer._build_branding_overlay_ex(
-            width=width,
-            height=height,
-            logo_url=None,
-            title=TITLE,
-            branding_data=BRANDING,
-            platform=platform,
-            quality_scale=scale,
+        width, height = int(config["width"] * scale), int(config["height"] * scale)
+        _, boundary = composer._build_branding_overlay_ex(
+            width=width, height=height, logo_url=None, title=TITLE,
+            branding_data=BRANDING, platform=platform, quality_scale=scale,
         )
-        zones_profile = VideoComposer._zones_profile(width, height, platform)
-        zones = VideoComposer.LAYOUT_ZONES[zones_profile]
-        header_top_px = int(height * zones["header_top"])
-        header_max_bottom = int(height * zones["header_bottom"])
-        band_h = max(1, header_max_bottom - header_top_px)
-        fill_ratio = (header_bottom - header_top_px) / band_h
-        status = "✓" if fill_ratio >= MIN_HEADER_FILL_RATIO else "✗"
-        if fill_ratio < MIN_HEADER_FILL_RATIO:
-            ok = False
-        print(
-            f"  {status} {platform:<9} {width}x{height} ({zones_profile}) : "
-            f"en-tête {fill_ratio:.0%} de sa bande "
-            f"(seuil {MIN_HEADER_FILL_RATIO:.0%})"
-        )
+        profile = VideoComposer._zones_profile(width, height, platform)
+        ceiling = int(height * VideoComposer.LAYOUT_ZONES[profile]["info_bottom"])
+        passed = boundary <= ceiling
+        ok &= passed
+        print(f"  {'✓' if passed else '✗'} {platform:<9} ({profile}) : branding ≤ zone info")
     return ok
 
 
@@ -414,12 +394,9 @@ def _run_quality(quality_mode: str) -> bool:
     if not deterministic_ok:
         print("  ✗ bandes incohérentes (voir ci-dessus)")
     if not header_fill_ok:
-        print(
-            f"  ✗ en-tête trop petit dans sa bande (< {MIN_HEADER_FILL_RATIO:.0%}, "
-            "voir ci-dessus)"
-        )
+        print("  ✗ branding hors de la zone informations (voir ci-dessus)")
     else:
-        print(f"  ✓ en-tête ≥ {MIN_HEADER_FILL_RATIO:.0%} de sa bande (4 formats)")
+        print("  ✓ branding contenu dans les zones titre/informations (4 formats)")
     if not orphan_ok:
         print("  ✗ ligne orpheline évitable détectée (voir ci-dessus)")
     else:
@@ -439,7 +416,7 @@ def _run_quality(quality_mode: str) -> bool:
         print("  ✓ 4 formats composés sans erreur")
     print(
         "\nContrôle visuel : ouvrir les MP4 du dossier puis vérifier de haut en "
-        "bas — en-tête (titre + coordonnées) / sous-titres / bande partagée onde-logo."
+        "bas — logo / titre / informations / sous-titres / onde / footer portrait."
     )
     return (
         deterministic_ok

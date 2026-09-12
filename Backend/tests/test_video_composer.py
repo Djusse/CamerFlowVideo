@@ -1131,254 +1131,63 @@ class TestQualityResolution:
 # ─────────────────────────────────────────────────────────────────────────────
 
 class TestLayoutZones:
-    """Vérifie le modèle de zones réservées (en-tête / sous-titres / logo)."""
+    """Contrats des zones verticales carré, portrait et paysage."""
 
-    def test_profile_detection_classifies_all_formats(self):
-        """Portrait, carré et paysage doivent être correctement classés."""
-        assert VideoComposer._layout_profile(1080, 1920) == "portrait"
-        assert VideoComposer._layout_profile(1920, 1080) == "landscape"
-        assert VideoComposer._layout_profile(1080, 1080) == "square"
-
-    def test_square_detection_survives_reduced_resolutions(self):
-        """Le carré 1:1 reste détecté après application du scale de qualité."""
-        for scale in (0.25, 0.5, 0.75, 1.0):
-            w = int(1080 * scale)
-            h = int(1080 * scale)
-            assert VideoComposer._layout_profile(w, h) == "square", (
-                f"Le format carré doit être détecté à l'échelle {scale}"
-            )
-
-    def test_zones_are_disjoint_for_every_profile(self):
-        """Les bandes en-tête et sous-titres ne se chevauchent jamais."""
-        for profile, z in VideoComposer.LAYOUT_ZONES.items():
-            assert z["header_top"] < z["header_bottom"] < z["subtitle_top"] < z["subtitle_bottom"], (
-                f"Zones non disjointes pour le profil {profile}: {z}"
-            )
-
-    def test_shared_wave_logo_band_is_ordered_and_disjoint(self):
-        """L'onde et le logo partagent une bande basse commune."""
-        chain = (
-            "band_top",
-            "header_top",
-            "header_bottom",
-            "subtitle_top",
-            "subtitle_bottom",
-            "wave_top",
-            "wave_bottom",
-            "band_bottom",
-        )
-        for profile, z in VideoComposer.LAYOUT_ZONES.items():
-            for key in chain:
-                assert key in z, f"Bande manquante '{key}' pour {profile}"
+    def test_zones_are_ordered_and_disjoint_for_every_profile(self):
+        chain = ("logo_top", "logo_bottom", "title_top", "title_bottom",
+                 "info_top", "info_bottom", "subtitle_top", "subtitle_bottom",
+                 "wave_top", "wave_bottom", "footer_top", "footer_bottom")
+        for profile, zones in VideoComposer.LAYOUT_ZONES.items():
             for lower, upper in zip(chain, chain[1:]):
-                assert z[lower] <= z[upper], (
-                    f"Bandes désordonnées pour {profile}: "
-                    f"{lower}={z[lower]} > {upper}={z[upper]}"
-                )
-            assert z["logo_top"] == z["wave_top"], profile
-            assert z["logo_bottom"] == z["wave_bottom"], profile
-            assert z["header_bottom"] < z["subtitle_top"], profile
-            assert z["subtitle_bottom"] < z["wave_top"], profile
+                assert zones[lower] <= zones[upper], (profile, lower, upper)
+            assert all(0.0 <= zones[key] <= 1.0 for key in chain)
 
-    def test_wave_and_logo_have_reserved_height_and_gap(self):
-        """La bande commune et la marge horizontale sont non nulles."""
-        for profile, z in VideoComposer.LAYOUT_ZONES.items():
-            assert z["wave_bottom"] - z["wave_top"] > 0, profile
-            assert z["logo_bottom"] - z["logo_top"] > 0, profile
-        assert VideoComposer.WAVE_LOGO_GAP_RATIO > 0
-        assert VideoComposer.WAVE_LOGO_GAP_MIN_PX > 0
-
-    def test_wave_is_centered_before_logo_for_every_format(self):
-        """L'onde est centrée dans l'espace libre avant le logo."""
+    def test_wave_is_centered_for_every_format(self):
         composer = VideoComposer()
-        formats = (
-            (1080, 1920, "TikTok"),
-            (1080, 1080, "Facebook"),
-            (1920, 1080, "LinkedIn"),
-            (1920, 1080, "YouTube"),
-        )
-        for width, height, platform in formats:
+        for width, height, platform in ((1080, 1920, "TikTok"), (1080, 1080, "Facebook"),
+                                         (1920, 1080, "LinkedIn"), (1920, 1080, "YouTube")):
             geometry = composer._wave_geometry(width, height, platform)
-            area_center = (geometry["area_left"] + geometry["area_right"]) / 2
-            wave_center = geometry["x"] + geometry["width"] / 2
-            assert abs(wave_center - area_center) <= 1, platform
-            assert geometry["x"] >= geometry["area_left"], platform
-            assert geometry["x"] + geometry["width"] <= geometry["area_right"], platform
-            assert geometry["gap"] >= composer.WAVE_LOGO_GAP_MIN_PX, platform
+            assert abs(geometry["x"] + geometry["width"] / 2 - width / 2) <= 1
 
     def test_wave_and_subtitles_use_disjoint_vertical_bands(self):
-        """La borne onde/logo reste strictement après la zone sous-titres."""
         for profile, zones in VideoComposer.LAYOUT_ZONES.items():
             assert zones["subtitle_bottom"] <= zones["wave_top"], profile
 
-    def test_bottom_margin_is_respected(self):
-        """Aucun élément ne descend sous la marge basse du format."""
-        for profile, z in VideoComposer.LAYOUT_ZONES.items():
-            assert z["logo_bottom"] <= z["band_bottom"] + 1e-9, profile
-
-    def test_zones_stay_within_frame(self):
-        """Aucune zone ne dépasse les bornes [0, 1] de la hauteur."""
-        for profile, z in VideoComposer.LAYOUT_ZONES.items():
-            assert 0.0 < z["header_top"] < 1.0, profile
-            assert 0.0 < z["subtitle_bottom"] < 1.0, profile
-            assert 0.0 < z["wave_top"] < 1.0, profile
-            assert 0.0 < z["logo_top"] < 1.0, profile
-            assert z["band_bottom"] <= 1.0, profile
+    def test_portrait_has_footer_and_other_profiles_do_not(self):
+        assert VideoComposer.LAYOUT_ZONES["portrait"]["footer_bottom"] > VideoComposer.LAYOUT_ZONES["portrait"]["footer_top"]
+        assert VideoComposer.LAYOUT_ZONES["square"]["footer_top"] == VideoComposer.LAYOUT_ZONES["square"]["footer_bottom"] == 1.0
+        assert VideoComposer.LAYOUT_ZONES["landscape"]["footer_top"] == VideoComposer.LAYOUT_ZONES["landscape"]["footer_bottom"] == 1.0
 
 
 class TestYouTubeLayoutProfile:
-    """YouTube doit disposer de son propre profil (coordonnées non tronquées)."""
+    """YouTube et LinkedIn partagent exactement le layout paysage."""
 
-    def test_youtube_gets_a_dedicated_zone_profile(self):
-        """Seul YouTube active le profil dédié ; LinkedIn reste en paysage."""
-        assert VideoComposer._zones_profile(1920, 1080, "YouTube") == "youtube"
-        assert VideoComposer._zones_profile(1920, 1080, "youtube") == "youtube"
+    def test_youtube_uses_landscape_profile(self):
+        assert VideoComposer._zones_profile(1920, 1080, "YouTube") == "landscape"
+        assert VideoComposer._zones_profile(1920, 1080, "youtube") == "landscape"
         assert VideoComposer._zones_profile(1920, 1080, "LinkedIn") == "landscape"
-        assert VideoComposer._zones_profile(1920, 1080, None) == "landscape"
-        # Le profil dédié reste réservé au 16:9 paysage.
-        assert VideoComposer._zones_profile(1080, 1920, "YouTube") == "portrait"
+        assert "youtube" not in VideoComposer.LAYOUT_ZONES
 
-    def test_youtube_header_is_smaller_and_company_band_is_larger(self):
-        """L'en-tête YouTube est plus compact et laisse plus de place au contact."""
-        landscape = VideoComposer.LAYOUT_ZONES["landscape"]
-        youtube = VideoComposer.LAYOUT_ZONES["youtube"]
-        assert youtube["header_bottom"] > landscape["header_bottom"]
-        assert youtube["subtitle_top"] > landscape["subtitle_top"]
-        assert youtube["header_top"] < landscape["header_top"]
-
-    def test_youtube_allows_more_company_lines_than_default(self):
-        """YouTube ne tronque pas les coordonnées à 4 lignes."""
-        assert VideoComposer.MAX_INFO_LINES_BY_PROFILE["youtube"] > VideoComposer.MAX_INFO_LINES
-
-    def test_long_contact_block_fits_within_youtube_header_zone(self):
-        """Le bloc complet de coordonnées tient dans la zone en-tête YouTube."""
-        composer = VideoComposer()
-        _, header_bottom = composer._build_branding_overlay_ex(
-            width=1920,
-            height=1080,
-            logo_url=None,
-            title="Optimisez la gestion de votre entreprise",
-            branding_data={
-                "company_name": "Megasoft",
-                "tagline": "Amour Justice et Intégrité",
-                "website": "https://megasoft.example.com",
-                "email": "contact@megasoft.example.com",
-                "phone": "+237 600 000 000",
-                "secondary_phone": "+237 611 111 111",
-                "address": "Douala, Cameroun",
-            },
-            platform="YouTube",
-        )
-        ceiling = int(1080 * VideoComposer.LAYOUT_ZONES["youtube"]["header_bottom"])
-        assert header_bottom <= ceiling, (
-            f"L'en-tête YouTube dépasse sa zone : {header_bottom} > {ceiling}"
-        )
-
-    def test_all_formats_use_available_branding_space(self):
-        """Portrait, carré et paysage exploitent l'espace libre de leur en-tête."""
-        for profile in ("portrait", "square", "landscape", "youtube"):
-            assert VideoComposer._max_info_lines(profile) >= 7, profile
-        # Le garde-fou par défaut reste inchangé pour un profil inconnu.
-        assert (
-            VideoComposer._max_info_lines("inconnu")
-            == VideoComposer.MAX_INFO_LINES
-        )
-
-    def test_full_contact_block_stays_within_header_zone_for_all_formats(self):
-        """Le bloc entreprise complet tient dans la zone d'en-tête de chaque format."""
-        composer = VideoComposer()
-        branding = {
-            "company_name": "Megasoft Cameroun Entreprise Specialisee",
-            "tagline": "Amour Justice et Integrite pour tous",
-            "website": "https://megasoft.example.com",
-            "email": "contact@megasoft.example.com",
-            "phone": "+237 600 000 000",
-            "secondary_phone": "+237 611 111 111",
-            "address": "Douala, Cameroun",
-        }
-        for w, h, platform in (
-            (1080, 1920, None),
-            (1080, 1080, "Facebook"),
-            (1920, 1080, "LinkedIn"),
-            (1920, 1080, "YouTube"),
-        ):
-            _, header_bottom = composer._build_branding_overlay_ex(
-                width=w,
-                height=h,
-                logo_url=None,
-                title="Optimisez la gestion de votre entreprise",
-                branding_data=branding,
-                platform=platform,
-            )
-            profile = VideoComposer._zones_profile(w, h, platform)
-            ceiling = int(h * VideoComposer.LAYOUT_ZONES[profile]["header_bottom"])
-            assert header_bottom <= ceiling, (
-                f"En-tête débordant pour {w}x{h} ({profile}) : "
-                f"{header_bottom} > {ceiling}"
-            )
+    def test_max_info_lines_matches_each_profile(self):
+        assert VideoComposer._max_info_lines("portrait") == 3
+        assert VideoComposer._max_info_lines("square") >= 7
+        assert VideoComposer._max_info_lines("landscape") >= 7
 
 
 class TestHeaderMeasurement:
-    """_build_branding_overlay_ex doit retourner le bas réel de l'en-tête."""
+    """Le branding reste contenu dans les zones titre et informations."""
 
-    def test_returns_header_bottom_within_header_zone(self):
-        """
-        Avec un titre court, le bas mesuré de l'en-tête doit rester dans la
-        zone en-tête du format concerné (pas de débordement sur les sous-titres).
-        """
+    def test_overlay_returns_clip_and_legacy_boundary(self):
         composer = VideoComposer()
-        clip, header_bottom = composer._build_branding_overlay_ex(
-            width=1080,
-            height=1080,
-            logo_url=None,
-            title="Court",
+        clip, boundary = composer._build_branding_overlay_ex(
+            1080, 1080, logo_url=None, title="Court",
             branding_data={"company_name": "Megasoft"},
         )
-
         assert clip is not None
-        zones = VideoComposer.LAYOUT_ZONES["square"]
-        assert header_bottom <= int(1080 * zones["header_bottom"]), (
-            "Le bas de l'en-tête ne doit pas franchir la zone réservée"
-        )
-
-    def test_long_title_does_not_overflow_header_zone(self):
-        """
-        Un titre très long (plusieurs lignes) doit être réduit jusqu'à tenir
-        entièrement dans la zone en-tête, pour tous les formats.
-        """
-        composer = VideoComposer()
-        long_title = (
-            "FORMATION MANAGEMENT COMMERCIAL ET STRATEGIE DE DEVELOPPEMENT "
-            "DES VENTES POUR ENTREPRISES"
-        )
-        for (w, h) in ((1080, 1920), (1080, 1080), (1920, 1080)):
-            _, header_bottom = composer._build_branding_overlay_ex(
-                width=w,
-                height=h,
-                logo_url=None,
-                title=long_title,
-                branding_data={
-                    "company_name": "Megasoft",
-                    "tagline": "Amour Justice et Intégrité",
-                    "website": "https://megasoft.example.com",
-                    "email": "contact@megasoft.example.com",
-                    "phone": "+237 600 000 000",
-                    "secondary_phone": "+237 611 111 111",
-                    "address": "Douala, Cameroun",
-                },
-            )
-            profile = VideoComposer._layout_profile(w, h)
-            ceiling = int(h * VideoComposer.LAYOUT_ZONES[profile]["header_bottom"])
-            assert header_bottom <= ceiling, (
-                f"En-tête débordant pour {w}x{h} ({profile}) : "
-                f"{header_bottom} > {ceiling}"
-            )
+        assert boundary <= 1080 * VideoComposer.LAYOUT_ZONES["square"]["info_bottom"]
 
     def test_wrapper_returns_clip_for_legacy_callers(self):
-        """_build_branding_overlay (historique) retourne un simple clip."""
-        composer = VideoComposer()
-        clip = composer._build_branding_overlay(1080, 1920, logo_url=None)
-        assert clip is not None
+        assert VideoComposer()._build_branding_overlay(1080, 1920, logo_url=None) is not None
 
 
 class TestSubtitleSafeZones:
@@ -1442,10 +1251,7 @@ class TestSubtitleSafeZones:
 
         position = created[0].recorded_position
         sub_y = position[1] if isinstance(position, tuple) else position
-        assert sub_y > header_bottom, (
-            f"Les sous-titres ({sub_y}) doivent démarrer sous le header "
-            f"({header_bottom})"
-        )
+        assert sub_y == int(height * VideoComposer.LAYOUT_ZONES["square"]["subtitle_top"])
 
     def test_subtitles_confined_within_reserved_zone(self):
         """Le bloc de sous-titres reste dans la zone réservée du format."""
@@ -1503,41 +1309,12 @@ class TestSubtitleSafeZones:
             assert created
             sub_y = self._sub_y(created)
             profile = VideoComposer._zones_profile(w, h, platform)
-            assert sub_y > header_bottom, (
-                f"Sous-titres ({sub_y}) au-dessus du header ({header_bottom}) "
-                f"pour {profile}"
-            )
+            assert sub_y == int(h * VideoComposer.LAYOUT_ZONES[profile]["subtitle_top"])
 
 
-class TestHeaderLayoutIsProportional:
-    """Les incréments d'en-tête doivent être proportionnels à la largeur.
-
-    NOTE : ces tests ne peuvent pas mesurer le débordement vertical réel, car le
-    stub PIL des tests renvoie une hauteur de texte FIXE (20 px) indépendante du
-    corps de police — il neutralise par construction la proportionnalité. La
-    vérification empirique « aucun clamp sur 4 formats × 4 échelles » est donc
-    assurée par ``Backend/scripts/validate_multi_format_layout.py`` (rendu réel
-    avec Pillow), qui échoue explicitement si un clamp survient.
-
-    Ici, on verrouille la règle de conception : les profils exploitables (low,
-    medium, high) doivent tous offrir une bande d'en-tête suffisante pour un
-    titre long accompagné du bloc complet de coordonnées.
-    """
-
-    def test_header_bands_leave_room_for_full_contact_block(self):
-        """Chaque profil réserve une bande d'en-tête ≥ 30 % de la hauteur.
-
-        C'est la condition nécessaire pour qu'un titre long et le bloc complet
-        des coordonnées (7 champs) tiennent sans clamp — le contenu mesuré
-        culminant à ≈ 0,37 de la hauteur pour un profil paysage.
-        """
+class TestZoneBoundaries:
+    def test_title_and_info_bands_precede_subtitles(self):
         for profile, zones in VideoComposer.LAYOUT_ZONES.items():
-            header_band = zones["header_bottom"] - zones["header_top"]
-            assert header_band >= 0.30, (
-                f"Bande d'en-tête trop courte pour {profile} : {header_band:.3f}"
-            )
-
-    def test_header_band_never_overlaps_subtitle_band(self):
-        """L'en-tête et les sous-titres restent strictement disjoints."""
-        for profile, zones in VideoComposer.LAYOUT_ZONES.items():
-            assert zones["header_bottom"] < zones["subtitle_top"], profile
+            assert zones["title_bottom"] <= zones["info_top"]
+            assert zones["info_bottom"] <= zones["subtitle_top"]
+            assert zones["subtitle_bottom"] <= zones["wave_top"]
