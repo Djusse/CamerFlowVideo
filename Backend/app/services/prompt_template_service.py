@@ -11,6 +11,7 @@ Ce module gère le cycle de vie complet des PromptTemplate :
 """
 
 import logging
+import re
 from typing import List, Optional, Tuple
 
 from sqlalchemy import case
@@ -19,6 +20,18 @@ from sqlalchemy.orm import Session
 from app.models.prompt_template import PromptTemplate
 
 logger = logging.getLogger(__name__)
+
+_VARIABLE_TOKEN_REGEX = re.compile(r"\{\{[^{}]+\}\}")
+
+
+def _extract_variable_tokens(text: str) -> List[str]:
+    """Retourne les tokens de variables dans leur ordre exact d'apparition."""
+    return _VARIABLE_TOKEN_REGEX.findall(text or "")
+
+
+def _has_same_variable_tokens(previous: str, next_body: str) -> bool:
+    """Vérifie que le texte libre change sans altérer les variables protégées."""
+    return _extract_variable_tokens(previous) == _extract_variable_tokens(next_body)
 
 # ---------------------------------------------------------------------------
 # Format de sortie commun aux templates vidéo (scènes découpées + légende)
@@ -703,14 +716,19 @@ class PromptTemplateService:
 
     def update(self, db: Session, template_id: str, new_body: str) -> PromptTemplate:
         """
-        Met à jour le champ ``body`` du template et rafraîchit ``updated_at``.
+        Met à jour le texte du template sans autoriser l'altération des variables.
 
         Raises:
-            ValueError: si le template est introuvable.
+            ValueError: si le template est introuvable ou si les variables ont été
+                ajoutées, supprimées, renommées ou déplacées.
         """
         template = self.get_by_id(db, template_id)
         if template is None:
             raise ValueError(f"PromptTemplate introuvable : id={template_id!r}")
+        if not _has_same_variable_tokens(template.body, new_body):
+            raise ValueError(
+                "Les variables entre doubles accolades doivent rester strictement identiques."
+            )
 
         template.body = new_body
         db.add(template)
@@ -734,6 +752,11 @@ class PromptTemplateService:
         template = self.get_by_id(db, template_id)
         if template is None:
             raise ValueError(f"PromptTemplate introuvable : id={template_id!r}")
+
+        if not _has_same_variable_tokens(template.body, template.default_body):
+            raise ValueError(
+                "La réinitialisation modifierait les variables protégées du template."
+            )
 
         template.body = template.default_body
         db.add(template)

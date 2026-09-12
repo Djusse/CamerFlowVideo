@@ -109,13 +109,10 @@ def update_template(
     current_user: User = Depends(get_current_user),
 ):
     """
-    Met à jour le corps (body) d'un Prompt Template existant.
+    Met à jour le texte libre d'un template sans modifier ses variables.
 
-    La version modifiée est persistée en base de données et sera utilisée
-    pour toutes les générations ultérieures.
-
-    **Requires:** JWT Bearer token.
-    **Requirements:** 3.4
+    Les tokens entre doubles accolades doivent rester strictement identiques,
+    dans le même ordre et avec le même nombre d'occurrences.
     """
     template = service.get_by_id(db, template_id)
     if template is None:
@@ -123,7 +120,13 @@ def update_template(
             status_code=status.HTTP_404_NOT_FOUND,
             detail=f"Template '{template_id}' introuvable.",
         )
-    updated = service.update(db, template_id, payload.body)
+    try:
+        updated = service.update(db, template_id, payload.body)
+    except ValueError as exc:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail=str(exc),
+        ) from exc
     return _template_to_dict(updated)
 
 
@@ -133,20 +136,18 @@ def reset_template(
     db: Session = Depends(get_db),
     current_user: User = Depends(get_current_user),
 ):
-    """
-    Réinitialise un Prompt Template à sa version par défaut (seed initial).
-
-    Le champ `body` est restauré à partir de `default_body` et la
-    restauration est persistée en base de données.
-
-    **Requires:** JWT Bearer token.
-    **Requirements:** 3.5
-    """
+    """Réinitialise un template si ses variables protégées restent compatibles."""
     template = service.get_by_id(db, template_id)
     if template is None:
         raise HTTPException(
             status_code=status.HTTP_404_NOT_FOUND,
             detail=f"Template '{template_id}' introuvable.",
         )
-    reset = service.reset(db, template_id)
+    try:
+        reset = service.reset(db, template_id)
+    except ValueError as exc:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail=str(exc),
+        ) from exc
     return _template_to_dict(reset)

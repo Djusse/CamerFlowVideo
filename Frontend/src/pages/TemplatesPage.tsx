@@ -17,22 +17,22 @@ const PromptTemplateEditor = lazy(() => import('../components/settings/PromptTem
 const TemplatesPage = () => {
     const [isSidebarCollapsed, setIsSidebarCollapsed] = useState(false);
 
-    // Repères pédagogiques affichés sous le titre.
+    // Repères affichés sous le titre pour expliquer les règles d’édition.
     const highlights = [
         {
             icon: Wand2,
-            title: 'Consignes sur mesure',
-            text: "Adaptez le ton, la structure et les contraintes de chaque prompt.",
+            title: 'Texte personnalisable',
+            text: 'Adaptez les consignes et ajoutez vos propres conditions dans le prompt.',
         },
         {
             icon: SlidersHorizontal,
-            title: 'Ciblage automatique',
-            text: 'Le bon template est choisi selon le contenu, la plateforme et le format.',
+            title: 'Variables verrouillées',
+            text: 'Les tokens entre doubles accolades doivent rester strictement inchangés.',
         },
         {
             icon: Sparkles,
-            title: 'Variables dynamiques',
-            text: 'Injectez vos données via les variables et prévisualisez le rendu.',
+            title: 'Ciblage automatique',
+            text: 'Le bon template est choisi selon le contenu, la plateforme et le format.',
         },
     ];
 
@@ -68,9 +68,9 @@ const TemplatesPage = () => {
                         </div>
 
                         <p className="mt-4 max-w-3xl text-sm text-gray-500  leading-relaxed">
-                            Chaque prompt est un modèle réutilisable, associé à un type de contenu, une
-                            plateforme et un format de publication. Personnalisez-le pour orienter précisément
-                            la rédaction de vos scripts et de vos messages LinkedIn.
+                            Chaque prompt est associé à un type de contenu, une plateforme et un format de publication.
+                            Vous pouvez modifier librement son texte et ajouter des conditions, mais les variables entre
+                            doubles accolades doivent rester exactement identiques pour éviter les erreurs de génération.
                         </p>
 
                         <div className="mt-5 grid grid-cols-1 gap-3 sm:grid-cols-3">
@@ -91,7 +91,7 @@ const TemplatesPage = () => {
                         </div>
                     </header>
 
-                    {/* Template Editor */}
+                    {/* Édition des templates avec variables protégées */}
                     <Suspense
                         fallback={
                             <div className="flex items-center justify-center py-16">

@@ -1,24 +1,19 @@
 /**
- * PromptTemplateEditor — Éditeur de templates de prompts Pipeline V2
+ * PromptTemplateEditor — Consultation des templates de prompts Pipeline V2
  *
  * Fonctionnalités :
  * - Recherche plein texte + filtres par catégorie, plateforme, type de contenu
  *   et type de publication.
- * - Liste enrichie : badges lisibles et indicateur « personnalisé / par défaut ».
- * - Éditeur avec barre d'identité (catégorie, plateforme, format) et état de
- *   personnalisation ; le bouton Réinitialiser est désactivé si le template est
- *   déjà à sa valeur par défaut.
- * - Panneau de variables thématico-recherchable avec insertion au clic au
- *   niveau du curseur.
+ * - Liste enrichie avec badges lisibles pour identifier chaque template.
+ * - Consultation du prompt en lecture seule et aperçu avec variables mises en évidence.
+ * - Panneau de variables thématico-recherchable à titre informatif uniquement.
  *
  * Requirements: 14.1, 14.2, 14.3, 14.4, 14.5, 14.6, 14.7
  */
 
-import { useState, useEffect, useCallback, useMemo, useRef } from 'react';
+import { useState, useEffect, useCallback, useMemo } from 'react';
 import {
   Loader2,
-  Save,
-  RotateCcw,
   Search,
   ChevronRight,
   Eye,
@@ -39,6 +34,16 @@ interface PromptTemplate {
   body: string;
   default_body: string;
   updated_at: string | null;
+}
+
+const VARIABLE_TOKEN_REGEX = /\{\{[^{}]+\}\}/g;
+
+function extractVariableTokens(text: string): string[] {
+  return Array.from(text.matchAll(VARIABLE_TOKEN_REGEX), match => match[0]);
+}
+
+function hasSameVariableTokens(previous: string, next: string): boolean {
+  return JSON.stringify(extractVariableTokens(previous)) === JSON.stringify(extractVariableTokens(next));
 }
 
 async function fetchTemplates(): Promise<PromptTemplate[]> {
@@ -224,6 +229,7 @@ export default function PromptTemplateEditor() {
   const [isSaving, setIsSaving] = useState(false);
   const [isResetting, setIsResetting] = useState(false);
   const [message, setMessage] = useState<{ text: string; ok: boolean } | null>(null);
+  const [isProtectionModalOpen, setIsProtectionModalOpen] = useState(false);
 
   // Filtres + recherche
   const [search, setSearch] = useState('');
@@ -235,12 +241,6 @@ export default function PromptTemplateEditor() {
   const [varSearch, setVarSearch] = useState('');
   const [previewMode, setPreviewMode] = useState<'edit' | 'preview'>('edit');
 
-  const textareaRef = useRef<HTMLTextAreaElement>(null);
-
-  const showMessage = (text: string, ok: boolean) => {
-    setMessage({ text, ok });
-    setTimeout(() => setMessage(null), 3500);
-  };
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -259,20 +259,43 @@ export default function PromptTemplateEditor() {
 
   const selected = templates.find(t => t.id === selectedId) ?? null;
 
+  const showMessage = (text: string, ok: boolean) => {
+    setMessage({ text, ok });
+    setTimeout(() => setMessage(null), 3500);
+  };
+
   const handleSelect = (id: string) => {
     const t = templates.find(t => t.id === id);
-    if (t) { setSelectedId(id); setEditBody(t.body); setMessage(null); }
+    if (t) {
+      setSelectedId(id);
+      setEditBody(t.body);
+      setMessage(null);
+    }
+  };
+
+  const handleBodyChange = (nextBody: string) => {
+    if (!hasSameVariableTokens(editBody, nextBody)) {
+      showProtectionNotice();
+      return;
+    }
+    setEditBody(nextBody);
   };
 
   const handleSave = async () => {
-    if (!selectedId) return;
+    if (!selectedId || !selected) return;
+    if (!hasSameVariableTokens(selected.body, editBody)) {
+      showProtectionNotice();
+      return;
+    }
+
     setIsSaving(true);
     try {
       const updated = await saveTemplate(selectedId, editBody);
       setTemplates(prev => prev.map(t => t.id === selectedId ? updated : t));
+      setEditBody(updated.body);
       showMessage('Template sauvegardé avec succès.', true);
     } catch {
-      showMessage('Erreur lors de la sauvegarde.', false);
+      showMessage('La sauvegarde a échoué. Les variables doivent rester inchangées.', false);
     } finally {
       setIsSaving(false);
     }
@@ -280,6 +303,7 @@ export default function PromptTemplateEditor() {
 
   const handleReset = async () => {
     if (!selectedId) return;
+
     setIsResetting(true);
     try {
       const updated = await resetTemplate(selectedId);
@@ -326,11 +350,6 @@ export default function PromptTemplateEditor() {
     });
   }, [templates, search, filterCategory, filterPlatform, filterPublicationType]);
 
-  // Deux notions distinctes : modifications non sauvegardées (dirty) et
-  // template personnalisé par rapport à sa valeur par défaut (customized).
-  const hasUnsavedChanges = !!selected && editBody !== selected.body;
-  const isCustomized = !!selected && selected.body !== selected.default_body;
-
   const filteredGroups = useMemo(() => {
     const needle = varSearch.trim().toLowerCase();
     if (!needle) return VARIABLE_GROUPS;
@@ -344,23 +363,13 @@ export default function PromptTemplateEditor() {
       .filter(group => group.vars.length > 0);
   }, [varSearch]);
 
-  /** Insère `{{variable}}` au niveau du curseur, puis restaure le focus. */
-  const insertVariable = (name: string) => {
-    const token = `{{${name}}}`;
-    const el = textareaRef.current;
-    if (!el) {
-      setEditBody(prev => prev + token);
-      return;
-    }
-    const start = el.selectionStart ?? editBody.length;
-    const end = el.selectionEnd ?? editBody.length;
-    const next = editBody.slice(0, start) + token + editBody.slice(end);
-    setEditBody(next);
-    requestAnimationFrame(() => {
-      el.focus();
-      const pos = start + token.length;
-      el.setSelectionRange(pos, pos);
-    });
+  const showProtectionNotice = () => {
+    setIsProtectionModalOpen(true);
+  };
+
+  /** L’insertion de nouvelles variables est interdite. */
+  const insertVariable = (_name: string) => {
+    showProtectionNotice();
   };
 
   const selectClass =
@@ -531,11 +540,7 @@ export default function PromptTemplateEditor() {
                 </div>
 
                 <div className="flex items-center gap-2">
-                  {isCustomized ? (
-                    <Badge className="bg-amber-50 text-amber-700 border-amber-200">Personnalisé</Badge>
-                  ) : (
-                    <Badge className="bg-gray-50 text-gray-500 border-gray-200">Valeur par défaut</Badge>
-                  )}
+                  <Badge className="bg-amber-50 text-amber-700 border-amber-200">Variables protégées</Badge>
                 </div>
               </div>
 
@@ -564,24 +569,20 @@ export default function PromptTemplateEditor() {
                   </button>
                 </div>
 
-                {hasUnsavedChanges && (
-                  <span className="flex items-center gap-1.5 text-xs font-medium text-amber-600" role="status">
-                    <span className="w-1.5 h-1.5 rounded-full bg-amber-500" />
-                    Modifications non sauvegardées
-                  </span>
-                )}
+                <span className="text-xs font-medium text-gray-500" role="status">
+                  Texte éditable · variables verrouillées
+                </span>
               </div>
 
               {/* Corps */}
               {previewMode === 'edit' ? (
                 <textarea
                   id="template-body"
-                  ref={textareaRef}
                   value={editBody}
-                  onChange={e => setEditBody(e.target.value)}
+                  onChange={event => handleBodyChange(event.target.value)}
                   rows={16}
-                  className="w-full px-3 py-2.5 border border-gray-200  rounded-xl font-mono text-sm bg-white  text-gray-900  focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-400 resize-y"
-                  aria-label="Corps du template de prompt"
+                  className="w-full rounded-xl border border-gray-200 bg-white px-3 py-2.5 font-mono text-sm text-gray-700 resize-y focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-400"
+                  aria-label="Corps du template de prompt — texte éditable, variables protégées"
                   aria-describedby="template-vars-hint"
                   spellCheck={false}
                 />
@@ -594,44 +595,44 @@ export default function PromptTemplateEditor() {
                 </div>
               )}
 
-              {/* Message de retour */}
               {message && (
                 <div
                   role="alert"
                   className={`px-3 py-2 rounded-lg text-sm border ${message.ok
-                    ? 'bg-green-50  text-green-700  border-green-200 '
-                    : 'bg-red-50  text-red-700  border-red-200 '}`}
+                    ? 'bg-green-50 text-green-700 border-green-200'
+                    : 'bg-red-50 text-red-700 border-red-200'}`}
                 >
                   {message.text}
                 </div>
               )}
 
-              {/* Actions */}
-              <div className="flex flex-wrap items-center gap-3">
-                <button
-                  onClick={handleSave}
-                  disabled={isSaving || isResetting || !hasUnsavedChanges}
-                  className="flex items-center gap-2 px-4 py-2 bg-indigo-600 hover:bg-indigo-700 disabled:bg-indigo-300  text-white rounded-lg text-sm font-medium transition-colors focus:ring-2 focus:ring-indigo-500 focus:ring-offset-2"
-                  aria-label="Sauvegarder le template"
-                >
-                  {isSaving ? <Loader2 className="w-4 h-4 animate-spin" aria-hidden /> : <Save className="w-4 h-4" aria-hidden />}
-                  {isSaving ? 'Sauvegarde…' : 'Sauvegarder'}
-                </button>
-                <button
-                  onClick={handleReset}
-                  disabled={isSaving || isResetting || !isCustomized}
-                  title={!isCustomized ? 'Le template est déjà à sa valeur par défaut' : undefined}
-                  className="flex items-center gap-2 px-4 py-2 bg-gray-100 hover:bg-gray-200   disabled:opacity-40 text-gray-700  rounded-lg text-sm font-medium transition-colors focus:ring-2 focus:ring-gray-400 focus:ring-offset-2"
-                  aria-label="Réinitialiser le template à sa valeur par défaut"
-                >
-                  {isResetting ? <Loader2 className="w-4 h-4 animate-spin" aria-hidden /> : <RotateCcw className="w-4 h-4" aria-hidden />}
-                  {isResetting ? 'Réinitialisation…' : 'Réinitialiser'}
-                </button>
+              <div className="flex flex-wrap items-center justify-between gap-3">
+                <p className="text-xs leading-5 text-amber-800">
+                  Le texte peut être modifié, mais les variables entre doubles accolades doivent rester exactement identiques.
+                </p>
+                <div className="flex items-center gap-2">
+                  <button
+                    type="button"
+                    onClick={() => void handleReset()}
+                    disabled={isResetting || isSaving}
+                    className="rounded-lg border border-gray-200 px-3 py-2 text-xs font-medium text-gray-700 hover:bg-gray-50 disabled:opacity-50"
+                  >
+                    {isResetting ? 'Réinitialisation…' : 'Réinitialiser'}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => void handleSave()}
+                    disabled={isSaving || isResetting || editBody === selected.body}
+                    className="rounded-lg bg-indigo-600 px-3 py-2 text-xs font-medium text-white hover:bg-indigo-700 disabled:opacity-50"
+                  >
+                    {isSaving ? 'Enregistrement…' : 'Enregistrer'}
+                  </button>
+                </div>
               </div>
             </div>
           ) : (
             <div className="bg-white  rounded-2xl border border-dashed border-gray-200  flex items-center justify-center text-gray-400  text-sm py-20">
-              Sélectionnez un template dans la liste pour l'éditer
+              Sélectionnez un template dans la liste pour le modifier
             </div>
           )}
         </div>
@@ -644,7 +645,7 @@ export default function PromptTemplateEditor() {
           <p id="template-vars-hint" className="text-xs font-semibold text-gray-600  uppercase tracking-wide px-1">
             Variables disponibles
           </p>
-          <p className="text-[11px] text-gray-400 px-1 mt-0.5">Cliquez pour insérer au curseur</p>
+          <p className="text-[11px] text-gray-400 px-1 mt-0.5">Variables protégées — ajout ou modification interdits</p>
 
           <div className="relative mt-2">
             <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-3.5 h-3.5 text-gray-400 pointer-events-none" />
@@ -675,7 +676,7 @@ export default function PromptTemplateEditor() {
                           type="button"
                           onClick={() => insertVariable(v.name)}
                           disabled={!selected}
-                          title={selected ? `Insérer {{${v.name}}}` : 'Sélectionnez un template'}
+                          title={selected ? 'Les variables sont protégées et ne peuvent pas être insérées' : 'Sélectionnez un template'}
                           className="w-full text-left px-2 py-1.5 rounded-lg border border-transparent hover:border-indigo-200 hover:bg-indigo-50/60 disabled:opacity-50 transition-colors group"
                         >
                           <code className="text-xs font-mono text-indigo-600  bg-indigo-50  px-1 py-0.5 rounded group-hover:bg-white ">
@@ -692,6 +693,31 @@ export default function PromptTemplateEditor() {
           </div>
         </aside>
       </div>
+
+      {isProtectionModalOpen && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4">
+          <div
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="prompt-protection-title"
+            className="w-full max-w-md rounded-2xl bg-white p-6 shadow-2xl"
+          >
+            <h2 id="prompt-protection-title" className="text-lg font-semibold text-gray-900">
+              Prompt protégé
+            </h2>
+            <p className="mt-3 text-sm leading-6 text-gray-600">
+              Le texte du prompt peut être adapté, mais il est formellement interdit de supprimer, ajouter ou modifier une variable entre doubles accolades, par exemple <code className="font-mono">{'{{nom_produit}}'}</code>. Ces variables sont indispensables au bon fonctionnement de l’application et doivent rester exactement identiques.
+            </p>
+            <button
+              type="button"
+              onClick={() => setIsProtectionModalOpen(false)}
+              className="mt-5 w-full rounded-lg bg-indigo-600 px-4 py-2.5 text-sm font-medium text-white hover:bg-indigo-700"
+            >
+              J’ai compris
+            </button>
+          </div>
+        </div>
+      )}
     </div>
   );
 }
