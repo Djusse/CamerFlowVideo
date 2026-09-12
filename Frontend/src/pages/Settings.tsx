@@ -46,6 +46,9 @@ const Settings = () => {
     // Contextes et hooks
     const { t, language, setLanguage, availableLanguages } = useTranslation();
     const [isSidebarCollapsed, setIsSidebarCollapsed] = useState(false);
+    const [activeSection, setActiveSection] = useState<
+        'profile' | 'preferences' | 'quality' | 'publication' | 'services'
+    >('profile');
 
     // États pour le profil
     const [profileName, setProfileName] = useState('');
@@ -341,14 +344,47 @@ const Settings = () => {
                         </div>
                     </div>
 
-                    {/* Sections affichées dans l'ordre fonctionnel : profil, préférences,
-                        qualité, publication, puis services API. */}
+                    {/* Navigation des sections : une seule section est visible à la fois. */}
+                    <div className="mb-6 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-2">
+                        {[
+                            ['profile', '1', 'Profil', 'Compte et sécurité'],
+                            ['preferences', '2', 'Préférences', 'Langue et interface'],
+                            ['quality', '3', 'Qualité vidéo', 'Résolution de sortie'],
+                            ['publication', '4', 'Publication', 'Mode social'],
+                            ['services', '5', 'Services API', 'Connexions externes'],
+                        ].map(([section, number, title, detail]) => {
+                            const isActive = activeSection === section;
+                            return (
+                                <button
+                                    key={section}
+                                    type="button"
+                                    onClick={() => setActiveSection(section as typeof activeSection)}
+                                    aria-current={isActive ? 'step' : undefined}
+                                    className={`flex items-center gap-3 rounded-lg border px-3 py-2.5 text-left transition-all focus:outline-none focus:ring-2 focus:ring-blue-300 ${
+                                        isActive
+                                            ? 'border-blue-400 bg-blue-50 shadow-sm ring-1 ring-blue-200'
+                                            : 'border-gray-200 bg-white hover:border-blue-300 hover:bg-blue-50/50'
+                                    }`}
+                                >
+                                    <span className={`flex h-7 w-7 shrink-0 items-center justify-center rounded-full text-xs font-bold ${
+                                        isActive ? 'bg-blue-600 text-white' : 'bg-blue-100 text-blue-700'
+                                    }`}>{number}</span>
+                                    <span>
+                                        <span className="block text-xs font-semibold text-gray-800">{title}</span>
+                                        <span className="block text-[10px] text-gray-400">{detail}</span>
+                                    </span>
+                                </button>
+                            );
+                        })}
+                    </div>
+
+                    {/* Une seule section de paramètres est affichée à la fois. */}
                     <div className="grid grid-cols-1 gap-6">
 
                         <div className="contents">
 
                             {/* Section Profil */}
-                            <div className="order-1 bg-white rounded-xl border border-gray-200 shadow-sm">
+                            {activeSection === 'profile' && <div className="order-1 bg-white rounded-xl border border-gray-200 shadow-sm">
                                 <div className="p-6 border-b border-gray-100 ">
                                     <div className="flex items-center gap-3">
                                         <div className="w-10 h-10 bg-blue-100  rounded-lg flex items-center justify-center">
@@ -442,11 +478,11 @@ const Settings = () => {
                                         )}
                                     </Button>
                                 </div>
-                            </div>
+                            </div>}
 
 
                             {/* Section API */}
-                            <div className="order-5 bg-white rounded-xl border border-gray-200 shadow-sm">
+                            {activeSection === 'services' && <div className="order-5 bg-white rounded-xl border border-gray-200 shadow-sm">
                                 <div className="p-6 border-b border-gray-100 ">
                                     <div className="flex items-center gap-3">
                                         <div className="w-10 h-10 bg-green-100  rounded-lg flex items-center justify-center">
@@ -617,11 +653,11 @@ const Settings = () => {
 
                                 </div>
 
-                            </div>
+                            </div>}
 
 
                             {/* Section Qualité vidéo */}
-                            <div className="order-3 bg-white rounded-xl border border-gray-200 shadow-sm">
+                            {activeSection === 'quality' && <div className="order-3 bg-white rounded-xl border border-gray-200 shadow-sm">
                                 <div className="p-6 border-b border-gray-100 ">
                                     <div className="flex items-center gap-3">
                                         <div className="w-10 h-10 bg-purple-100  rounded-lg flex items-center justify-center">
@@ -715,10 +751,10 @@ const Settings = () => {
                                         </span>
                                     </div>
                                 </div>
-                            </div>
+                            </div>}
 
                             {/* Section Mode de publication sociale */}
-                            <div className="order-4 bg-white rounded-xl border border-gray-200 shadow-sm">
+                            {activeSection === 'publication' && <div className="order-4 bg-white rounded-xl border border-gray-200 shadow-sm">
                                 <div className="p-6 border-b border-gray-100">
                                     <div className="flex items-center gap-3">
                                         <div className="w-10 h-10 bg-amber-100 rounded-lg flex items-center justify-center">
@@ -808,7 +844,7 @@ const Settings = () => {
                                         </span>
                                     </div>
                                 </div>
-                            </div>
+                            </div>}
 
 
 
@@ -817,7 +853,7 @@ const Settings = () => {
                         <div className="contents">
 
                             {/* Section Préférences */}
-                            <div className="order-2 bg-white rounded-xl border border-gray-200 shadow-sm">
+                            {activeSection === 'preferences' && <div className="order-2 bg-white rounded-xl border border-gray-200 shadow-sm">
                                 <div className="p-6 border-b border-gray-100 ">
                                     <div className="flex items-center gap-3">
                                         <div className="w-10 h-10 bg-orange-100  rounded-lg flex items-center justify-center">
@@ -848,7 +884,7 @@ const Settings = () => {
                                         </div>
                                     </div>
                                 </div>
-                            </div>
+                            </div>}
                         </div>
                     </div>
                 </div>
