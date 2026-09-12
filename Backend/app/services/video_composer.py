@@ -846,6 +846,117 @@ class VideoComposer:
     # Layer 3 — Animated text layer
     # ------------------------------------------------------------------
 
+    @staticmethod
+    def _analyze_audio_fft(
+        audio_clip: Any,
+        duration: float,
+        n_bars: int,
+        fps: int,
+        sample_rate: int = 8000,
+    ) -> Optional[list[list[float]]]:
+        """Retourne une matrice temps × bandes issue du signal audio réel.
+
+        MoviePy fournit déjà la lecture décodée de l'audio. On l'utilise donc
+        pour éviter d'ajouter SciPy comme dépendance : chaque fenêtre temporelle
+        est transformée en spectre par ``numpy.fft.rfft``, puis regroupée en
+        bandes logarithmiques adaptées à la voix humaine. La normalisation par
+        percentile rend le résultat lisible sans amplifier excessivement les
+        silences ou les quelques pics d'un fichier.
+        """
+        try:
+            import numpy as np
+
+            if duration <= 0 or n_bars <= 0 or fps <= 0:
+                return None
+
+            # ``to_soundarray`` appelle ``numpy.vstack`` dans certaines
+            # versions de MoviePy et échoue avec les clips MP3 longs. Le
+            # décodage par morceaux évite cet empilement interne.
+            chunks = []
+            for chunk in audio_clip.iter_chunks(
+                chunk_duration=0.5,
+                fps=sample_rate,
+                quantize=False,
+                nbytes=2,
+                logger=None,
+            ):
+                chunk_array = np.asarray(chunk, dtype=np.float32)
+                if chunk_array.size:
+                    chunks.append(chunk_array)
+            if not chunks:
+                return None
+            samples = np.concatenate(chunks, axis=0)
+            if samples.ndim == 2:
+                samples = samples.mean(axis=1)
+            samples = samples.reshape(-1)
+            samples = samples - float(np.mean(samples))
+
+            frame_count = max(1, int(np.ceil(duration * fps)))
+            window_size = max(256, int(sample_rate * 0.08))
+            # Une fenêtre fixe avec recouvrement donne une animation stable,
+            # même lorsque la durée audio n'est pas un multiple de la fenêtre.
+            window = np.hanning(window_size).astype(np.float32)
+            spectrum_size = window_size // 2 + 1
+            frequencies = np.fft.rfftfreq(window_size, 1.0 / sample_rate)
+            low_hz = 70.0
+            high_hz = min(sample_rate / 2.0, 4000.0)
+            edges = np.geomspace(low_hz, high_hz, n_bars + 1)
+            band_indices = [
+                np.where((frequencies >= edges[i]) & (frequencies < edges[i + 1]))[0]
+                for i in range(n_bars)
+            ]
+
+            raw_frames: list[np.ndarray] = []
+            energy_frames: list[float] = []
+            for frame_index in range(frame_count):
+                center = int((frame_index + 0.5) * sample_rate / fps)
+                start = center - window_size // 2
+                end = start + window_size
+                chunk = np.zeros(window_size, dtype=np.float32)
+                source_start = max(0, start)
+                source_end = min(len(samples), end)
+                if source_end > source_start:
+                    chunk[source_start - start:source_end - start] = samples[source_start:source_end]
+                windowed_chunk = chunk * window
+                energy_frames.append(float(np.sqrt(np.mean(windowed_chunk ** 2))))
+                magnitudes = np.abs(np.fft.rfft(windowed_chunk)) / max(1, window_size)
+                bands = np.array(
+                    [float(np.sqrt(np.mean(magnitudes[idx] ** 2))) if idx.size else 0.0
+                     for idx in band_indices],
+                    dtype=np.float32,
+                )
+                raw_frames.append(bands)
+
+            if not raw_frames:
+                return None
+            # Tableau préalloué : évite les différences de comportement entre
+            # versions NumPy lors de l'empilement de séquences de tableaux.
+            matrix = np.zeros((len(raw_frames), n_bars), dtype=np.float32)
+            for row_index, frame_bands in enumerate(raw_frames):
+                matrix[row_index, :min(n_bars, len(frame_bands))] = frame_bands[:n_bars]
+            reference = float(np.percentile(matrix, 95)) if matrix.size else 0.0
+            energy = np.asarray(energy_frames, dtype=np.float32)
+            energy_reference = float(np.percentile(energy, 95)) if energy.size else 0.0
+            if reference <= 1e-8 or energy_reference <= 1e-8:
+                return None
+            # L'enveloppe RMS globale rend les attaques vocales visibles dans
+            # toute la largeur, tandis que les bandes FFT conservent le détail
+            # fréquentiel de chaque instant.
+            energy = np.clip(energy / energy_reference, 0.0, 1.0)
+            matrix = matrix * (0.25 + 0.75 * energy[:, None])
+            # Compression logarithmique : les amplitudes vocales ont une très
+            # grande dynamique. Sans cette étape, quelques pics dominent tout
+            # le spectre et les frames paraissent presque immobiles.
+            matrix = np.log1p(matrix / reference * 40.0) / np.log1p(40.0)
+            matrix = np.clip(matrix, 0.0, 1.0)
+            # Conserver un filet central visible, tout en gardant les écarts
+            # temporels réels entre les passages parlés et les silences.
+            matrix = np.maximum(matrix, 0.015)
+            return matrix.tolist()
+        except Exception as exc:
+            logger.warning("VideoComposer: analyse FFT indisponible: %s", exc)
+            return None
+
     def _build_text_layer(
         self,
         width: int,
@@ -858,6 +969,7 @@ class VideoComposer:
         header_bottom: Optional[int] = None,
         platform: Optional[str] = None,
         quality_scale: float = 1.0,
+        waveform_data: Optional[list[list[float]]] = None,
     ) -> "CompositeVideoClip":
         """
         Construit la couche de texte animé synchronisé avec les timings TTS.
@@ -1082,52 +1194,95 @@ class VideoComposer:
             # commune. Le logo est ancré à droite par _build_branding_overlay_ex.
             wave_y = wave_geometry["y"]
 
-            # Animation fluide et légère : davantage de barres pour une forme
-            # plus détaillée, avec une silhouette progressive aux extrémités.
+            # Animation légère : chaque frame lit les amplitudes des bandes FFT
+            # correspondant à son instant audio. Sans données exploitables, le
+            # rendu reste visible avec une silhouette statique de repli.
             wave_fps = 12
             frames_rgb = []
             mask_frames = []
-            n_bars = 44 if profile == "portrait" else 40
+            n_bars = 96 if profile == "portrait" else 88
             bar_spacing = wave_w / n_bars
-            bar_w = max(2.0, bar_spacing * 0.62)
 
-            import math
             from moviepy.editor import ImageSequenceClip, VideoClip, vfx
 
-            for fi in range(wave_fps):
-                t = fi / wave_fps
+            fft_frames = waveform_data or [[0.32] * n_bars]
+            for fi in range(max(1, int((total_dur * wave_fps) + 0.999))):
+                frame_values = fft_frames[min(len(fft_frames) - 1, int(fi * len(fft_frames) / max(1, int(total_dur * wave_fps))))]
                 img = Image.new('RGBA', (wave_w, wave_h), (0, 0, 0, 0))
                 draw = ImageDraw.Draw(img)
+                center_y = wave_h // 2
+
+                # Ligne centrale ponctuelle, comme sur la référence visuelle.
+                # Elle reste visible même dans les passages silencieux.
+                dot_step = max(3, int(bar_spacing * 0.52))
+                dot_radius = max(1, int(round(wave_h * 0.012)))
+                for dot_x in range(dot_radius, wave_w, dot_step):
+                    draw.ellipse(
+                        [
+                            (dot_x - dot_radius, center_y - dot_radius),
+                            (dot_x + dot_radius, center_y + dot_radius),
+                        ],
+                        fill=(77, 163, 255, 190),
+                    )
+
                 for i in range(n_bars):
-                    p1 = math.sin(t * 12.0 + i * 0.45)
-                    p2 = math.cos(t * 18.0 - i * 0.3)
-                    p3 = math.sin(t * 8.0 + i * 0.75)
-                    raw_amp = abs((p1 + p2 + p3) / 3.0)
+                    raw_amp = float(frame_values[i]) if i < len(frame_values) else 0.32
+                    raw_amp = max(0.0, min(1.0, raw_amp))
                     # Extrémités plus discrètes, centre plus présent.
                     edge = min(1.0, (i + 1) / 6.0, (n_bars - i) / 6.0)
-                    amp = 0.16 + 0.84 * raw_amp * (0.55 + 0.45 * edge)
+                    # Accentuer légèrement le contraste entre les attaques
+                    # vocales et les passages faibles après compression FFT.
+                    amp = 0.06 + 0.94 * (raw_amp ** 0.78) * (0.55 + 0.45 * edge)
 
-                    bar_h = max(8, int(wave_h * amp))
-                    x0 = int(i * bar_spacing + (bar_spacing - bar_w) / 2)
-                    x1 = max(x0 + 1, int(x0 + bar_w))
-                    y0 = (wave_h - bar_h) // 2
-                    y1 = y0 + bar_h
-                    alpha = int(185 + 70 * amp)
-                    # Rendu direct et opaque pour garantir la visibilité de
-                    # l'onde après l'encodage MoviePy, sans dépendre d'une
-                    # seconde couche alpha de halo.
-                    draw.rounded_rectangle(
-                        [(x0, y0), (x1, y1)],
-                        radius=max(1, min(3, int(bar_w / 3))),
+                    # Traits fins et symétriques autour de la ligne centrale.
+                    # Le léger décalage en x donne une densité proche de la
+                    # référence sans transformer l'onde en histogramme.
+                    bar_h = max(2, int((wave_h * 0.47) * amp))
+                    x_center = int(i * bar_spacing + bar_spacing / 2)
+                    line_w = 1
+                    x0 = max(0, x_center - line_w // 2)
+                    x1 = min(wave_w - 1, x0 + line_w)
+                    y0 = max(0, center_y - bar_h)
+                    y1 = min(wave_h - 1, center_y + bar_h)
+                    alpha = int(180 + 75 * amp)
+                    draw.line(
+                        [(x_center, y0), (x_center, y1)],
                         fill=(77, 163, 255, alpha),
+                        width=line_w,
+                    )
+                    # Point lumineux au centre de chaque trait pour renforcer
+                    # l'aspect audio-technique de la référence.
+                    draw.ellipse(
+                        [
+                            (x0, center_y - 1),
+                            (x1 + 1, center_y + 1),
+                        ],
+                        fill=(110, 190, 255, min(255, alpha + 20)),
                     )
 
                 arr = np.array(img)
                 frames_rgb.append(arr[:, :, :3])
                 mask_frames.append((arr[:, :, 3] / 255.0).astype(np.float64))
 
-            clip_rgb = ImageSequenceClip(frames_rgb, fps=wave_fps).fx(vfx.loop, duration=total_dur)
-            mask_clip = VideoClip(lambda t: mask_frames[int((t * wave_fps) % wave_fps)], ismask=True, duration=total_dur)
+            frame_total = len(frames_rgb)
+
+            def _frame_index(t: float) -> int:
+                # Clamp plutôt que modulo : l'onde suit toute la timeline audio
+                # et reste sur la dernière frame pendant l'ultime intervalle.
+                return min(frame_total - 1, max(0, int(float(t) * wave_fps)))
+
+            # Rendu dynamique explicite. Cette approche évite que
+            # ImageSequenceClip.fx(loop) et le masque aient deux timelines
+            # différentes, ce qui pouvait donner une onde visuellement figée.
+            clip_rgb = VideoClip(
+                lambda t: frames_rgb[_frame_index(t)],
+                duration=total_dur,
+            )
+            mask_clip = VideoClip(
+                lambda t: mask_frames[_frame_index(t)],
+                ismask=True,
+                duration=total_dur,
+            )
             wave_clip = clip_rgb.set_mask(mask_clip).set_position((wave_x, wave_y))
             text_clips.append(wave_clip)
         except Exception as exc_wave:
@@ -1266,13 +1421,45 @@ class VideoComposer:
                 # CORRECTION : ne plus passer legende
             )
 
-            # 4 — Police
+            # 4 — Audio : lecture directe depuis le stockage avant le rendu
+            # texte, afin d'alimenter la visualisation avec le signal réel.
+            audio_url = params.audio_url
+            logger.info("VideoComposer: lecture audio depuis %s", audio_url)
+            fd_audio, tmp_audio_path = tempfile.mkstemp(suffix=".mp3")
+            try:
+                audio_key = self._storage_key_from_url(audio_url, storage_service)
+                audio_bytes = storage_service.get_object_bytes(audio_key)
+                if not audio_bytes and "/storage/" in audio_key:
+                    audio_bytes = storage_service.get_object_bytes(
+                        audio_key.split("/storage/", 1)[1]
+                    )
+                if not audio_bytes and "/pipeline/" in audio_key:
+                    audio_bytes = storage_service.get_object_bytes(
+                        "pipeline/" + audio_key.split("/pipeline/", 1)[1]
+                    )
+                if not audio_bytes:
+                    raise RuntimeError(f"Impossible de lire l'audio depuis le stockage : {audio_key}")
+                with os.fdopen(fd_audio, "wb") as f:
+                    f.write(audio_bytes)
+            except Exception:
+                try:
+                    os.close(fd_audio)
+                except Exception:
+                    pass
+                raise
+
+            audio_clip = AudioFileClip(tmp_audio_path)
+            audio_duration = audio_clip.duration
+
+            # 5 — Analyse FFT puis construction de la couche texte.
+            profile = self._zones_profile(width, height, params.plateforme_cible)
+            n_wave_bars = 96 if profile == "portrait" else 88
+            waveform_data = self._analyze_audio_fft(
+                audio_clip, audio_duration, n_wave_bars, fps=12
+            )
+
             font_path_obj = get_font_path("Roboto-Regular.ttf")
             font_path: Optional[str] = str(font_path_obj) if font_path_obj else None
-
-            # 5 — Couche texte
-            # Construire les segments à partir des timings (un mot par timing)
-            # On regroupe par blocs de 5 mots maximum pour une lisibilité correcte
             script_segments = _build_script_segments(params.script, params.timings)
             text_layer = self._build_text_layer(
                 width=width,
@@ -1285,41 +1472,10 @@ class VideoComposer:
                 header_bottom=header_bottom,
                 platform=params.plateforme_cible,
                 quality_scale=scale,
+                waveform_data=waveform_data,
             )
 
-            # 6 — Audio : lecture directe depuis le stockage (MySQL ou MinIO) sans HTTP
-            audio_url = params.audio_url
-            logger.info("VideoComposer: lecture audio depuis %s", audio_url)
-            fd_audio, tmp_audio_path = tempfile.mkstemp(suffix=".mp3")
-            try:
-                # Extraire la clé objet depuis l'URL (API ou URL présignée
-                # MinIO) : les paramètres X-Amz ne sont jamais une clé objet.
-                audio_key = self._storage_key_from_url(audio_url, storage_service)
-
-                audio_bytes = storage_service.get_object_bytes(audio_key)
-                if not audio_bytes and "/storage/" in audio_key:
-                    rel_key = audio_key.split("/storage/", 1)[1]
-                    audio_bytes = storage_service.get_object_bytes(rel_key)
-                if not audio_bytes and "/pipeline/" in audio_key:
-                    rel_key = "pipeline/" + audio_key.split("/pipeline/", 1)[1]
-                    audio_bytes = storage_service.get_object_bytes(rel_key)
-
-                if not audio_bytes:
-                    raise RuntimeError(f"Impossible de lire l'audio depuis le stockage : {audio_key}")
-
-                with os.fdopen(fd_audio, "wb") as f:
-                    f.write(audio_bytes)
-            except Exception:
-                try:
-                    os.close(fd_audio)
-                except Exception:
-                    pass
-                raise
-
-            audio_clip = AudioFileClip(tmp_audio_path)
-            audio_duration = audio_clip.duration  # secondes
-
-            # 7 — Fixation de la durée sur les clips statiques
+            # 6 — Fixation de la durée sur les clips statiques
             background = background.set_duration(audio_duration)
             branding = branding.set_duration(audio_duration)
             text_layer = text_layer.set_duration(audio_duration)
