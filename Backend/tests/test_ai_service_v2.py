@@ -344,6 +344,52 @@ class TestLinkedInPublicationType:
         assert result.message_linkedin is not None
         assert result.message_linkedin.strip() != ""
 
+    def test_linkedin_markdown_is_removed_from_json_message(self):
+        """Le Markdown produit dans le JSON est supprimé avant publication."""
+        response = json.dumps({
+            "message_linkedin": (
+                "**De 90 jours à 7 jours de transit**\n\n"
+                "## Contexte client\n"
+                "**Défi**\n"
+                "- Une liste à nettoyer\n"
+                "1. Un résultat en italique : *plus rapide*"
+            )
+        }, ensure_ascii=False)
+        service = _make_service([_provider_ok("GeminiConnector", response)])
+
+        result = _run(service.generate("Prompt LinkedIn", "message_linkedin"))
+
+        assert result.message_linkedin == (
+            "De 90 jours à 7 jours de transit\n\n"
+            "Contexte client\n"
+            "Défi\n"
+            "Une liste à nettoyer\n"
+            "Un résultat en italique : plus rapide"
+        )
+        assert "**" not in result.message_linkedin
+        assert "##" not in result.message_linkedin
+
+    def test_linkedin_markdown_is_removed_from_plain_text_fallback(self):
+        """Le fallback texte brut est également normalisé."""
+        raw_message = (
+            "```text\n"
+            "**Résultat** : __+35 %__\n"
+            "> Une citation\n"
+            "`appel à l'action`\n"
+            "```"
+        )
+        service = _make_service([_provider_ok("GeminiConnector", raw_message)])
+
+        result = _run(service.generate("Prompt LinkedIn", "message_linkedin"))
+
+        assert result.message_linkedin == (
+            "Résultat : +35 %\n"
+            "Une citation\n"
+            "appel à l'action"
+        )
+        assert "```" not in result.message_linkedin
+        assert "__" not in result.message_linkedin
+
 
 # ===========================================================================
 # Test 6 — Découpage vidéo en scènes (nouveau format JSON des templates Excel)

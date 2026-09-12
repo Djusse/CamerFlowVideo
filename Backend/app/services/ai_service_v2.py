@@ -355,25 +355,21 @@ class AIServiceV2:
 
     def _parse_linkedin_output(self, raw_text: str) -> str:
         """
-        Parse la sortie brute du LLM pour un message LinkedIn.
+        Parse et normalise la sortie brute du LLM pour un message LinkedIn.
 
-        Stratégies (dans l'ordre) :
-        1. Tentative de parsing JSON → {"message_linkedin": "..."}
-        2. Fallback : texte complet
-
-        Args:
-            raw_text: Texte brut retourné par le LLM.
-
-        Returns:
-            Le message LinkedIn sous forme de chaîne, toujours non-None.
+        Le message est volontairement renvoyé en texte brut : il est affiché
+        tel quel dans l'interface et envoyé directement à LinkedIn. Les
+        marqueurs Markdown produits par certains modèles sont donc supprimés
+        avant la persistance et la publication.
         """
         # Stratégie 1 : JSON
         try:
             data = json.loads(self._extract_json_block(raw_text))
-            message = data.get("message_linkedin") or data.get("message")
-            if message and isinstance(message, str) and message.strip():
-                return message.strip()
-        except (json.JSONDecodeError, ValueError, AttributeError):
+            if isinstance(data, dict):
+                message = data.get("message_linkedin") or data.get("message")
+                if message and isinstance(message, str) and message.strip():
+                    return self._clean_linkedin_message(message)
+        except (json.JSONDecodeError, ValueError, AttributeError, TypeError):
             pass
 
         # Stratégie 2 : fallback texte complet
@@ -381,7 +377,45 @@ class AIServiceV2:
             "AIServiceV2 : parsing LinkedIn — aucun JSON détecté, "
             "texte complet utilisé comme message."
         )
-        return raw_text.strip()
+        return self._clean_linkedin_message(raw_text)
+
+    @staticmethod
+    def _clean_linkedin_message(message: str) -> str:
+        """Convertit un message LinkedIn Markdown en texte publiable.
+
+        Le nettoyage reste volontairement limité aux constructions Markdown
+        courantes afin de conserver le contenu et les retours à la ligne :
+        fences de code, titres, citations, listes, gras, italique et code
+        inline. Il ne transforme pas le message en HTML et ne supprime pas les
+        astérisques isolés faisant partie d'un texte normal.
+        """
+        text = str(message or "").replace("\r\n", "\n").replace("\r", "\n")
+
+        # Supprime les fences et leur éventuel identifiant de langage.
+        text = re.sub(r"^\s*```[^\n]*\n?", "", text, flags=re.MULTILINE)
+        text = re.sub(r"^\s*```\s*$", "", text, flags=re.MULTILINE)
+
+        cleaned_lines: list[str] = []
+        for line in text.split("\n"):
+            # Titres Markdown et citations : le contenu reste conservé.
+            line = re.sub(r"^\s{0,3}#{1,6}\s+", "", line)
+            line = re.sub(r"^\s*>\s?", "", line)
+            # Puces et listes numérotées : elles deviennent du texte simple.
+            line = re.sub(r"^\s*(?:[-*+]\s+|\d+[.)]\s+)", "", line)
+            cleaned_lines.append(line)
+        text = "\n".join(cleaned_lines)
+
+        # Retire le formatage autour d'un contenu, sans toucher aux astérisques
+        # isolés ou aux caractères utilisés dans les mots.
+        text = re.sub(r"(\*\*|__)(?=\S)(.+?)(?<=\S)\1", r"\2", text)
+        text = re.sub(r"(?<!\w)(\*|_)(?=\S)(.+?)(?<=\S)\1(?!\w)", r"\2", text)
+        text = re.sub(r"`([^`\n]+)`", r"\1", text)
+
+        # Nettoie les espaces introduits par le formatage, sans écraser les
+        # paragraphes utiles. Les lignes vides multiples sont limitées à une.
+        text = "\n".join(line.rstrip() for line in text.split("\n"))
+        text = re.sub(r"\n{3,}", "\n\n", text)
+        return text.strip()
 
     # ------------------------------------------------------------------
     # Helpers de parsing
