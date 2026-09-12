@@ -931,29 +931,29 @@ class PipelineOrchestrator:
         # Création ou liaison du projet associé
         # ------------------------------------------------------------------
         from app.models.project import Project, WorkflowStatus
-        
+
         # Vérifier si la pipeline_row a déjà un projet lié
         pipeline_row: Optional[PipelineRow] = db.query(PipelineRow).filter(
             PipelineRow.id == row_id
         ).first()
-        
+
         # CORRECTION : Si project_id fourni dans Excel (workflow manuel), l'utiliser
         if excel_row.project_id and excel_row.project_id.strip():
             # Workflow manuel : projet existe déjà
             project_id_from_excel = excel_row.project_id.strip()
-            
+
             logger.info(
                 "🔍 Project ID trouvé dans Excel: %s", project_id_from_excel
             )
-            
+
             project = db.query(Project).filter(Project.id == project_id_from_excel).first()
-            
+
             if project:
                 # Lier le projet existant à la pipeline_row
                 if pipeline_row:
                     pipeline_row.project_id = project.id
                     db.commit()
-                    
+
                 logger.info(
                     "=" * 80
                 )
@@ -981,7 +981,7 @@ class PipelineOrchestrator:
             # Cas Pipeline V2 autonome : créer automatiquement un projet
             project_name = excel_row.nom_produit or excel_row.id_video or f"Pipeline {row_id[:8]}"
             platforms_list = [excel_row.plateforme_cible] if excel_row.plateforme_cible else []
-            
+
             project = Project(
                 id=str(uuid.uuid4()),
                 name=project_name[:255],
@@ -992,11 +992,11 @@ class PipelineOrchestrator:
             )
             db.add(project)
             db.commit()
-            
+
             # Lier le nouveau projet à la pipeline_row
             pipeline_row.project_id = project.id
             db.commit()
-            
+
             logger.info(
                 "_run_video_pipeline : Projet créé automatiquement (pipeline autonome) — project_id=%s name=%r",
                 project.id, project_name
@@ -1076,7 +1076,7 @@ class PipelineOrchestrator:
             pipeline_row.project_id if pipeline_row else None,
             requested_version_id or None,
         )
-        
+
         if pipeline_row and pipeline_row.project_id:
             if requested_version_id:
                 script_version = db.query(ScriptVersion).filter(
@@ -1143,7 +1143,7 @@ class PipelineOrchestrator:
                 "script_length": len(script),
                 "content_length": len(script_version.content),
             })
-            
+
             # Récupérer la légende depuis generation_params.extracted_terms.
             # La légende est le message publié avec le post : elle provient de
             # l'IA (champ ``legende``/``caption`` des termes validés). Le CTA
@@ -1153,7 +1153,7 @@ class PipelineOrchestrator:
                 gen_params = db.query(GenerationParams).filter(
                     GenerationParams.project_id == pipeline_row.project_id
                 ).first()
-                
+
                 if gen_params and gen_params.extracted_terms:
                     terms = gen_params.extracted_terms
                     legende = legende_caption_from_terms(terms)
@@ -1215,7 +1215,7 @@ class PipelineOrchestrator:
                 generation.provider_used,
                 len(script.split()),
             )
-        
+
         # La légende est obligatoire : elle accompagne toujours la publication.
         # Si l'IA n'en a pas fourni (script validé sans légende validée), on en
         # demande une à partir de la narration ; en dernier recours, un extrait
@@ -1353,9 +1353,9 @@ class PipelineOrchestrator:
         )
 
         # Réinjecter le branding du compte dans le rendu local MoviePy. Une
-        # régression avait laissé ces valeurs commentées : le compositeur
-        # recevait alors ni logo ni informations de l'entreprise.
+        # photo active du branding remplace le fond historique de la ligne Excel.
         logo_url = None
+        background_image_url = None
         branding_data = None
         primary_color = "#ffffff"
         secondary_color = "#000000"
@@ -1369,6 +1369,31 @@ class PipelineOrchestrator:
                 logo_url = branding_obj.logo_url
                 primary_color = branding_obj.primary_color or primary_color
                 secondary_color = branding_obj.secondary_color or secondary_color
+
+                format_by_platform = {
+                    "tiktok": "portrait",
+                    "facebook": "square",
+                    "linkedin": "landscape",
+                    "youtube": "landscape",
+                }
+                platform_key = str(excel_row.plateforme_cible or "").strip().lower()
+                background_format = format_by_platform.get(platform_key)
+                backgrounds = branding_obj.backgrounds if isinstance(branding_obj.backgrounds, list) else []
+                selections = (
+                    branding_obj.default_backgrounds
+                    if isinstance(branding_obj.default_backgrounds, dict)
+                    else {}
+                )
+                selected_background_id = selections.get(background_format) if background_format else None
+                selected_background = next(
+                    (
+                        item for item in backgrounds
+                        if isinstance(item, dict) and item.get("id") == selected_background_id
+                    ),
+                    None,
+                )
+                background_image_url = selected_background.get("url") if selected_background else None
+
                 branding_data = {
                     key: getattr(branding_obj, key, None)
                     for key in (
@@ -1378,9 +1403,11 @@ class PipelineOrchestrator:
                     if getattr(branding_obj, key, None)
                 }
                 logger.info(
-                    "_run_video_pipeline : branding injecté — entreprise=%r logo=%s",
+                    "_run_video_pipeline : branding injecté — entreprise=%r logo=%s format=%s fond=%s",
                     branding_obj.company_name,
                     bool(logo_url),
+                    background_format,
+                    bool(background_image_url),
                 )
         except Exception as exc:
             logger.warning("_run_video_pipeline : branding indisponible : %s", exc)
@@ -1417,14 +1444,14 @@ class PipelineOrchestrator:
             audio_duration_ms=tts_result.duration_ms,
             publication_type="video",
             plateforme_cible=excel_row.plateforme_cible,
-            background_image_url=excel_row.url_image_illustration,
+            background_image_url=background_image_url,
             logo_url=logo_url,
             branding_data=branding_data,
             primary_color=primary_color,
             secondary_color=secondary_color,
             quality_mode=quality_mode,
         )
-        
+
         logger.info(
             "_run_video_pipeline : Paramètres composition — title=%r plateforme=%s",
             video_title, excel_row.plateforme_cible

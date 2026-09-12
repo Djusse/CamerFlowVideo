@@ -33,6 +33,7 @@ from app.core.branding_defaults import (
     DEFAULT_LOGO_FILES,
     DEFAULT_LOGO_KEY,
 )
+from app.core.minio_client import MINIO_SECURE
 from app.core.minio_client import MINIO_BUCKET, minio_client
 
 logger = logging.getLogger(__name__)
@@ -45,10 +46,14 @@ DEFAULT_LOGO_LABELS = {
 
 
 def _build_logo_url(object_name: str) -> str:
-    """Construit l'URL publique d'un logo, alignée sur la logique de l'endpoint branding."""
-    minio_endpoint = os.getenv("MINIO_ENDPOINT", "localhost:9000").rstrip("/")
+    """Construit l'URL publique d'un logo avec le protocole de MinIO."""
+    minio_endpoint = os.getenv("MINIO_EXTERNAL_ENDPOINT") or os.getenv(
+        "MINIO_ENDPOINT", "localhost:9000"
+    )
+    minio_endpoint = minio_endpoint.rstrip("/")
     if not minio_endpoint.startswith(("http://", "https://")):
-        minio_endpoint = f"https://{minio_endpoint}"
+        protocol = "https" if MINIO_SECURE else "http"
+        minio_endpoint = f"{protocol}://{minio_endpoint}"
     return f"{minio_endpoint}/{MINIO_BUCKET}/{object_name}"
 
 
@@ -112,53 +117,69 @@ def restore_default_fields(branding) -> bool:
     return changed
 
 
+def _is_default_logo(entry: dict, key: str, filename: str) -> bool:
+    """Reconnaît un logo livré par l'application dans une galerie existante."""
+    name = str(entry.get("name") or "").strip().lower()
+    url = str(entry.get("url") or "").lower()
+    return (
+        name == DEFAULT_LOGO_LABELS.get(key, "").lower()
+        or filename.lower() in url
+    )
+
+
 def ensure_default_branding(db: Session, branding) -> None:
     """
-    Applique la restauration des défauts et le seed des deux logos par défaut.
+    Applique la restauration des défauts et garantit les deux logos système.
 
-    Idempotent : sûr à appeler à chaque lecture. En cas d'échec MinIO, seuls les
-    champs texte sont restaurés ; le seed des logos sera retenté plus tard.
+    Les anciennes galeries peuvent déjà contenir un logo utilisateur ou un seul
+    logo système : on complète alors la galerie sans remplacer les choix existants.
     """
     changed = restore_default_fields(branding)
+    logos = [entry for entry in (branding.logos or []) if isinstance(entry, dict)]
+    existing_default_keys = {
+        key
+        for key, filename in DEFAULT_LOGO_FILES.items()
+        if any(_is_default_logo(entry, key, filename) for entry in logos)
+    }
 
-    logos = branding.logos or []
-    if not logos:
-        # Politique publique appliquée une seule fois, au moment du seed
+    missing_defaults = [
+        (key, filename)
+        for key, filename in DEFAULT_LOGO_FILES.items()
+        if key not in existing_default_keys
+    ]
+    if missing_defaults:
         _ensure_public_logo_policy()
-        created: list[tuple[str, dict]] = []
-        for key, filename in DEFAULT_LOGO_FILES.items():
+        for key, filename in missing_defaults:
             try:
                 entry = _upload_default_logo(branding.user_id, key, filename)
             except Exception as upload_err:  # pragma: no cover - dépend de MinIO
                 logger.warning(f"[BrandingSeed] Échec d'upload du logo '{key}' : {upload_err}")
                 entry = None
             if entry:
-                created.append((key, entry))
-
-        if created:
-            branding.logos = [entry for _, entry in created]
-            default_entry = next(
-                (entry for key, entry in created if key == DEFAULT_LOGO_KEY),
-                created[0][1],
-            )
-            branding.default_logo_id = default_entry["id"]
-            branding.logo_url = default_entry["url"]
-            changed = True
-    else:
-        # Galerie déjà présente : garantir un logo actif cohérent
-        if not branding.default_logo_id:
-            first = logos[0]
-            branding.default_logo_id = first.get("id")
-            branding.logo_url = first.get("url")
-            changed = True
-        elif not branding.logo_url:
-            current = next(
-                (l for l in logos if l.get("id") == branding.default_logo_id),
-                None,
-            )
-            if current:
-                branding.logo_url = current.get("url")
+                logos.append(entry)
                 changed = True
+        branding.logos = logos or None
+
+    # Galerie déjà présente : garantir un logo actif cohérent sans écraser
+    # un choix explicite de l'utilisateur.
+    if logos and not branding.default_logo_id:
+        default_entry = next(
+            (entry for entry in logos if _is_default_logo(
+                entry, DEFAULT_LOGO_KEY, DEFAULT_LOGO_FILES[DEFAULT_LOGO_KEY]
+            )),
+            logos[0],
+        )
+        branding.default_logo_id = default_entry.get("id")
+        branding.logo_url = default_entry.get("url")
+        changed = True
+    elif branding.default_logo_id and not branding.logo_url:
+        current = next(
+            (entry for entry in logos if entry.get("id") == branding.default_logo_id),
+            None,
+        )
+        if current:
+            branding.logo_url = current.get("url")
+            changed = True
 
     # Couleurs garanties (défensif, même si DEFAULT_BRANDING les couvre déjà)
     if not branding.background_color:

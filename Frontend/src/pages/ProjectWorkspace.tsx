@@ -43,6 +43,7 @@ import {
     Upload,
     Sparkles
 } from 'lucide-react';
+import { bearerHeaders, downloadUrl } from '../utils/download';
 import Button from '../components/Button';
 import TermsValidationModal from '../components/project/TermsValidationModal';
 
@@ -484,18 +485,12 @@ const ProjectWorkspace = () => {
                                         )}
                                         <div className="mt-6">
                                             <button onClick={() => {
-                                                const token = localStorage.getItem('token');
-                                                fetch(`http://localhost:8000/files/download?object_name=${encodeURIComponent(pipelineVideoUrl)}`, {
-                                                    headers: { 'Authorization': `Bearer ${token}` }
-                                                }).then(r => r.blob()).then(blob => {
-                                                    const url = window.URL.createObjectURL(blob);
-                                                    const link = document.createElement('a');
-                                                    link.href = url;
-                                                    link.download = `${projectName || 'video'}.mp4`;
-                                                    document.body.appendChild(link);
-                                                    link.click();
-                                                    document.body.removeChild(link);
-                                                    window.URL.revokeObjectURL(url);
+                                                void downloadUrl(
+                                                    `http://localhost:8000/files/download?object_name=${encodeURIComponent(pipelineVideoUrl)}`,
+                                                    `${projectName || 'video'}.mp4`,
+                                                    bearerHeaders(),
+                                                ).catch((error) => {
+                                                    console.error('Erreur lors du téléchargement de la vidéo:', error);
                                                 });
                                             }} className="px-6 py-3 bg-blue-600 hover:bg-blue-700 text-white rounded-lg font-medium transition-colors flex items-center gap-2">
                                                 <Upload className="w-5 h-5" />

@@ -14,6 +14,7 @@
 import { useState, useEffect, useRef } from 'react';
 import { X, Loader2, AlertCircle, Film, Download } from 'lucide-react';
 import { getPlatformPreviewClass } from '../project/VideoPreview/platform';
+import { downloadUrl } from '../../utils/download';
 
 interface VideoPlayerProps {
   rowId: string;
@@ -62,15 +63,14 @@ export default function VideoPlayer({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [rowId]);
 
-  const handleDownload = () => {
+  const handleDownload = async () => {
     if (!url) return;
-    const anchor = document.createElement('a');
-    anchor.href = url;
-    anchor.download = downloadFileName ?? `video-${idVideo || rowId}.mp4`;
-    anchor.rel = 'noopener';
-    document.body.appendChild(anchor);
-    anchor.click();
-    document.body.removeChild(anchor);
+    try {
+      await downloadUrl(url, downloadFileName ?? `video-${idVideo || rowId}.mp4`);
+    } catch (downloadError) {
+      console.error('Erreur lors du téléchargement de la vidéo:', downloadError);
+      setError('Impossible de télécharger la vidéo.');
+    }
   };
 
   return (
@@ -95,7 +95,7 @@ export default function VideoPlayer({
           <div className="flex items-center gap-2">
             {url && (
               <button
-                onClick={handleDownload}
+                onClick={() => void handleDownload()}
                 className="flex items-center gap-1.5 px-3 py-1.5 text-sm bg-indigo-600 hover:bg-indigo-700 text-white rounded-lg font-medium transition-colors"
                 aria-label="Télécharger la vidéo"
               >

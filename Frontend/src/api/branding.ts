@@ -1,20 +1,20 @@
 /**
  * API Branding - Gestion de l'identité visuelle de l'entreprise
- * 
+ *
  * Ce fichier gère toutes les opérations liées au branding :
  * 1. Configuration de l'identité visuelle (logo, couleurs, polices)
  * 2. Upload et gestion des logos d'entreprise
  * 3. Personnalisation de l'interface utilisateur
  * 4. Informations de l'entreprise (nom, site web, slogan)
  * 5 - Gestion des thèmes visuels personnalisés
- * 
+ *
  * Fonctionnalités principales :
  * - Branding complet de l'interface
  * - Upload sécurisé de logos multiples formats
  * - Personnalisation des couleurs et polices
  * - Support des thèmes personnalisés
  * - Interface unifiée pour toutes les options de branding
- * 
+ *
  * @author CamerFlowVideo Team
  * @version 1.0.0
  */
@@ -35,6 +35,21 @@ export interface LogoItem {
     name?: string;              // Libellé lisible (ex. « Logo par défaut »)
     uploaded_at?: string;       // Date d'ajout (ISO 8601)
     is_default?: boolean;       // Logo actif utilisé pour les vidéos
+}
+
+export interface BackgroundItem {
+    id: string;
+    url: string;
+    name?: string;
+    uploaded_at?: string;
+}
+
+export type BackgroundFormat = 'portrait' | 'square' | 'landscape';
+
+export interface BackgroundSelections {
+    portrait: string | null;
+    square: string | null;
+    landscape: string | null;
 }
 
 /**
@@ -59,6 +74,8 @@ export interface BrandingData {
     font_family?: string;      // Police de caractères
     logos?: LogoItem[];         // Galerie complète des logos de l'utilisateur
     default_logo_id?: string | null; // Identifiant du logo actif
+    backgrounds?: BackgroundItem[];
+    default_backgrounds?: BackgroundSelections;
 }
 
 /**
@@ -105,6 +122,31 @@ export const uploadBrandingLogo = async (file: File): Promise<BrandingData> => {
     const res = await api.post('/branding/upload-logo', form, {
         headers: { 'Content-Type': 'multipart/form-data' },
     });
+    return res.data;
+};
+
+export const uploadBrandingBackground = async (file: File): Promise<BrandingData> => {
+    const form = new FormData();
+    form.append('file', file);
+    const res = await api.post('/branding/upload-background', form, {
+        headers: { 'Content-Type': 'multipart/form-data' },
+    });
+    return res.data;
+};
+
+export const setDefaultBackground = async (
+    format: BackgroundFormat,
+    backgroundId: string | null,
+): Promise<BrandingData> => {
+    const res = await api.put('/branding/default-background', {
+        format,
+        background_id: backgroundId,
+    });
+    return res.data;
+};
+
+export const deleteBrandingBackground = async (backgroundId: string): Promise<BrandingData> => {
+    const res = await api.delete(`/branding/background/${backgroundId}`);
     return res.data;
 };
 

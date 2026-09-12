@@ -12,6 +12,7 @@ import VideoPlayer from '../../pipeline/VideoPlayer';
 import { getProject, updateProject } from '../../../api/projects';
 import { getVideoStreamUrl } from '../../../api/pipeline';
 import { normalizePlatform, getPlatformPreviewClass } from './platform';
+import { downloadUrl, bearerHeaders } from '../../../utils/download';
 
 function defaultPublicationDate(): string {
     const d = new Date();
@@ -343,7 +344,7 @@ const VideoPreview = ({
                                 onClick={() => setViewingRow({
                                     rowId: publishedVideoRow.row_id,
                                     idVideo: publishedVideoRow.id_video ?? publishedVideoRow.row_id,
-                                    platFormeCible: publishedVideoRow.plateforme_cible
+                                    platFormeCible: publishedVideoRow.plateforme_cible,
                                 })}
                                 className="flex items-center gap-2 px-4 py-2 bg-indigo-600 hover:bg-indigo-700 text-white text-sm font-medium rounded-xl shadow transition"
                             >
@@ -354,24 +355,13 @@ const VideoPreview = ({
                                     onClick={async () => {
                                         try {
                                             setDownloading(true);
-                                            // Récupérer l'URL de streaming présignée via l'API pipeline
                                             const data = await getVideoStreamUrl(publishedVideoRow.row_id);
                                             if (!data.url) throw new Error('URL de téléchargement non disponible');
-                                            
-                                            // Récupérer le blob vidéo
-                                            const response = await fetch(data.url);
-                                            if (!response.ok) throw new Error(`Erreur HTTP: ${response.status}`);
-                                            const blob = await response.blob();
-                                            
-                                            // Déclencher le téléchargement dans le navigateur
-                                            const blobUrl = window.URL.createObjectURL(blob);
-                                            const link = document.createElement('a');
-                                            link.href = blobUrl;
-                                            link.setAttribute('download', `${publishedVideoRow.id_video || 'video'}.mp4`);
-                                            document.body.appendChild(link);
-                                            link.click();
-                                            document.body.removeChild(link);
-                                            window.URL.revokeObjectURL(blobUrl);
+                                            await downloadUrl(
+                                                data.url,
+                                                `${publishedVideoRow.id_video || 'video'}.mp4`,
+                                                bearerHeaders(),
+                                            );
                                         } catch (err) {
                                             console.error('Erreur téléchargement:', err);
                                             alert('Erreur lors du téléchargement de la vidéo');

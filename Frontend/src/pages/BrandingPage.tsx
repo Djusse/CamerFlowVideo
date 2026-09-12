@@ -24,13 +24,18 @@ import {
     uploadBrandingLogo,
     setDefaultLogo,
     deleteBrandingLogoById,
+    uploadBrandingBackground,
+    setDefaultBackground,
+    deleteBrandingBackground,
     type BrandingData,
+    type BackgroundFormat,
 } from '../api/branding';
 
 const SUPPORTED_FONTS = ['Roboto', 'Open Sans', 'Montserrat', 'Oswald', 'Lato', 'Poppins'];
 
 const BrandingPage = () => {
     const [isSidebarCollapsed, setIsSidebarCollapsed] = useState(false);
+    const [activeSection, setActiveSection] = useState<'identity' | 'backgrounds' | 'information' | 'appearance'>('identity');
 
     // ── Branding state ──────────────────────────────────────────────────────
     const [branding, setBranding] = useState<BrandingData>({
@@ -38,7 +43,8 @@ const BrandingPage = () => {
         email: 'megasoft@megasoftcm.com', phone: '(+) 222 318 123', secondary_phone: '657 355 858',
         address: 'YAOUNDE - PO BOX: 7136', logo_url: '', primary_color: '#ffffff',
         secondary_color: '#000000', text_color: '#000000', background_color: '#ffffff', font_family: 'Roboto',
-        logos: [], default_logo_id: null,
+        logos: [], default_logo_id: null, backgrounds: [],
+        default_backgrounds: { portrait: null, square: null, landscape: null },
     });
     const [isBrandingLoading, setIsBrandingLoading] = useState(false);
     const [brandingMessage, setBrandingMessage] = useState('');
@@ -46,7 +52,10 @@ const BrandingPage = () => {
     const [isDragOverLogo, setIsDragOverLogo] = useState(false);
     const [pendingLogoId, setPendingLogoId] = useState<string | null>(null);
     const logoInputRef = useRef<HTMLInputElement>(null);
+    const backgroundInputRef = useRef<HTMLInputElement>(null);
     const logoDragCounter = useRef(0);
+    const [isBackgroundUploading, setIsBackgroundUploading] = useState(false);
+    const [pendingBackgroundId, setPendingBackgroundId] = useState<string | null>(null);
 
     /**
      * Galerie des logos de l'utilisateur.
@@ -168,6 +177,64 @@ const BrandingPage = () => {
         }
     };
 
+    const handleBackgroundFile = useCallback(async (file: File) => {
+        const allowed = ['image/png', 'image/jpeg', 'image/webp', 'image/svg+xml'];
+        if (!allowed.includes(file.type)) {
+            setBrandingMessage('❌ Format non supporté. Utilisez PNG, JPEG, WebP ou SVG.');
+            return;
+        }
+        if (file.size > 10 * 1024 * 1024) {
+            setBrandingMessage('❌ Le fond ne doit pas dépasser 10 MB.');
+            return;
+        }
+        setIsBackgroundUploading(true);
+        try {
+            const updated = await uploadBrandingBackground(file);
+            setBranding((prev) => ({ ...prev, ...updated }));
+            setBrandingMessage('✅ Image de fond ajoutée à la galerie !');
+        } catch {
+            setBrandingMessage('❌ Erreur lors de l\'upload du fond.');
+        } finally {
+            setIsBackgroundUploading(false);
+            setTimeout(() => setBrandingMessage(''), 3500);
+        }
+    }, []);
+
+    const handleSetBackground = async (format: BackgroundFormat, backgroundId: string | null) => {
+        setPendingBackgroundId(backgroundId || `clear-${format}`);
+        try {
+            const updated = await setDefaultBackground(format, backgroundId);
+            setBranding((prev) => ({ ...prev, ...updated }));
+            setBrandingMessage(backgroundId ? '✅ Fond actif mis à jour.' : '✅ Retour à la couleur de fond.');
+        } catch {
+            setBrandingMessage('❌ Impossible de modifier le fond actif.');
+        } finally {
+            setPendingBackgroundId(null);
+            setTimeout(() => setBrandingMessage(''), 3500);
+        }
+    };
+
+    const handleDeleteBackground = async (backgroundId: string) => {
+        setPendingBackgroundId(backgroundId);
+        try {
+            const updated = await deleteBrandingBackground(backgroundId);
+            setBranding((prev) => ({ ...prev, ...updated }));
+            setBrandingMessage('✅ Fond supprimé.');
+        } catch {
+            setBrandingMessage('❌ Erreur lors de la suppression du fond.');
+        } finally {
+            setPendingBackgroundId(null);
+            setTimeout(() => setBrandingMessage(''), 3500);
+        }
+    };
+
+    const backgrounds = branding.backgrounds || [];
+    const backgroundFormats: { id: BackgroundFormat; label: string; detail: string }[] = [
+        { id: 'portrait', label: 'Portrait', detail: 'TikTok · 9:16' },
+        { id: 'square', label: 'Carré', detail: 'Facebook · 1:1' },
+        { id: 'landscape', label: 'Paysage', detail: 'LinkedIn & YouTube · 16:9' },
+    ];
+
     return (
         <div className="flex min-h-screen bg-[#F8F9FC]  transition-colors duration-300">
             <Sidebar isCollapsed={isSidebarCollapsed} setIsCollapsed={setIsSidebarCollapsed} />
@@ -179,26 +246,65 @@ const BrandingPage = () => {
             >
                 <div className="max-w-3xl mx-auto">
                     {/* Header */}
-                    <div className="flex items-center justify-between mb-8">
+                    <div className="flex items-center justify-between mb-5">
                         <div>
-                            <h1 className="text-2xl font-bold text-gray-900  tracking-tight">
+                            <h1 className="text-2xl font-bold text-gray-900 tracking-tight">
                                 Branding Entreprise
                             </h1>
-                            <p className="text-sm text-gray-500  mt-1">
-                                Logos, couleurs et informations utilisés dans vos vidéos
+                            <p className="text-sm text-gray-500 mt-1">
+                                Préparez l’apparence de vos vidéos en quelques étapes
                             </p>
                         </div>
-                        <div className="w-10 h-10 bg-purple-100  rounded-lg flex items-center justify-center">
-                            <Building2 className="w-5 h-5 text-purple-600 " />
+                        <div className="w-10 h-10 bg-purple-100 rounded-lg flex items-center justify-center">
+                            <Building2 className="w-5 h-5 text-purple-600" />
                         </div>
+                    </div>
+
+                    <div className="mb-6 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2">
+                        {[
+                            ['identity', '1', 'Identité', 'Logos'],
+                            ['backgrounds', '2', 'Fonds vidéo', 'Une image par format'],
+                            ['information', '3', 'Informations', 'Nom et coordonnées'],
+                            ['appearance', '4', 'Apparence', 'Couleurs et police'],
+                        ].map(([section, number, title, detail]) => {
+                            const isActive = activeSection === section;
+                            return (
+                                <button
+                                    key={section}
+                                    type="button"
+                                    onClick={() => setActiveSection(section as typeof activeSection)}
+                                    aria-current={isActive ? 'step' : undefined}
+                                    className={`flex items-center gap-3 rounded-lg border px-3 py-2.5 text-left transition-all focus:outline-none focus:ring-2 focus:ring-purple-300 ${
+                                        isActive
+                                            ? 'border-purple-400 bg-purple-50 shadow-sm ring-1 ring-purple-200'
+                                            : 'border-gray-200 bg-white hover:border-purple-300 hover:bg-purple-50/50'
+                                    }`}
+                                >
+                                    <span className={`flex h-7 w-7 shrink-0 items-center justify-center rounded-full text-xs font-bold ${
+                                        isActive ? 'bg-purple-600 text-white' : 'bg-purple-100 text-purple-700'
+                                    }`}>{number}</span>
+                                    <span>
+                                        <span className="block text-xs font-semibold text-gray-800">{title}</span>
+                                        <span className="block text-[10px] text-gray-400">{detail}</span>
+                                    </span>
+                                </button>
+                            );
+                        })}
                     </div>
 
                     {/* Branding Card */}
                     <div className="bg-white  rounded-xl border border-gray-200  shadow-sm">
-                        <div className="p-6 space-y-6">
+                        <div className="p-5 sm:p-6 space-y-7">
 
                             {/* Galerie de logos */}
-                            <div>
+                            {activeSection === 'identity' && <div>
+                                <div className="mb-4 flex items-start gap-3 border-b border-gray-100 pb-3">
+                                    <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-purple-100 text-xs font-bold text-purple-700">1</span>
+                                    <div>
+                                        <h2 className="text-base font-semibold text-gray-900">Identité visuelle</h2>
+                                        <p className="text-xs text-gray-500 mt-0.5">Ajoutez vos logos et choisissez celui qui apparaîtra dans vos vidéos.</p>
+                                    </div>
+                                </div>
                                 <div className="flex items-center justify-between mb-2">
                                     <label className="block text-sm font-medium text-gray-700 ">
                                         Logos de l'entreprise
@@ -306,10 +412,129 @@ const BrandingPage = () => {
                                     <ImageIcon className="w-3 h-3" />
                                     Le logo marqué « Actif » est celui utilisé dans toutes vos vidéos.
                                 </p>
-                            </div>
+                            </div>}
 
-                            {/* Nom + Slogan + Site */}
-                            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                            {/* Galerie des fonds vidéo par format */}
+                            {activeSection === 'backgrounds' && <div className="border-t border-gray-100 pt-7">
+                                <div className="mb-4 flex items-start gap-3 border-b border-gray-100 pb-3">
+                                    <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-purple-100 text-xs font-bold text-purple-700">2</span>
+                                    <div>
+                                        <h2 className="text-base font-semibold text-gray-900">Fonds vidéo</h2>
+                                        <p className="text-xs text-gray-500 mt-0.5">Importez vos images, puis affectez-en une à chaque format. Cette étape est facultative.</p>
+                                    </div>
+                                </div>
+                                <div className="flex items-center justify-between mb-2">
+                                    <div>
+                                        <label className="block text-sm font-medium text-gray-700">Galerie d’images</label>
+                                        <p className="text-xs text-gray-400 mt-1">
+                                            Sans sélection, la couleur de fond définie plus bas sera utilisée.
+                                        </p>
+                                    </div>
+                                    <span className="text-xs text-gray-400">{backgrounds.length} image{backgrounds.length > 1 ? 's' : ''}</span>
+                                </div>
+
+                                {backgrounds.length > 0 && (
+                                    <div className="grid grid-cols-2 sm:grid-cols-3 gap-3 mb-4">
+                                        {backgrounds.map((background) => {
+                                            const selectedFormats = backgroundFormats.filter(
+                                                ({ id }) => branding.default_backgrounds?.[id] === background.id,
+                                            );
+                                            const isBusy = pendingBackgroundId === background.id;
+                                            return (
+                                                <div key={background.id} className="relative rounded-xl border border-gray-200 bg-white p-2">
+                                                    <div className="h-24 rounded-lg overflow-hidden bg-gray-100">
+                                                        <img src={background.url} alt={background.name || 'Fond vidéo'} className="w-full h-full object-cover" />
+                                                    </div>
+                                                    <p className="text-xs text-gray-500 truncate mt-2" title={background.name || ''}>
+                                                        {background.name || 'Image de fond'}
+                                                    </p>
+                                                    {selectedFormats.length > 0 && (
+                                                        <p className="text-[10px] text-purple-600 truncate" title={selectedFormats.map((format) => format.label).join(', ')}>
+                                                            Actif : {selectedFormats.map((format) => format.label).join(', ')}
+                                                        </p>
+                                                    )}
+                                                    <button
+                                                        type="button"
+                                                        onClick={() => handleDeleteBackground(background.id)}
+                                                        disabled={isBusy}
+                                                        className="mt-2 flex items-center gap-1 text-xs text-red-500 hover:text-red-600 disabled:opacity-50"
+                                                    >
+                                                        {isBusy ? <Loader2 className="w-3 h-3 animate-spin" /> : <Trash2 className="w-3 h-3" />}
+                                                        Supprimer
+                                                    </button>
+                                                </div>
+                                            );
+                                        })}
+                                    </div>
+                                )}
+
+                                <input
+                                    ref={backgroundInputRef}
+                                    type="file"
+                                    accept="image/png,image/jpeg,image/webp,image/svg+xml"
+                                    className="hidden"
+                                    onChange={(e) => { if (e.target.files?.[0]) handleBackgroundFile(e.target.files[0]); }}
+                                />
+                                <button
+                                    type="button"
+                                    onClick={() => backgroundInputRef.current?.click()}
+                                    disabled={isBackgroundUploading}
+                                    className="w-full flex items-center justify-center gap-2 border-2 border-dashed border-gray-200 hover:border-purple-300 rounded-xl p-4 text-sm text-gray-600 disabled:opacity-60"
+                                >
+                                    {isBackgroundUploading ? <Loader2 className="w-5 h-5 animate-spin text-purple-500" /> : <Upload className="w-5 h-5 text-gray-400" />}
+                                    {isBackgroundUploading ? 'Upload en cours...' : 'Ajouter une image de fond'}
+                                </button>
+                                <p className="text-xs text-gray-400 mt-1">PNG, JPEG, WebP ou SVG — 10 MB maximum</p>
+
+                                <div className="grid grid-cols-1 md:grid-cols-3 gap-3 mt-4">
+                                    {backgroundFormats.map(({ id, label, detail }) => {
+                                        const activeId = branding.default_backgrounds?.[id] || null;
+                                        const activeBackground = backgrounds.find((background) => background.id === activeId);
+                                        const isBusy = (
+                                            (activeId !== null && pendingBackgroundId === activeId)
+                                            || pendingBackgroundId === `clear-${id}`
+                                        );
+                                        return (
+                                            <div key={id} className="rounded-xl border border-gray-200 p-3 bg-gray-50">
+                                                <div className="flex items-center justify-between mb-2">
+                                                    <div>
+                                                        <p className="text-sm font-semibold text-gray-700">{label}</p>
+                                                        <p className="text-[10px] text-gray-400">{detail}</p>
+                                                    </div>
+                                                    {activeBackground && <Check className="w-4 h-4 text-green-600" />}
+                                                </div>
+                                                <select
+                                                    value={activeId || ''}
+                                                    onChange={(e) => handleSetBackground(id, e.target.value || null)}
+                                                    disabled={isBusy || backgrounds.length === 0}
+                                                    className="w-full px-2 py-2 text-xs border border-gray-200 rounded-lg bg-white text-gray-700"
+                                                >
+                                                    <option value="">Aucune image — utiliser la couleur</option>
+                                                    {backgrounds.map((background) => (
+                                                        <option key={background.id} value={background.id}>{background.name || 'Image de fond'}</option>
+                                                    ))}
+                                                </select>
+                                                {activeBackground && (
+                                                    <img src={activeBackground.url} alt={`Fond ${label}`} className="w-full h-20 object-cover rounded-lg mt-2" />
+                                                )}
+                                            </div>
+                                        );
+                                    })}
+                                </div>
+                            </div>}
+
+                            {/* Informations de l'entreprise */}
+                            {activeSection === 'information' && <div className="border-t border-gray-100 pt-7">
+                                <div className="mb-4 flex items-start gap-3 border-b border-gray-100 pb-3">
+                                    <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-purple-100 text-xs font-bold text-purple-700">3</span>
+                                    <div>
+                                        <h2 className="text-base font-semibold text-gray-900">Informations de l’entreprise</h2>
+                                        <p className="text-xs text-gray-500 mt-0.5">Ces informations peuvent apparaître dans l’en-tête et le pied de vos vidéos.</p>
+                                    </div>
+                                </div>
+
+                                {/* Nom + Slogan + Site */}
+                                <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                                 <div>
                                     <label className="block text-sm font-medium text-gray-700  mb-1">
                                         Nom de l'entreprise
@@ -348,8 +573,8 @@ const BrandingPage = () => {
                                 </div>
                             </div>
 
-                            {/* Coordonnées de l'entreprise */}
-                            <div className="grid grid-cols-1 md:grid-cols-2 gap-4 mt-4">
+                                {/* Coordonnées de l'entreprise */}
+                                <div className="grid grid-cols-1 md:grid-cols-2 gap-4 mt-4">
                                 {([
                                     ['email', 'E-mail', 'contact@exemple.com'],
                                     ['phone', 'Téléphone principal', '(+237) 222 318 123'],
@@ -369,10 +594,19 @@ const BrandingPage = () => {
                                 ))}
                             </div>
 
+                            </div>}
+
                             {/* Couleurs + Police */}
-                            <div>
-                                <label className="block text-sm font-medium text-gray-700  mb-3 flex items-center gap-2">
-                                    <Palette className="w-4 h-4" /> Couleurs & Police
+                            {activeSection === 'appearance' && <div className="border-t border-gray-100 pt-7">
+                                <div className="mb-4 flex items-start gap-3 border-b border-gray-100 pb-3">
+                                    <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-purple-100 text-xs font-bold text-purple-700">4</span>
+                                    <div>
+                                        <h2 className="text-base font-semibold text-gray-900">Apparence des vidéos</h2>
+                                        <p className="text-xs text-gray-500 mt-0.5">Définissez les couleurs, la police et vérifiez le rendu avec l’aperçu.</p>
+                                    </div>
+                                </div>
+                                <label className="block text-sm font-medium text-gray-700 mb-3 flex items-center gap-2">
+                                    <Palette className="w-4 h-4" /> Couleurs et police
                                 </label>
                                 <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
                                     <div>
@@ -439,7 +673,7 @@ const BrandingPage = () => {
                                         </p>
                                     </div>
                                 </div>
-                            </div>
+                            </div>}
 
                             {/* Message de feedback */}
                             {brandingMessage && (
@@ -453,18 +687,23 @@ const BrandingPage = () => {
                                 </div>
                             )}
 
-                            <Button
-                                onClick={handleSaveBranding}
-                                disabled={isBrandingLoading}
-                                className="w-full !py-2.5 bg-purple-600 hover:bg-purple-700 disabled:bg-gray-300  transition-all"
-                            >
+                            <div className="border-t border-gray-100 pt-5">
+                                <p className="text-xs text-gray-500 mb-3 text-center">
+                                    Les logos et les fonds sont enregistrés automatiquement. Ce bouton sauvegarde les informations et l’apparence.
+                                </p>
+                                <Button
+                                    onClick={handleSaveBranding}
+                                    disabled={isBrandingLoading}
+                                    className="w-full !py-2.5 bg-purple-600 hover:bg-purple-700 disabled:bg-gray-300 transition-all"
+                                >
                                 {isBrandingLoading ? (
                                     <div className="flex items-center justify-center gap-2">
                                         <div className="w-4 h-4 border-2 border-white border-t-transparent rounded-full animate-spin" />
                                         Sauvegarde...
                                     </div>
-                                ) : 'Sauvegarder le branding'}
-                            </Button>
+                                    ) : 'Sauvegarder les informations'}
+                                </Button>
+                            </div>
                         </div>
                     </div>
                 </div>

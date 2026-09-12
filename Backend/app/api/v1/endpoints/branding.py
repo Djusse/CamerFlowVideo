@@ -17,7 +17,14 @@ from app.api.deps import get_current_user
 from app.models.user import User
 from app.models.company_branding import CompanyBranding
 from app.core.branding_defaults import DEFAULT_BRANDING
-from app.schemas.branding import BrandingCreate, BrandingUpdate, BrandingResponse, LogoItem
+from app.schemas.branding import (
+    BrandingCreate,
+    BrandingUpdate,
+    BrandingResponse,
+    LogoItem,
+    BackgroundItem,
+    BackgroundSelection,
+)
 from app.core.minio_client import minio_client, MINIO_BUCKET
 from app.services.branding_seed import ensure_default_branding
 
@@ -29,12 +36,20 @@ router = APIRouter()
 
 # Limites de sécurité pour l'upload d'images
 LOGO_MAX_BYTES = 5 * 1024 * 1024  # 5 Mo maximum
+BACKGROUND_MAX_BYTES = 10 * 1024 * 1024  # 10 Mo maximum
 ALLOWED_MIME = {"image/png", "image/jpeg", "image/webp", "image/svg+xml"}
+BACKGROUND_FORMATS = ("portrait", "square", "landscape")
 
 
 class DefaultLogoPayload(BaseModel):
     """Corps de requête pour définir le logo par défaut."""
     logo_id: str
+
+
+class DefaultBackgroundPayload(BaseModel):
+    """Corps de requête pour définir le fond actif d'un format."""
+    format: str
+    background_id: Optional[str] = None
 
 
 def _sanitize_logo_url(url: str | None) -> str | None:
@@ -62,6 +77,25 @@ def _normalize_logos(branding: CompanyBranding) -> list[dict]:
     return [l for l in logos if isinstance(l, dict)]
 
 
+def _normalize_backgrounds(branding: CompanyBranding) -> list[dict]:
+    """Retourne la galerie de fonds normalisée (tolère les anciennes lignes)."""
+    backgrounds = branding.backgrounds or []
+    if not isinstance(backgrounds, list):
+        return []
+    return [item for item in backgrounds if isinstance(item, dict)]
+
+
+def _normalize_background_selections(branding: CompanyBranding) -> dict[str, Optional[str]]:
+    """Retourne les trois sélections de fonds avec des valeurs sûres."""
+    selections = branding.default_backgrounds or {}
+    if not isinstance(selections, dict):
+        selections = {}
+    return {
+        format_name: selections.get(format_name)
+        for format_name in BACKGROUND_FORMATS
+    }
+
+
 def _build_response(branding: CompanyBranding) -> BrandingResponse:
     """
     Construit la réponse en marquant le logo actif (`is_default`) et en garantissant
@@ -79,6 +113,8 @@ def _build_response(branding: CompanyBranding) -> BrandingResponse:
         )
         for l in logos
     ]
+    backgrounds = _normalize_backgrounds(branding)
+    selections = _normalize_background_selections(branding)
     return BrandingResponse(
         id=branding.id,
         user_id=branding.user_id,
@@ -97,6 +133,16 @@ def _build_response(branding: CompanyBranding) -> BrandingResponse:
         font_family=branding.font_family,
         logos=items or None,
         default_logo_id=default_id,
+        backgrounds=[
+            BackgroundItem(
+                id=item.get("id", ""),
+                url=item.get("url", ""),
+                name=item.get("name"),
+                uploaded_at=item.get("uploaded_at"),
+            )
+            for item in backgrounds
+        ] or None,
+        default_backgrounds=BackgroundSelection(**selections),
     )
 
 
@@ -140,10 +186,14 @@ def _apply_public_policy() -> None:
 
 
 def _logo_public_url(object_name: str) -> str:
-    """Construit l'URL d'accès permanente d'un logo."""
-    minio_endpoint = os.getenv("MINIO_ENDPOINT", "localhost:9000").rstrip("/")
+    """Construit l'URL publique d'un logo ou d'un fond avec le bon protocole."""
+    minio_endpoint = os.getenv("MINIO_EXTERNAL_ENDPOINT") or os.getenv(
+        "MINIO_ENDPOINT", "localhost:9000"
+    )
+    minio_endpoint = minio_endpoint.rstrip("/")
     if not minio_endpoint.startswith(("http://", "https://")):
-        minio_endpoint = f"https://{minio_endpoint}"
+        secure = os.getenv("MINIO_SECURE", "false").lower() == "true"
+        minio_endpoint = f"{'https' if secure else 'http'}://{minio_endpoint}"
     return f"{minio_endpoint}/{MINIO_BUCKET}/{object_name}"
 
 
@@ -180,6 +230,8 @@ def update_branding(
     update_data = payload.model_dump(exclude_none=True)
     update_data.pop("logos", None)
     update_data.pop("default_logo_id", None)
+    update_data.pop("backgrounds", None)
+    update_data.pop("default_backgrounds", None)
     for field, value in update_data.items():
         setattr(branding, field, value)
 
@@ -252,6 +304,115 @@ async def upload_logo(
     db.refresh(branding)
 
     logger.info(f"[Branding] Logo ajouté pour {current_user.email}")
+    return _build_response(branding)
+
+
+@router.post("/upload-background", response_model=BrandingResponse)
+async def upload_background(
+    file: UploadFile = File(...),
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+):
+    """Ajoute une image à la galerie des fonds vidéo de l'utilisateur."""
+    if file.content_type not in ALLOWED_MIME:
+        raise HTTPException(
+            status_code=status.HTTP_415_UNSUPPORTED_MEDIA_TYPE,
+            detail="Format non supporté. Formats admis : PNG, JPEG, WEBP, SVG.",
+        )
+
+    raw = await file.read()
+    if len(raw) > BACKGROUND_MAX_BYTES:
+        raise HTTPException(
+            status_code=status.HTTP_413_REQUEST_ENTITY_TOO_LARGE,
+            detail="Le fichier de fond ne doit pas dépasser 10 MB.",
+        )
+
+    background_id = str(uuid.uuid4())
+    ext = file.filename.rsplit(".", 1)[-1].lower() if file.filename and "." in file.filename else "png"
+    object_name = f"branding/{current_user.id}/backgrounds/{background_id}.{ext}"
+    try:
+        import io
+        minio_client.put_object(
+            MINIO_BUCKET,
+            object_name,
+            io.BytesIO(raw),
+            length=len(raw),
+            content_type=file.content_type,
+        )
+    except Exception as exc:
+        logger.error("[Branding] Échec de l'upload du fond : %s", exc)
+        raise HTTPException(status_code=500, detail="Erreur interne de stockage.")
+
+    _apply_public_policy()
+    branding = _get_or_create(db, current_user.id)
+    backgrounds = _normalize_backgrounds(branding)
+    backgrounds.append({
+        "id": background_id,
+        "url": _logo_public_url(object_name),
+        "name": file.filename or f"Fond {background_id[:8]}",
+        "uploaded_at": datetime.now(timezone.utc).isoformat(),
+        "object_name": object_name,
+    })
+    branding.backgrounds = backgrounds
+    db.commit()
+    db.refresh(branding)
+    return _build_response(branding)
+
+
+@router.put("/default-background", response_model=BrandingResponse)
+def set_default_background(
+    payload: DefaultBackgroundPayload,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+):
+    """Définit ou désactive le fond actif d'un format vidéo."""
+    format_name = payload.format.strip().lower()
+    if format_name not in BACKGROUND_FORMATS:
+        raise HTTPException(status_code=422, detail="Format invalide. Utilisez portrait, square ou landscape.")
+
+    branding = _get_or_create(db, current_user.id)
+    backgrounds = _normalize_backgrounds(branding)
+    if payload.background_id is not None and not any(
+        item.get("id") == payload.background_id for item in backgrounds
+    ):
+        raise HTTPException(status_code=404, detail="Fond introuvable dans la galerie.")
+
+    selections = _normalize_background_selections(branding)
+    selections[format_name] = payload.background_id
+    branding.default_backgrounds = selections
+    db.commit()
+    db.refresh(branding)
+    return _build_response(branding)
+
+
+@router.delete("/background/{background_id}", response_model=BrandingResponse)
+def delete_background(
+    background_id: str,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+):
+    """Supprime un fond et désactive sa sélection pour tous les formats concernés."""
+    branding = _get_or_create(db, current_user.id)
+    backgrounds = _normalize_backgrounds(branding)
+    target = next((item for item in backgrounds if item.get("id") == background_id), None)
+    if target is None:
+        raise HTTPException(status_code=404, detail="Fond introuvable dans la galerie.")
+
+    object_name = target.get("object_name")
+    if object_name:
+        try:
+            minio_client.remove_object(MINIO_BUCKET, object_name)
+        except Exception as exc:
+            logger.warning("[Branding] Suppression MinIO impossible pour le fond %s : %s", background_id, exc)
+
+    branding.backgrounds = [item for item in backgrounds if item.get("id") != background_id]
+    selections = _normalize_background_selections(branding)
+    branding.default_backgrounds = {
+        format_name: None if selected_id == background_id else selected_id
+        for format_name, selected_id in selections.items()
+    }
+    db.commit()
+    db.refresh(branding)
     return _build_response(branding)
 
 

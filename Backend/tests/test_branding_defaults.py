@@ -194,8 +194,8 @@ class TestEnsureDefaultBranding:
         ids = {entry["id"] for entry in branding.logos}
         assert ids == {"logo-blanc", "logo-noir"}
 
-    def test_does_not_reseed_when_gallery_already_exists(self):
-        """Idempotence : une galerie existante n'est jamais dupliquée."""
+    def test_completes_gallery_without_removing_existing_logos(self):
+        """Une galerie existante reçoit les logos système manquants."""
         existing = [
             {"id": "keep-1", "url": "http://x/1.png", "name": "Logo 1"},
             {"id": "keep-2", "url": "http://x/2.png", "name": "Logo 2"},
@@ -207,13 +207,15 @@ class TestEnsureDefaultBranding:
         )
         db = MagicMock()
 
-        with patch("app.services.branding_seed._ensure_public_logo_policy") as policy, \
-                patch("app.services.branding_seed._upload_default_logo") as upload:
+        with patch("app.services.branding_seed._ensure_public_logo_policy"), \
+                patch(
+                    "app.services.branding_seed._upload_default_logo",
+                    side_effect=self._fake_upload,
+                ) as upload:
             ensure_default_branding(db, branding)
 
-        upload.assert_not_called()
-        policy.assert_not_called()
-        assert len(branding.logos) == 2
+        assert upload.call_count == len(DEFAULT_LOGO_FILES)
+        assert len(branding.logos) == 4
         assert branding.default_logo_id == "keep-1"
 
     def test_sets_first_logo_as_default_when_missing(self):
@@ -222,10 +224,13 @@ class TestEnsureDefaultBranding:
         branding = _FakeBranding(logos=list(existing), default_logo_id=None)
         db = MagicMock()
 
-        with patch("app.services.branding_seed._upload_default_logo") as upload:
+        with patch(
+            "app.services.branding_seed._upload_default_logo",
+            side_effect=self._fake_upload,
+        ) as upload:
             ensure_default_branding(db, branding)
 
-        upload.assert_not_called()
+        assert upload.call_count == len(DEFAULT_LOGO_FILES)
         assert branding.default_logo_id == "first"
         assert branding.logo_url == "http://x/first.png"
 

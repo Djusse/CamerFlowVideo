@@ -18,10 +18,25 @@ class LogoItem(BaseModel):
     is_default: bool = False
 
 
+class BackgroundItem(BaseModel):
+    """Représente une image de fond de la galerie de l'utilisateur."""
+    id: str
+    url: str
+    name: Optional[str] = None
+    uploaded_at: Optional[str] = None
+
+
+class BackgroundSelection(BaseModel):
+    """Identifiants des fonds actifs pour les trois formats vidéo."""
+    portrait: Optional[str] = None
+    square: Optional[str] = None
+    landscape: Optional[str] = None
+
+
 class BrandingBase(BaseModel):
     """
     Base schema for branding.
-    
+
     Attributes:
     company_name (Optional[str]): Nom de l'entreprise.
     tagline (Optional[str]): Slogan de l'entreprise.
@@ -48,6 +63,8 @@ class BrandingBase(BaseModel):
     font_family: Optional[str] = DEFAULT_BRANDING["font_family"]
     logos: Optional[List[LogoItem]] = None
     default_logo_id: Optional[str] = None
+    backgrounds: Optional[List[BackgroundItem]] = None
+    default_backgrounds: Optional[BackgroundSelection] = None
 
 
 class BrandingCreate(BrandingBase):

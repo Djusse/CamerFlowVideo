@@ -8,7 +8,7 @@ from app.core.branding_defaults import DEFAULT_BRANDING
 class CompanyBranding(Base):
     """
     Modèle représentant l'identité visuelle d'une entreprise (Branding).
-    Ces informations (logo, couleurs, polices) sont automatiquement injectées 
+    Ces informations (logo, couleurs, polices) sont automatiquement injectées
     dans les modèles vidéo lors du rendu final pour assurer une cohérence de marque.
     """
     __tablename__ = "company_branding"
@@ -40,6 +40,12 @@ class CompanyBranding(Base):
     logos = Column(JSON, nullable=True, default=list)
     # Identifiant du logo actif (utilisé pour les vidéos)
     default_logo_id = Column(String(36), nullable=True)
+
+    # --- Fonds vidéo par format ---
+    # Galerie de fonds : liste de dictionnaires { id, url, name, uploaded_at }
+    backgrounds = Column(JSON, nullable=True, default=list)
+    # Sélection active par format : { portrait, square, landscape }
+    default_backgrounds = Column(JSON, nullable=True, default=dict)
 
     # --- Préférences de Style ---
     font_family = Column(String(100), default=DEFAULT_BRANDING["font_family"]) # Police de caractère par défaut

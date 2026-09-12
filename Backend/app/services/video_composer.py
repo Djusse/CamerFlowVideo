@@ -598,10 +598,9 @@ class VideoComposer:
                 target_ratio = width / height
 
                 if img_ratio > target_ratio:
-                    # Image plus large — recadrer horizontalement
-                    new_height = height
-                    new_width = int(img.height * target_ratio) if height > 0 else width
-                    # Scale to height first
+                    # Image plus large — recadrer horizontalement.
+                    # On scale d'abord sur la hauteur pour garantir une couverture
+                    # complète, puis on centre le recadrage horizontal.
                     scale_factor = height / img.height
                     img = img.resize(
                         (int(img.width * scale_factor), height),

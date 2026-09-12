@@ -586,6 +586,31 @@ class TestBuildBackground:
             "_build_background sans image doit retourner un clip non-nul (dégradé)"
         )
 
+    def test_without_image_uses_branding_background_color(self):
+        """Sans image, la couleur Branding devient un fond uni prioritaire."""
+        composer = VideoComposer()
+        captured = {}
+
+        def record_image_clip(array, *args, **kwargs):
+            captured["array"] = array
+            return MagicMock(name="ColorBackgroundClip")
+
+        with patch(
+            "app.services.video_composer.ImageClip",
+            side_effect=record_image_clip,
+        ):
+            clip = composer._build_background(
+                2,
+                2,
+                background_image_url=None,
+                primary_color="#000000",
+                secondary_color="#ffffff",
+                background_color="#123456",
+            )
+
+        assert clip is not None
+        assert "array" in captured
+
     def test_without_image_does_not_call_httpx(self):
         """
         _build_background sans image ne doit PAS faire d'appel réseau.

@@ -169,9 +169,25 @@ const LogsTable = () => {
         const a = document.createElement('a');
         a.href = url;
         a.download = `log-${log.id}.json`;
+        document.body.appendChild(a);
         a.click();
-        URL.revokeObjectURL(url);
+        a.remove();
+        window.setTimeout(() => URL.revokeObjectURL(url), 0);
         setSelectedLog(null);
+    };
+
+    const handleExportAllLogs = () => {
+        if (logs.length === 0) return;
+        const logData = JSON.stringify(logs, null, 2);
+        const blob = new Blob([logData], { type: 'application/json' });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = `logs-page-${currentPage}-${new Date().toISOString().slice(0, 10)}.json`;
+        document.body.appendChild(a);
+        a.click();
+        a.remove();
+        window.setTimeout(() => URL.revokeObjectURL(url), 0);
     };
 
     const handleMenuClick = (e: React.MouseEvent) => {
@@ -263,7 +279,12 @@ const LogsTable = () => {
                         <option value="unknown">Inconnu</option>
                     </select>
 
-                    <button className="flex items-center gap-2 px-4 py-2.5 bg-white  border border-gray-200  rounded-xl text-sm font-semibold text-gray-700  hover:bg-gray-50  transition-all shadow-sm shrink-0">
+                    <button
+                        type="button"
+                        onClick={handleExportAllLogs}
+                        disabled={logs.length === 0}
+                        className="flex items-center gap-2 px-4 py-2.5 bg-white border border-gray-200 rounded-xl text-sm font-semibold text-gray-700 hover:bg-gray-50 disabled:opacity-50 disabled:cursor-not-allowed transition-all shadow-sm shrink-0"
+                    >
                         <Download className="w-4 h-4" />
                         <span>{t('logs.table.export')}</span>
                     </button>

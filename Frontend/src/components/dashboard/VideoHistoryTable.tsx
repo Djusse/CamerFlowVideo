@@ -39,6 +39,7 @@ import { useTranslation } from '../../context/LanguageContext';
 
 import { type VideoHistoryItem, getVideoHistory, duplicateVideoVersion, deleteVideoVersion } from '../../api/videos';
 import api from '../../api/axios';
+import { bearerHeaders, downloadUrl } from '../../utils/download';
 
 // ========================================
 // CONFIGURATION DES STYLES DE STATUT
@@ -155,13 +156,17 @@ const VideoHistoryTable = ({ projectId }: VideoHistoryTableProps) => {
     };
 
     /**
-     * Gère le téléchargement d'une vidéo prête
-     * Ouvre la vidéo dans un nouvel onglet
+     * Gère le téléchargement d'une vidéo prête sans ouvrir le lecteur natif.
      * @param videoId - ID de la vidéo à télécharger
      */
-    const handleDownload = (videoId: number) => {
+    const handleDownload = async (videoId: number) => {
         const url = api.defaults.baseURL + `videos/${videoId}/raw`;
-        window.open(url, '_blank');
+        try {
+            await downloadUrl(url, `video-${videoId}.mp4`, bearerHeaders());
+        } catch (error) {
+            console.error('Erreur lors du téléchargement de la vidéo:', error);
+            setToast({ message: 'Impossible de télécharger la vidéo.', type: 'error' });
+        }
     };
 
     /**

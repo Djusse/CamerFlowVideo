@@ -11,8 +11,10 @@ import Sidebar from '../components/dashboard/Sidebar';
 import { ArrowLeft, Download, Eye, FileText, Share2, CheckCircle2, ExternalLink, Music, Linkedin as LinkedinIcon, Facebook as FacebookIcon, Youtube as YoutubeIcon, Copy, Check } from 'lucide-react';
 import { getProject, type Project } from '../api/projects';
 import { getScript } from '../api/scripts';
+import { getVideoStreamUrl } from '../api/pipeline';
 import type { Scene } from '../components/project/ScriptEditor/SceneCard';
 import { getPlatformAspectClass } from '../components/project/VideoPreview/platform';
+import { bearerHeaders, downloadUrl } from '../utils/download';
 
 const ProjectSummary = () => {
     const { projectId } = useParams<{ projectId: string }>();
@@ -22,6 +24,7 @@ const ProjectSummary = () => {
     const [project, setProject] = useState<Project | null>(null);
     const [script, setScript] = useState<Scene[]>([]);
     const [videoUrl, setVideoUrl] = useState<string | null>(null);
+    const [pipelineRowId, setPipelineRowId] = useState<string | null>(null);
     const [publishedUrl, setPublishedUrl] = useState<string | null>(null);
     const [platform, setPlatform] = useState<string | null>(null);
     const [copied, setCopied] = useState(false);
@@ -40,7 +43,10 @@ const ProjectSummary = () => {
             // Charger le projet
             const proj = await getProject(projectId || '');
             setProject(proj);
-            // L'URL de la vidéo est directement disponible sur le projet
+            setPipelineRowId(proj.pipeline_row_id ?? null);
+            // L'URL de la vidéo est directement disponible sur le projet.
+            // Pour une vidéo pipeline, l'identifiant de ligne reste la source
+            // fiable : l'URL stockée peut être une simple clé MinIO/MySQL.
             if (proj.video_url) {
                 setVideoUrl(proj.video_url);
             }
@@ -70,7 +76,8 @@ const ProjectSummary = () => {
                         if (rows && rows.length > 0) {
                             const publishedRow = rows.find((r: any) => r.status === 'PUBLISHED');
                             if (publishedRow) {
-                                setVideoUrl(publishedRow.video_url);
+                                setPipelineRowId(publishedRow.row_id ?? null);
+                                setVideoUrl(publishedRow.video_url ?? null);
                                 setPublishedUrl(publishedRow.published_url);
                                 setPlatform(publishedRow.plateforme_cible);
                                 if (publishedRow.message_linkedin && !proj.script) {
@@ -90,9 +97,39 @@ const ProjectSummary = () => {
         }
     };
 
-    const handleDownloadVideo = () => {
-        if (videoUrl) {
-            window.open(videoUrl, '_blank');
+    const handleDownloadVideo = async () => {
+        if (!videoUrl && !pipelineRowId) return;
+
+        try {
+            let resolvedUrl = videoUrl;
+
+            // Le endpoint pipeline sait choisir entre MinIO et le stockage MySQL.
+            if (pipelineRowId) {
+                const stream = await getVideoStreamUrl(pipelineRowId);
+                resolvedUrl = stream.url;
+            }
+
+            if (!resolvedUrl) {
+                throw new Error('URL de téléchargement non disponible');
+            }
+
+            // Certaines anciennes lignes contiennent directement une clé de
+            // stockage au lieu d'une URL HTTP exploitable par fetch().
+            const isHttpUrl = (
+                resolvedUrl.startsWith('http://')
+                || resolvedUrl.startsWith('https://')
+            );
+            if (!isHttpUrl && !resolvedUrl.startsWith('/')) {
+                resolvedUrl = `/files/download?object_name=${encodeURIComponent(resolvedUrl)}`;
+            }
+
+            await downloadUrl(
+                resolvedUrl,
+                `${project?.name || 'video'}.mp4`,
+                bearerHeaders(),
+            );
+        } catch (error) {
+            console.error('Erreur lors du téléchargement de la vidéo:', error);
         }
     };
 
