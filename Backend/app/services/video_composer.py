@@ -526,8 +526,13 @@ class VideoComposer:
         """Calcule une onde centrée dans la zone basse du format."""
         zones = cls.LAYOUT_ZONES[cls._zones_profile(width, height, platform)]
         profile = cls._zones_profile(width, height, platform)
-        # Onde plus présente sur mobile, tout en restant confinée à sa bande.
-        wave_width_ratio = 0.70 if profile == "portrait" else 0.66
+        is_youtube = bool(platform) and str(platform).strip().lower() == "youtube"
+        # TikTok reste inchangé. YouTube utilise une onde plus resserrée et
+        # plus dense, sans modifier la géométrie LinkedIn/paysage générique.
+        wave_width_ratio = (
+            0.70 if profile == "portrait" else
+            0.46 if is_youtube else 0.66
+        )
         wave_height_ratio = 0.050 if profile == "portrait" else 0.045
         wave_width = max(1, int(width * wave_width_ratio))
         wave_height = max(1, int(height * wave_height_ratio))
@@ -683,7 +688,18 @@ class VideoComposer:
             box = dummy.textbbox((0, 0), text, font=font)
             return box[2] - box[0], box[3] - box[1]
 
-        def render_zone(text: str, top_key: str, bottom_key: str, ratio: float, max_lines: int):
+        normalized_platform = str(platform or "").strip().lower()
+        is_youtube = normalized_platform == "youtube"
+        is_facebook = normalized_platform == "facebook"
+
+        def render_zone(
+            text: str,
+            top_key: str,
+            bottom_key: str,
+            ratio: float,
+            max_lines: int,
+            align_top: bool = False,
+        ):
             text = str(text or "").strip()
             if not text:
                 return None
@@ -721,7 +737,13 @@ class VideoComposer:
             draw = ImageDraw.Draw(image)
             draw_font = load_font(pt * ss)
             heights = [measure(line, draw_font)[1] for line in lines]
-            y = max(0, (render_h - (sum(heights) + gap * ss * max(0, len(lines) - 1))) // 2)
+            content_height = sum(heights) + gap * ss * max(0, len(lines) - 1)
+            y = max(0, (render_h - content_height) // 2)
+            if align_top:
+                # YouTube conserve son espace actuel ; Facebook utilise
+                # maintenant 7 % de la hauteur de la vidéo.
+                top_offset = 0.02 if is_youtube else 0.07 if is_facebook else 0.0
+                y = max(0, int(height * top_offset * ss))
             for line, line_h in zip(lines, heights):
                 line_w, _ = measure(line, draw_font)
                 draw.text(((render_w - line_w) // 2, y), line, font=draw_font, fill=(*text_rgb, 255))
@@ -738,7 +760,14 @@ class VideoComposer:
         # les autres formats. Le moteur conserve toutefois l'ajustement
         # automatique si le texte ne tient pas dans la zone portrait.
         title_ratio = 0.090 if profile == "portrait" else 0.045
-        title_clip = render_zone(title or "CAMERFLOW VIDEO", "title_top", "title_bottom", title_ratio, 3)
+        title_clip = render_zone(
+            title or "CAMERFLOW VIDEO",
+            "title_top",
+            "title_bottom",
+            title_ratio,
+            3,
+            align_top=is_youtube or is_facebook,
+        )
         if title_clip is not None:
             clips.append(title_clip)
 
@@ -750,10 +779,9 @@ class VideoComposer:
             )
             if branding.get(key) and str(branding.get(key)).strip()
         }
-        if profile == "portrait":
-            # TikTok dispose d'une largeur suffisante pour six lignes
-            # distinctes. Les numéros et l'adresse sont séparés afin que
-            # chaque donnée reste lisible sans réduire la police.
+        if profile == "portrait" or is_facebook:
+            # TikTok et Facebook utilisent une information par ligne pour
+            # préserver la lisibilité : les numéros et l'adresse sont séparés.
             info_lines = [
                 info_values.get("company_name", ""),
                 info_values.get("tagline", ""),
@@ -786,7 +814,7 @@ class VideoComposer:
         info_text = "\n".join(line for line in info_lines if line)
         # Six lignes permettent d'augmenter fortement la lisibilité du
         # branding portrait sans créer de longue ligne écrasée.
-        info_ratio = 0.065 if profile == "portrait" else 0.020
+        info_ratio = 0.065 if profile == "portrait" else 0.045 if is_facebook else 0.020
         info_clip = render_zone(info_text, "info_top", "info_bottom", info_ratio, info_max_lines)
         if info_clip is not None:
             clips.append(info_clip)
@@ -805,17 +833,49 @@ class VideoComposer:
                     response.raise_for_status()
                 logo = Image.open(BytesIO(response.content)).convert("RGBA")
                 zone_top = int(height * zones["logo_top"])
-                zone_h = max(1, int(height * (zones["logo_bottom"] - zones["logo_top"])))
-                # Le logo doit rester clairement identifiable, notamment
-                # sur TikTok, tout en restant intégralement dans sa bande.
-                target_w = min(int(width * 0.78), max(1, logo.width))
-                target_h = max(1, int(logo.height * target_w / max(1, logo.width)))
-                if target_h > int(zone_h * 0.95):
-                    target_h = max(1, int(zone_h * 0.95))
-                    target_w = max(1, int(logo.width * target_h / max(1, logo.height)))
+                zone_bottom = int(height * zones["logo_bottom"])
+                zone_h = max(1, zone_bottom - zone_top)
+                normalized_platform = str(platform or "").strip().lower()
+                is_youtube = normalized_platform == "youtube"
+                is_facebook = normalized_platform == "facebook"
+                # YouTube conserve son agrandissement actuel. Facebook reçoit
+                # une taille 1,5× supérieure à la taille standard, avec une
+                # largeur plafonnée pour éviter tout débordement horizontal.
+                if is_youtube:
+                    logo_width_ratio = 1.20  # 0,96 × 1,25
+                    max_logo_height = int(zone_h * 0.95 * 1.25)
+                    target_w = max(1, int(width * logo_width_ratio))
+                    target_w = min(target_w, max(1, int(width * 0.99)))
+                    target_h = max(1, int(logo.height * target_w / max(1, logo.width)))
+                    if target_h > max_logo_height:
+                        target_h = max(1, max_logo_height)
+                        target_w = max(1, int(logo.width * target_h / max(1, logo.height)))
+                elif is_facebook:
+                    logo_width_ratio = 0.78 * 1.5
+                    max_logo_height = int(zone_h * 0.95 * 1.5)
+                    target_w = min(
+                        max(1, int(width * logo_width_ratio)),
+                        max(1, int(width * 0.99)),
+                        max(1, logo.width),
+                    )
+                    target_h = max(1, int(logo.height * target_w / max(1, logo.width)))
+                    if target_h > max_logo_height:
+                        target_h = max(1, max_logo_height)
+                        target_w = max(1, int(logo.width * target_h / max(1, logo.height)))
+                else:
+                    target_w = min(int(width * 0.78), max(1, logo.width))
+                    target_h = max(1, int(logo.height * target_w / max(1, logo.width)))
+                    if target_h > int(zone_h * 0.95):
+                        target_h = max(1, int(zone_h * 0.95))
+                        target_w = max(1, int(logo.width * target_h / max(1, logo.height)))
                 logo = logo.resize((target_w, target_h), Image.LANCZOS)
+                logo_y = (
+                    zone_bottom - target_h
+                    if is_youtube or is_facebook
+                    else zone_top + (zone_h - target_h) // 2
+                )
                 clips.append(ImageClip(np.array(logo), ismask=False).set_position(
-                    ((width - target_w) // 2, zone_top + (zone_h - target_h) // 2)
+                    ((width - target_w) // 2, max(zone_top, logo_y))
                 ))
             except Exception as exc:
                 logger.warning("VideoComposer: impossible de charger le logo (%s).", exc)
@@ -1200,7 +1260,8 @@ class VideoComposer:
             wave_fps = 12
             frames_rgb = []
             mask_frames = []
-            n_bars = 96 if profile == "portrait" else 88
+            is_youtube = bool(platform) and str(platform).strip().lower() == "youtube"
+            n_bars = 96 if profile == "portrait" else (96 if is_youtube else 88)
             bar_spacing = wave_w / n_bars
 
             from moviepy.editor import ImageSequenceClip, VideoClip, vfx
@@ -1453,7 +1514,8 @@ class VideoComposer:
 
             # 5 — Analyse FFT puis construction de la couche texte.
             profile = self._zones_profile(width, height, params.plateforme_cible)
-            n_wave_bars = 96 if profile == "portrait" else 88
+            is_youtube = bool(params.plateforme_cible) and str(params.plateforme_cible).strip().lower() == "youtube"
+            n_wave_bars = 96 if profile == "portrait" else (96 if is_youtube else 88)
             waveform_data = self._analyze_audio_fft(
                 audio_clip, audio_duration, n_wave_bars, fps=12
             )
