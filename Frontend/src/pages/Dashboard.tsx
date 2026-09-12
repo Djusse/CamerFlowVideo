@@ -31,19 +31,6 @@ import { useNavigate } from 'react-router-dom';
 import { getDashboardStats, type DashboardStats } from '../api/logs';
 
 /**
- * Formate un volume d'octets en unité lisible (B, KB, MB, GB).
- * @param bytes - Taille en octets
- * @returns Chaîne formatée, ex: "12.4 MB"
- */
-const formatBytes = (bytes: number): string => {
-    if (!bytes || bytes <= 0) return '0 MB';
-    const units = ['B', 'KB', 'MB', 'GB', 'TB'];
-    const exponent = Math.min(Math.floor(Math.log(bytes) / Math.log(1024)), units.length - 1);
-    const value = bytes / Math.pow(1024, exponent);
-    return `${value.toFixed(value >= 100 || exponent === 0 ? 0 : 1)} ${units[exponent]}`;
-};
-
-/**
  * Composant Dashboard principal
  * 
  * Page complète du tableau de bord avec statistiques,
@@ -99,16 +86,50 @@ const Dashboard = () => {
                                 Tableau de Bord
                             </h1>
                             <p className="text-sm text-gray-400  mt-1">
-                                Choisissez votre mode de création de vidéo
+                                Créez vos contenus avec le parcours adapté à votre besoin
                             </p>
                         </div>
                     </div>
 
-                    {/* ── Triple mode ─────────────────────────────────── */}
+                    {/* ── Statistiques principales ─────────────────────── */}
+                    <div>
+                        <div className="flex items-center gap-3 mb-4">
+                            <Sparkles className="w-5 h-5 text-gray-400" />
+                            <h2 className="text-base font-bold text-gray-700 ">{t('dashboard.sections.statistics')}</h2>
+                        </div>
+                        <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4">
+                            <MetricCard
+                                label={t('dashboard.metrics.linkedinMessagesGenerated')}
+                                value={stats?.linkedinMessagesGenerated?.toString() || '0'}
+                                icon="published"
+                                description={t('dashboard.metrics.linkedinMessagesGenerated.desc')}
+                            />
+                            <MetricCard
+                                label={t('dashboard.metrics.videosGenerated')}
+                                value={stats?.videosGenerated?.toString() || '0'}
+                                icon="video"
+                                description={t('dashboard.metrics.videosGenerated.desc')}
+                            />
+                            <MetricCard
+                                label={t('dashboard.metrics.mediaPublished')}
+                                value={stats?.mediaPublished?.toString() || '0'}
+                                icon="published"
+                                description={t('dashboard.metrics.mediaPublished.desc')}
+                            />
+                            <MetricCard
+                                label={t('dashboard.metrics.mediaScheduled')}
+                                value={stats?.mediaScheduled?.toString() || '0'}
+                                icon="send"
+                                description={t('dashboard.metrics.mediaScheduled.desc')}
+                            />
+                        </div>
+                    </div>
+
+                    {/* ── Modes de création ─────────────────────────────── */}
                     <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-5">
 
-                        {/* Mode A — Google Sheets */}
-                        <div className="group relative bg-white  rounded-3xl border border-gray-100  shadow-sm hover:shadow-xl hover:shadow-blue-500/5 transition-all duration-300 overflow-hidden">
+                        {/* Google Sheets */}
+                        <div className="order-3 group relative bg-white  rounded-3xl border border-gray-100  shadow-sm hover:shadow-xl hover:shadow-blue-500/5 transition-all duration-300 overflow-hidden">
                             {/* Gradient accent */}
                             <div className="absolute inset-0 bg-gradient-to-br from-blue-50/60 via-transparent to-transparent  pointer-events-none" />
 
@@ -119,7 +140,7 @@ const Dashboard = () => {
                                         <FileSpreadsheet className="w-6 h-6 text-blue-600 " />
                                     </div>
                                     <span className="text-[10px] font-black text-blue-600  bg-blue-100  px-2.5 py-1 rounded-full uppercase tracking-widest">
-                                        Mode A — Google Sheets
+                                        Google Sheets
                                     </span>
                                 </div>
 
@@ -128,15 +149,15 @@ const Dashboard = () => {
                                         Générer depuis Google Sheets
                                     </h2>
                                     <p className="text-sm text-gray-500  leading-relaxed">
-                                        Connectez votre <span className="font-semibold text-gray-700 ">Google Sheets</span> au format 32 colonnes. Le Pipeline génère et planifie vos contenus avec suivi en temps réel.
+                                        Reliez votre feuille Google Sheets pour transformer vos lignes en contenus prêts à publier, avec génération et planification automatisées.
                                     </p>
 
                                     <ul className="mt-4 space-y-2">
                                         {[
-                                            'N scripts → N vidéos en une seule opération',
-                                            'Publication automatique selon vos dates',
-                                            'Collaboration en temps réel',
-                                            'Zéro saisie manuelle',
+                                            'Traitez plusieurs contenus en une seule fois',
+                                            'Planifiez chaque publication selon vos dates',
+                                            'Suivez l’avancement de chaque contenu',
+                                            'Évitez la saisie répétitive',
                                         ].map(item => (
                                             <li key={item} className="flex items-center gap-2 text-sm text-gray-500 ">
                                                 <span className="w-1.5 h-1.5 rounded-full bg-blue-400 shrink-0" />
@@ -157,8 +178,8 @@ const Dashboard = () => {
                             </div>
                         </div>
 
-                        {/* Mode B — Workflow classique */}
-                        <div className="group relative bg-white  rounded-3xl border border-gray-100  shadow-sm hover:shadow-xl hover:shadow-blue-500/5 transition-all duration-300 overflow-hidden">
+                        {/* Workflow guidé */}
+                        <div className="order-2 group relative bg-white  rounded-3xl border border-gray-100  shadow-sm hover:shadow-xl hover:shadow-blue-500/5 transition-all duration-300 overflow-hidden">
                             {/* Gradient accent */}
                             <div className="absolute inset-0 bg-gradient-to-br from-blue-50/60 via-transparent to-transparent  pointer-events-none" />
 
@@ -169,7 +190,7 @@ const Dashboard = () => {
                                         <Sparkles className="w-6 h-6 text-blue-600 " />
                                     </div>
                                     <span className="text-[10px] font-black text-blue-600  bg-blue-100  px-2.5 py-1 rounded-full uppercase tracking-widest">
-                                        Mode B — Classique
+                                        Création guidée
                                     </span>
                                 </div>
 
@@ -178,14 +199,14 @@ const Dashboard = () => {
                                         Workflow guidé étape par étape
                                     </h2>
                                     <p className="text-sm text-gray-500  leading-relaxed">
-                                        Créez un projet, uploadez vos sources (PDF, DOCX, URL…), laissez l'IA générer le script, validez-le, puis générez et publiez votre vidéo.
+                                        Partez de vos documents, liens ou idées, puis avancez étape par étape en gardant la main sur le script, la vidéo et la publication.
                                     </p>
 
                                     <ul className="mt-4 space-y-2">
                                         {[
-                                            'Contrôle complet à chaque étape',
-                                            'Édition manuelle du script',
-                                            'Publication multi-plateformes',
+                                            'Importez vos documents ou vos liens',
+                                            'Relisez et personnalisez le contenu généré',
+                                            'Publiez sur les plateformes de votre choix',
                                         ].map(item => (
                                             <li key={item} className="flex items-center gap-2 text-sm text-gray-500 ">
                                                 <span className="w-1.5 h-1.5 rounded-full bg-blue-400 shrink-0" />
@@ -206,8 +227,8 @@ const Dashboard = () => {
                             </div>
                         </div>
 
-                        {/* Mode C — Pipeline V2 */}
-                        <div className="group relative bg-white  rounded-3xl border border-gray-100  shadow-sm hover:shadow-xl hover:shadow-indigo-500/5 transition-all duration-300 overflow-hidden">
+                        {/* Import Excel */}
+                        <div className="order-1 group relative bg-white  rounded-3xl border border-gray-100  shadow-sm hover:shadow-xl hover:shadow-indigo-500/5 transition-all duration-300 overflow-hidden">
                             {/* Gradient accent */}
                             <div className="absolute inset-0 bg-gradient-to-br from-indigo-50/60 via-transparent to-transparent  pointer-events-none" />
 
@@ -218,24 +239,24 @@ const Dashboard = () => {
                                         <Zap className="w-6 h-6 text-indigo-600 " />
                                     </div>
                                     <span className="text-[10px] font-black text-indigo-600  bg-indigo-100  px-2.5 py-1 rounded-full uppercase tracking-widest">
-                                        Mode C — Pipeline V2
+                                        Import Excel
                                     </span>
                                 </div>
 
                                 <div className="flex-1">
                                     <h2 className="text-xl font-extrabold text-gray-900  mb-2">
-                                        Pipeline V2 — Importer Excel
+                                        Générer depuis un fichier Excel
                                     </h2>
                                     <p className="text-sm text-gray-500  leading-relaxed">
-                                        Uploadez un fichier <span className="font-semibold text-gray-700 ">Excel</span> pour lancer le pipeline V2. Génération, TTS, sous-titres, composition et publication automatiques avec suivi en temps réel.
+                                        Uploadez un fichier <span className="font-semibold text-gray-700 ">Excel</span> pour générer automatiquement vos contenus, vos vidéos et vos publications avec un suivi en temps réel.
                                     </p>
 
                                     <ul className="mt-4 space-y-2">
                                         {[
-                                            'Pipeline entièrement automatisé (V2)',
-                                            'Suivi en temps réel ligne par ligne',
-                                            'Logs structurés et statuts détaillés',
-                                            'Publication multi-plateformes',
+                                            'Automatisez la création de nombreux contenus',
+                                            'Suivez chaque ligne en temps réel',
+                                            'Consultez clairement les étapes et les statuts',
+                                            'Publiez sur plusieurs plateformes',
                                         ].map(item => (
                                             <li key={item} className="flex items-center gap-2 text-sm text-gray-500 ">
                                                 <span className="w-1.5 h-1.5 rounded-full bg-indigo-400 shrink-0" />
@@ -250,7 +271,7 @@ const Dashboard = () => {
                                     className="flex items-center justify-center gap-2 w-full py-3.5 px-6 bg-indigo-600 hover:bg-indigo-700 text-white font-bold rounded-2xl shadow-lg shadow-indigo-500/20 transition-all hover:scale-[1.02] active:scale-[0.98]"
                                 >
                                     <FileSpreadsheet className="w-4 h-4" />
-                                    Importer Excel Pipeline V2
+                                    Importer un fichier Excel
                                     <ArrowRight className="w-4 h-4" />
                                 </button>
                             </div>
@@ -266,74 +287,6 @@ const Dashboard = () => {
                         <ProjectsTable />
                     </div>
 
-                    {/* ── Statistiques ─────────────────────────────────── */}
-                    <div>
-                        <div className="flex items-center gap-3 mb-4">
-                            <Sparkles className="w-5 h-5 text-gray-400" />
-                            <h2 className="text-base font-bold text-gray-700 ">{t('dashboard.sections.statistics')}</h2>
-                        </div>
-
-                        {/* Production */}
-                        <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 mb-4">
-                            <MetricCard
-                                label={t('dashboard.metrics.videosGenerated')}
-                                value={stats?.videosGenerated?.toString() || '0'}
-                                icon="video"
-                                description={t('dashboard.metrics.videosGenerated.desc')}
-                            />
-                            <MetricCard
-                                label={t('dashboard.metrics.scriptsGenerated')}
-                                value={stats?.scriptsGenerated?.toString() || '0'}
-                                icon="script"
-                                description={t('dashboard.metrics.scriptsGenerated.desc')}
-                            />
-                            <MetricCard
-                                label={t('dashboard.metrics.avgTargetDuration')}
-                                value={stats?.avgTargetDuration || '—'}
-                                icon="clock"
-                                description={t('dashboard.metrics.avgTargetDuration.desc')}
-                            />
-                        </div>
-
-                        {/* Publications */}
-                        <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4 mb-4">
-                            <MetricCard
-                                label={t('dashboard.metrics.publicationsPublished')}
-                                value={stats?.publicationsPublished?.toString() || '0'}
-                                icon="published"
-                                description={t('dashboard.metrics.publicationsPublished.desc')}
-                            />
-                            <MetricCard
-                                label={t('dashboard.metrics.publicationsFailed')}
-                                value={stats?.publicationsFailed?.toString() || '0'}
-                                icon="failed"
-                                description={t('dashboard.metrics.publicationsFailed.desc')}
-                            />
-                            <MetricCard
-                                label={t('dashboard.metrics.publicationsScheduled')}
-                                value={stats?.publicationsScheduled?.toString() || '0'}
-                                icon="send"
-                                description={t('dashboard.metrics.publicationsScheduled.desc')}
-                            />
-                            <MetricCard
-                                label={t('dashboard.metrics.successRate')}
-                                value={stats ? `${stats.successRate}%` : '0%'}
-                                icon="target"
-                                description={t('dashboard.metrics.successRate.desc')}
-                                progress={stats?.successRate ?? 0}
-                            />
-                        </div>
-
-                        {/* Ressources */}
-                        <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
-                            <MetricCard
-                                label={t('dashboard.metrics.storageUsed')}
-                                value={formatBytes(stats?.storageUsed ?? 0)}
-                                icon="storage"
-                                description={t('dashboard.metrics.storageUsed.desc')}
-                            />
-                        </div>
-                    </div>
 
                 </div>
             </main>

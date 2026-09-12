@@ -62,15 +62,8 @@ class VideoMonitorItem(BaseModel):
 
 
 class DashboardStats(BaseModel):
-    """Indicateurs clés affichés sur le tableau de bord (scopés par utilisateur)."""
-    # Production
-    videosGenerated: int            # Vidéos prêtes (status READY)
-    scriptsGenerated: int           # Scripts générés (toutes versions)
-    # Publications
-    publicationsPublished: int      # Publications réussies (PUBLISHED)
-    publicationsFailed: int         # Publications en échec (FAILED)
-    publicationsScheduled: int      # Publications planifiées (SCHEDULED)
-    successRate: float              # Taux de réussite de publication (0-100)
-    # Ressources
-    avgTargetDuration: str          # Durée cible moyenne des vidéos (ex: "1m 30s")
-    storageUsed: float              # Espace de stockage réellement utilisé (octets)
+    """Les quatre indicateurs principaux du tableau de bord utilisateur."""
+    linkedinMessagesGenerated: int
+    videosGenerated: int
+    mediaPublished: int
+    mediaScheduled: int

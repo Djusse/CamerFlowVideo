@@ -393,25 +393,35 @@ async def get_dashboard_stats(
     current_user: User = Depends(get_current_active_user)
 ):
     """
-    Calcule les agrégats de données pour la vue d'accueil personnalisée.
+    Calcule les quatre indicateurs globaux de la vue d'accueil personnalisée.
 
-    Toutes les métriques sont scopées à l'utilisateur authentifié via la chaîne
-    ``Project.user_id`` (les publications passent par ``VideoVersion -> Project``).
+    Les vidéos et publications legacy sont agrégées avec les lignes du pipeline
+    afin que les compteurs restent indépendants du mode de création utilisé.
     """
     user_id = current_user.id
 
-    # 1. Vidéos réellement produites (statut READY)
-    videos_count = db.query(VideoVersion).join(Project).filter(
+    # Vidéos legacy prêtes + vidéos du pipeline dont le fichier a été produit.
+    legacy_videos_count = db.query(VideoVersion).join(Project).filter(
         Project.user_id == user_id,
-        VideoVersion.status == VideoStatus.READY
+        VideoVersion.status == VideoStatus.READY,
+    ).count()
+    pipeline_videos_count = db.query(PipelineRow).filter(
+        PipelineRow.user_id == user_id,
+        PipelineRow.type_publication == "video",
+        PipelineRow.video_url.isnot(None),
+        PipelineRow.video_url != "",
+    ).count()
+    videos_count = legacy_videos_count + pipeline_videos_count
+
+    # Un message est considéré comme généré lorsque son texte a été produit.
+    linkedin_messages_count = db.query(PipelineRow).filter(
+        PipelineRow.user_id == user_id,
+        PipelineRow.type_publication == "message_linkedin",
+        PipelineRow.script.isnot(None),
+        PipelineRow.script != "",
     ).count()
 
-    # 2. Scripts générés (toutes versions confondues)
-    scripts_count = db.query(ScriptVersion).join(Project).filter(
-        Project.user_id == user_id
-    ).count()
-
-    # 3. Publications par statut (Publication -> VideoVersion -> Project)
+    # Publications legacy (Publication -> VideoVersion -> Project).
     publications_query = (
         db.query(Publication.status, func.count(Publication.id))
         .join(VideoVersion, Publication.video_version_id == VideoVersion.id)
@@ -419,41 +429,23 @@ async def get_dashboard_stats(
         .filter(Project.user_id == user_id)
         .group_by(Publication.status)
     )
-    status_counts = {
-        status: count for status, count in publications_query.all()
-    }
+    status_counts = {status: count for status, count in publications_query.all()}
+    published_legacy = status_counts.get(PublishStatus.PUBLISHED, 0)
+    scheduled_legacy = status_counts.get(PublishStatus.SCHEDULED, 0)
 
-    publications_published = status_counts.get(PublishStatus.PUBLISHED, 0)
-    publications_failed = status_counts.get(PublishStatus.FAILED, 0)
-    publications_scheduled = status_counts.get(PublishStatus.SCHEDULED, 0)
-
-    # Taux de réussite : on ne considère que les publications terminées
-    # (PUBLISHED + FAILED) afin de ne pas pénaliser les planifications en attente.
-    finished = publications_published + publications_failed
-    success_rate = round((publications_published / finished) * 100, 1) if finished else 0.0
-
-    # 4. Durée cible moyenne des vidéos demandées (à ne pas confondre avec un
-    #    temps de génération : il s'agit du paramètre `duration_target_sec`).
-    avg_duration = db.query(func.avg(GenerationParams.duration_target_sec)).join(Project).filter(
-        Project.user_id == user_id
-    ).scalar() or 0
-
-    minutes = int(avg_duration // 60)
-    seconds = int(avg_duration % 60)
-    avg_duration_str = f"{minutes}m {seconds:02d}s"
-
-    # 5. Stockage réellement occupé (somme des poids de fichiers, en octets)
-    total_size = db.query(func.sum(VideoVersion.file_size)).join(Project).filter(
-        Project.user_id == user_id
-    ).scalar() or 0
+    # Publications du pipeline : une ligne représente une publication média.
+    published_pipeline = db.query(PipelineRow).filter(
+        PipelineRow.user_id == user_id,
+        PipelineRow.status == PipelineStatus.PUBLISHED,
+    ).count()
+    scheduled_pipeline = db.query(PipelineRow).filter(
+        PipelineRow.user_id == user_id,
+        PipelineRow.status == PipelineStatus.SCHEDULED,
+    ).count()
 
     return DashboardStats(
+        linkedinMessagesGenerated=linkedin_messages_count,
         videosGenerated=videos_count,
-        scriptsGenerated=scripts_count,
-        publicationsPublished=publications_published,
-        publicationsFailed=publications_failed,
-        publicationsScheduled=publications_scheduled,
-        successRate=success_rate,
-        avgTargetDuration=avg_duration_str,
-        storageUsed=float(total_size),
+        mediaPublished=published_legacy + published_pipeline,
+        mediaScheduled=scheduled_legacy + scheduled_pipeline,
     )

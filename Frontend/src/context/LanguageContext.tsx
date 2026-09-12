@@ -64,8 +64,14 @@ interface TranslationBundle {
   'dashboard.allProjects': string;
   'dashboard.sections.recentProjects': string;
   'dashboard.sections.statistics': string;
+  'dashboard.metrics.linkedinMessagesGenerated': string;
+  'dashboard.metrics.linkedinMessagesGenerated.desc': string;
   'dashboard.metrics.videosGenerated': string;
   'dashboard.metrics.videosGenerated.desc': string;
+  'dashboard.metrics.mediaPublished': string;
+  'dashboard.metrics.mediaPublished.desc': string;
+  'dashboard.metrics.mediaScheduled': string;
+  'dashboard.metrics.mediaScheduled.desc': string;
   'dashboard.metrics.scriptsGenerated': string;
   'dashboard.metrics.scriptsGenerated.desc': string;
   'dashboard.metrics.avgTargetDuration': string;
@@ -372,8 +378,14 @@ const translations: Record<Language, TranslationBundle> = {
     'dashboard.allProjects': 'Tous les projets',
     'dashboard.sections.recentProjects': 'Projets récents',
     'dashboard.sections.statistics': 'Statistiques',
+    'dashboard.metrics.linkedinMessagesGenerated': 'Messages LinkedIn générés',
+    'dashboard.metrics.linkedinMessagesGenerated.desc': 'Messages créés pour LinkedIn',
     'dashboard.metrics.videosGenerated': 'Vidéos générées',
-    'dashboard.metrics.videosGenerated.desc': 'Vidéos prêtes à publier',
+    'dashboard.metrics.videosGenerated.desc': 'Toutes les vidéos créées, quel que soit le parcours',
+    'dashboard.metrics.mediaPublished': 'Médias publiés',
+    'dashboard.metrics.mediaPublished.desc': 'Vidéos et messages diffusés sur les réseaux',
+    'dashboard.metrics.mediaScheduled': 'Médias programmés',
+    'dashboard.metrics.mediaScheduled.desc': 'Vidéos et messages planifiés pour une diffusion ultérieure',
     'dashboard.metrics.scriptsGenerated': 'Scripts générés',
     'dashboard.metrics.scriptsGenerated.desc': 'Toutes versions confondues',
     'dashboard.metrics.avgTargetDuration': 'Durée cible moyenne',
@@ -667,8 +679,14 @@ const translations: Record<Language, TranslationBundle> = {
     'dashboard.allProjects': 'All Projects',
     'dashboard.sections.recentProjects': 'Recent projects',
     'dashboard.sections.statistics': 'Statistics',
+    'dashboard.metrics.linkedinMessagesGenerated': 'LinkedIn messages generated',
+    'dashboard.metrics.linkedinMessagesGenerated.desc': 'Messages created for LinkedIn',
     'dashboard.metrics.videosGenerated': 'Videos generated',
-    'dashboard.metrics.videosGenerated.desc': 'Videos ready to publish',
+    'dashboard.metrics.videosGenerated.desc': 'All videos created, regardless of the workflow',
+    'dashboard.metrics.mediaPublished': 'Published media',
+    'dashboard.metrics.mediaPublished.desc': 'Videos and messages shared on social networks',
+    'dashboard.metrics.mediaScheduled': 'Scheduled media',
+    'dashboard.metrics.mediaScheduled.desc': 'Videos and messages planned for later publication',
     'dashboard.metrics.scriptsGenerated': 'Scripts generated',
     'dashboard.metrics.scriptsGenerated.desc': 'All versions combined',
     'dashboard.metrics.avgTargetDuration': 'Average target duration',

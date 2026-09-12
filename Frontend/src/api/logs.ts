@@ -64,18 +64,13 @@ export interface LogsResponse {
 }
 
 /**
- * Interface pour les statistiques du dashboard
- * Métriques clés affichées sur le tableau de bord (scopées à l'utilisateur)
+ * Les quatre statistiques principales du tableau de bord utilisateur.
  */
 export interface DashboardStats {
-    videosGenerated: number;         // Vidéos prêtes (statut READY)
-    scriptsGenerated: number;        // Scripts générés (toutes versions)
-    publicationsPublished: number;   // Publications réussies
-    publicationsFailed: number;      // Publications en échec
-    publicationsScheduled: number;   // Publications planifiées
-    successRate: number;             // Taux de réussite de publication (0-100)
-    avgTargetDuration: string;       // Durée cible moyenne (format lisible)
-    storageUsed: number;            // Espace de stockage utilisé (octets)
+    linkedinMessagesGenerated: number;
+    videosGenerated: number;
+    mediaPublished: number;
+    mediaScheduled: number;
 }
 
 // ========================================
