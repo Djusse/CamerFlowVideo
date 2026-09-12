@@ -352,6 +352,7 @@ class GoogleSheetsService:
 
             ready_posts = db.query(SocialPost).join(VideoVersion).filter(
                 and_(
+                    SocialPost.user_id == user_id,
                     SocialPost.status == "pending",
                     SocialPost.scheduled_at <= datetime.utcnow(),
                     VideoVersion.status == VideoStatus.READY

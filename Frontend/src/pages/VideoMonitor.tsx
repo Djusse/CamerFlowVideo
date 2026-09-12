@@ -1,8 +1,10 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { Activity, AlertCircle, CheckCircle2, Clock3, Film, Loader2, RefreshCw, XCircle } from 'lucide-react';
+import { Activity, AlertCircle, CheckCircle2, Clock3, Copy, Film, Loader2, RefreshCw, XCircle } from 'lucide-react';
 import Sidebar from '../components/dashboard/Sidebar';
 import {
     getVideoMonitor,
+    type MonitorContentType,
+    type PublicationStatus,
     type VideoMonitorItem,
     type VideoStatus,
 } from '../api/videos';
@@ -16,12 +18,34 @@ const STATUSES: Array<'ALL' | VideoStatus> = [
     'FAILED',
 ];
 
+const CONTENT_TYPES: Array<'ALL' | MonitorContentType> = ['ALL', 'video', 'message_linkedin'];
+const PUBLICATION_STATUSES: Array<'ALL' | PublicationStatus> = ['ALL', 'NOT_PUBLISHED', 'SCHEDULED', 'PUBLISHED', 'FAILED'];
+
 const statusLabels: Record<VideoStatus, string> = {
     PENDING: 'En attente',
     GENERATING: 'Génération',
     PROCESSING: 'Traitement',
     READY: 'Prête',
     FAILED: 'Échec',
+};
+
+const contentLabels: Record<MonitorContentType, string> = {
+    video: 'Vidéo',
+    message_linkedin: 'Message LinkedIn',
+};
+
+const publicationLabels: Record<PublicationStatus, string> = {
+    NOT_PUBLISHED: 'Non publié',
+    SCHEDULED: 'Planifié',
+    PUBLISHED: 'Publié',
+    FAILED: 'Échec publication',
+};
+
+const publicationClasses: Record<PublicationStatus, string> = {
+    NOT_PUBLISHED: 'bg-gray-100 text-gray-600',
+    SCHEDULED: 'bg-amber-100 text-amber-800',
+    PUBLISHED: 'bg-emerald-100 text-emerald-800',
+    FAILED: 'bg-red-100 text-red-800',
 };
 
 const statusClasses: Record<VideoStatus, string> = {
@@ -50,6 +74,8 @@ export default function VideoMonitor() {
     const [isSidebarCollapsed, setIsSidebarCollapsed] = useState(false);
     const [videos, setVideos] = useState<VideoMonitorItem[]>([]);
     const [statusFilter, setStatusFilter] = useState<'ALL' | VideoStatus>('ALL');
+    const [contentFilter, setContentFilter] = useState<'ALL' | MonitorContentType>('ALL');
+    const [publicationFilter, setPublicationFilter] = useState<'ALL' | PublicationStatus>('ALL');
     const [search, setSearch] = useState('');
     const [loading, setLoading] = useState(true);
     const [error, setError] = useState<string | null>(null);
@@ -126,11 +152,15 @@ export default function VideoMonitor() {
                 video.project_name,
                 video.project_type,
                 video.provider,
+                video.platform,
+                video.message_text,
                 String(video.version),
             ].some((value) => value?.toLowerCase().includes(normalizedSearch));
-            return matchesStatus && matchesSearch;
+            const matchesContent = contentFilter === 'ALL' || video.content_type === contentFilter;
+            const matchesPublication = publicationFilter === 'ALL' || video.publication_status === publicationFilter;
+            return matchesStatus && matchesContent && matchesPublication && matchesSearch;
         });
-    }, [videos, search, statusFilter]);
+    }, [videos, search, statusFilter, contentFilter, publicationFilter]);
 
     const counts = useMemo(() => STATUSES.slice(1).reduce<Record<string, number>>((result, status) => {
         result[status] = videos.filter((video) => video.status === status).length;
@@ -167,11 +197,19 @@ export default function VideoMonitor() {
 
                     <section className="bg-white rounded-2xl border border-gray-100 shadow-sm overflow-hidden">
                         <div className="p-4 border-b border-gray-100 flex flex-col md:flex-row gap-3 md:items-center md:justify-between">
-                            <div className="flex gap-3 flex-1">
-                                <input value={search} onChange={(event) => setSearch(event.target.value)} placeholder="Rechercher un projet, fournisseur..." className="w-full md:max-w-sm px-3 py-2 rounded-lg border border-gray-200 text-sm focus:outline-none focus:ring-2 focus:ring-primary/30" />
+                            <div className="flex gap-3 flex-1 flex-wrap">
+                                <input value={search} onChange={(event) => setSearch(event.target.value)} placeholder="Rechercher un projet, fournisseur, message..." className="w-full md:max-w-sm px-3 py-2 rounded-lg border border-gray-200 text-sm focus:outline-none focus:ring-2 focus:ring-primary/30" />
+                                <select value={contentFilter} onChange={(event) => setContentFilter(event.target.value as 'ALL' | MonitorContentType)} className="px-3 py-2 rounded-lg border border-gray-200 text-sm bg-white">
+                                    <option value="ALL">Tous les contenus</option>
+                                    {CONTENT_TYPES.slice(1).map((type) => <option key={type} value={type}>{contentLabels[type as MonitorContentType]}</option>)}
+                                </select>
                                 <select value={statusFilter} onChange={(event) => setStatusFilter(event.target.value as 'ALL' | VideoStatus)} className="px-3 py-2 rounded-lg border border-gray-200 text-sm bg-white">
                                     <option value="ALL">Tous les statuts</option>
                                     {STATUSES.slice(1).map((status) => <option key={status} value={status}>{statusLabels[status as VideoStatus]}</option>)}
+                                </select>
+                                <select value={publicationFilter} onChange={(event) => setPublicationFilter(event.target.value as 'ALL' | PublicationStatus)} className="px-3 py-2 rounded-lg border border-gray-200 text-sm bg-white">
+                                    <option value="ALL">Toutes les publications</option>
+                                    {PUBLICATION_STATUSES.slice(1).map((status) => <option key={status} value={status}>{publicationLabels[status as PublicationStatus]}</option>)}
                                 </select>
                             </div>
                             <button onClick={() => void loadVideos()} className="inline-flex items-center justify-center gap-2 px-3 py-2 rounded-lg border border-gray-200 text-sm text-gray-700 hover:bg-gray-50">
@@ -183,11 +221,11 @@ export default function VideoMonitor() {
                         {loading ? <div className="p-12 text-center text-gray-500"><Loader2 className="w-6 h-6 animate-spin mx-auto mb-2" />Chargement...</div> : filteredVideos.length === 0 ? <div className="p-12 text-center text-gray-500">Aucune vidéo ne correspond aux filtres.</div> : (
                             <div className="overflow-x-auto">
                                 <table className="w-full text-sm">
-                                    <thead className="bg-gray-50 text-gray-500"><tr><th className="text-left px-5 py-3 font-medium">Projet</th><th className="text-left px-5 py-3 font-medium">Version</th><th className="text-left px-5 py-3 font-medium">Fournisseur</th><th className="text-left px-5 py-3 font-medium">Statut</th><th className="text-left px-5 py-3 font-medium">Dernière activité</th><th className="text-right px-5 py-3 font-medium">Action</th></tr></thead>
+                                    <thead className="bg-gray-50 text-gray-500"><tr><th className="text-left px-5 py-3 font-medium">Contenu</th><th className="text-left px-5 py-3 font-medium">Version</th><th className="text-left px-5 py-3 font-medium">Fournisseur</th><th className="text-left px-5 py-3 font-medium">Traitement</th><th className="text-left px-5 py-3 font-medium">Publication</th><th className="text-left px-5 py-3 font-medium">Dernière activité</th><th className="text-right px-5 py-3 font-medium">Action</th></tr></thead>
                                     <tbody className="divide-y divide-gray-100">
                                         {filteredVideos.map((video) => {
                                             const status = video.status as VideoStatus;
-                                            return <tr key={video.id} className="hover:bg-gray-50/70"><td className="px-5 py-4"><div className="font-semibold text-gray-900">{video.project_name}</div><div className="text-xs text-gray-500">{video.project_type}</div></td><td className="px-5 py-4 text-gray-700">v{video.version}</td><td className="px-5 py-4 text-gray-600">{video.provider || 'Local'}</td><td className="px-5 py-4"><span className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-medium ${statusClasses[status] || 'bg-gray-100 text-gray-700'}`}><StatusIcon status={status} />{statusLabels[status] || status}</span></td><td className="px-5 py-4 text-gray-500">{formatDate(video.updated_at)}</td><td className="px-5 py-4 text-right">{video.status === 'READY' && video.video_url ? <a href={video.video_url} target="_blank" rel="noreferrer" className="text-primary font-medium hover:underline">Voir la vidéo</a> : <span className="text-gray-400">—</span>}</td></tr>;
+                                            return <tr key={video.id} className="hover:bg-gray-50/70"><td className="px-5 py-4"><div className="font-semibold text-gray-900">{video.project_name}</div><div className="text-xs text-gray-500">{contentLabels[video.content_type] || video.publication_type} · {video.platform || video.project_type}</div>{video.message_text && <div className="mt-2 max-w-md whitespace-pre-wrap text-xs text-gray-600 line-clamp-3">{video.message_text}</div>}</td><td className="px-5 py-4 text-gray-700">v{video.version}</td><td className="px-5 py-4 text-gray-600">{video.provider || 'Local'}</td><td className="px-5 py-4"><span className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-medium ${statusClasses[status] || 'bg-gray-100 text-gray-700'}`}><StatusIcon status={status} />{statusLabels[status] || status}</span></td><td className="px-5 py-4"><span className={`inline-flex items-center px-2.5 py-1 rounded-full text-xs font-medium ${publicationClasses[video.publication_status] || publicationClasses.NOT_PUBLISHED}`}>{publicationLabels[video.publication_status] || video.publication_status}</span></td><td className="px-5 py-4 text-gray-500">{formatDate(video.updated_at)}</td><td className="px-5 py-4 text-right space-y-1">{video.publication_status === 'PUBLISHED' && video.published_url ? <a href={video.published_url} target="_blank" rel="noreferrer" className="block text-emerald-700 font-medium hover:underline">Voir la publication</a> : video.status === 'READY' && video.video_url ? <a href={video.video_url} target="_blank" rel="noreferrer" className="block text-primary font-medium hover:underline">Voir la vidéo</a> : null}{video.message_text && <button type="button" onClick={() => void navigator.clipboard?.writeText(video.message_text || '')} className="inline-flex items-center gap-1 text-xs text-gray-500 hover:text-primary"><Copy className="w-3 h-3" /> Copier</button>}{!video.published_url && !video.video_url && !video.message_text && <span className="text-gray-400">—</span>}</td></tr>;
                                         })}
                                     </tbody>
                                 </table>

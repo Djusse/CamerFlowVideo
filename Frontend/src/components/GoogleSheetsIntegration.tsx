@@ -69,6 +69,7 @@ interface GoogleSheetsState {
   autoPublishActive: boolean;          // État de la publication automatique
   autoPublicationMode: AutoPublicationMode;
   autoRealPublicationConfirmed: boolean;
+  autoRealPublicationAcknowledged: boolean;
   batchId: string | null;              // Batch Pipeline V2 en cours
 }
 
@@ -106,6 +107,7 @@ export const GoogleSheetsIntegration: React.FC = () => {
     autoPublishActive: false,
     autoPublicationMode: 'SIMULATION',
     autoRealPublicationConfirmed: false,
+    autoRealPublicationAcknowledged: false,
     batchId: null,
   });
 
@@ -137,26 +139,27 @@ export const GoogleSheetsIntegration: React.FC = () => {
     }
   };
 
-  const handleToggleAutoPublish = async () => {
+  const handleToggleAutoPublish = async (realPublicationConfirmed = false) => {
+    const newStatus = !state.autoPublishActive;
+    const wantsRealPublication = state.autoPublicationMode === 'REAL_ALLOWED';
+    const confirmed = realPublicationConfirmed || state.autoRealPublicationConfirmed;
+
+    if (newStatus && wantsRealPublication && !confirmed) {
+      setState(prev => ({
+        ...prev,
+        autoRealPublicationAcknowledged: false,
+      }));
+      return;
+    }
+
     try {
       setState(prev => ({ ...prev, loading: true }));
-      const newStatus = !state.autoPublishActive;
-      const wantsRealPublication = state.autoPublicationMode === 'REAL_ALLOWED';
-      const confirmed = newStatus && wantsRealPublication
-        ? window.confirm(
-            'Autoriser les publications réelles automatiques ? Le robot publiera sans demander de confirmation au moment prévu.'
-          )
-        : state.autoRealPublicationConfirmed;
-      if (newStatus && wantsRealPublication && !confirmed) {
-        setState(prev => ({ ...prev, loading: false }));
-        return;
-      }
       const config = await googleSheetsApi.setAutoPublishConfig(
         state.spreadsheetId,
         state.rangeName,
         newStatus,
         state.autoPublicationMode,
-        confirmed || state.autoRealPublicationConfirmed,
+        confirmed,
       );
       setState(prev => ({
         ...prev,
@@ -177,6 +180,16 @@ export const GoogleSheetsIntegration: React.FC = () => {
     } finally {
       setState(prev => ({ ...prev, loading: false }));
     }
+  };
+
+  const handleRealPublicationAcknowledgement = async (
+    event: React.FormEvent<HTMLFormElement>
+  ) => {
+    event.preventDefault();
+    if (!state.autoRealPublicationAcknowledged) return;
+
+    await handleToggleAutoPublish(true);
+    setState(prev => ({ ...prev, autoRealPublicationAcknowledged: false }));
   };
 
   const loadGoogleConnections = async () => {
@@ -596,7 +609,7 @@ export const GoogleSheetsIntegration: React.FC = () => {
                     </div>
                     <Button
                       variant={state.autoPublishActive ? 'primary' : 'secondary'}
-                      onClick={handleToggleAutoPublish}
+                      onClick={() => void handleToggleAutoPublish()}
                       disabled={state.loading || !state.spreadsheetId}
                       className={state.autoPublishActive ? 'bg-green-600 hover:bg-green-700 text-white' : ''}
                     >
@@ -619,7 +632,10 @@ export const GoogleSheetsIntegration: React.FC = () => {
                         ...prev,
                         autoPublicationMode: event.target.value as AutoPublicationMode,
                         ...(event.target.value === 'SIMULATION'
-                          ? { autoRealPublicationConfirmed: false }
+                          ? {
+                              autoRealPublicationConfirmed: false,
+                              autoRealPublicationAcknowledged: false,
+                            }
                           : {}),
                       }))}
                       disabled={state.loading || state.autoPublishActive}
@@ -629,8 +645,37 @@ export const GoogleSheetsIntegration: React.FC = () => {
                       <option value="REAL_ALLOWED">Réel — envoi automatique autorisé</option>
                     </select>
                     <p className="mt-2 text-xs text-gray-500">
-                      La simulation est le mode par défaut. En mode réel, une confirmation est demandée lors de l’activation, puis le robot publie sans nouvelle confirmation à chaque horaire.
+                      La simulation est le mode par défaut. En mode réel, une autorisation unique permet au robot de publier à l’échéance, même sans utilisateur connecté, sans nouvelle confirmation à chaque horaire.
                     </p>
+                    {state.autoPublicationMode === 'REAL_ALLOWED' && !state.autoPublishActive && !state.autoRealPublicationConfirmed && (
+                      <form
+                        onSubmit={handleRealPublicationAcknowledgement}
+                        className="mt-3 space-y-3 rounded-lg border border-amber-200 bg-amber-50 p-3"
+                      >
+                        <p className="text-xs leading-5 text-amber-800">
+                          Autorisez une seule fois les publications automatiques réelles. Les contenus planifiés seront envoyés sans intervention supplémentaire.
+                        </p>
+                        <label className="flex items-start gap-2 text-xs text-amber-900">
+                          <input
+                            type="checkbox"
+                            checked={state.autoRealPublicationAcknowledged}
+                            onChange={(event) => setState(prev => ({
+                              ...prev,
+                              autoRealPublicationAcknowledged: event.target.checked,
+                            }))}
+                            className="mt-0.5"
+                          />
+                          <span>Je comprends que l’automatisation publiera sans confirmation à chaque échéance.</span>
+                        </label>
+                        <Button
+                          type="submit"
+                          disabled={!state.autoRealPublicationAcknowledged || state.loading}
+                          className="bg-amber-600 hover:bg-amber-700 text-white"
+                        >
+                          Autoriser et activer
+                        </Button>
+                      </form>
+                    )}
                   </div>
                 </div>
 

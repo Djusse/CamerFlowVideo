@@ -20,7 +20,7 @@
  */
 
 import Sidebar from '../components/dashboard/Sidebar';
-import { useState, useEffect, useCallback } from 'react';
+import { useState, useEffect, useCallback, type FormEvent } from 'react';
 import { Shield, Bell, ChevronDown, User, Zap, Loader2, X, Edit2, Check, XCircle, Monitor, AlertCircle } from 'lucide-react';
 import Button from '../components/Button';
 import { useTranslation, type Language } from '../context/LanguageContext';
@@ -72,6 +72,8 @@ const Settings = () => {
     const [publicationMode, setPublicationMode] = useState<PublicationMode>('SIMULATION');
     const [isPublicationModeSaving, setIsPublicationModeSaving] = useState(false);
     const [publicationModeMessage, setPublicationModeMessage] = useState('');
+    const [isRealPublicationFormOpen, setIsRealPublicationFormOpen] = useState(false);
+    const [realPublicationAcknowledged, setRealPublicationAcknowledged] = useState(false);
 
     /**
      * Charge la qualité vidéo préférée de l'utilisateur depuis le backend.
@@ -124,10 +126,15 @@ const Settings = () => {
 
     const handlePublicationModeChange = async (mode: PublicationMode) => {
         if (mode === publicationMode || isPublicationModeSaving) return;
-        if (mode === 'REAL_ALLOWED' && !window.confirm(
-            'Autoriser les publications réelles ? Chaque envoi réel demandera encore une confirmation.'
-        )) return;
+        if (mode === 'REAL_ALLOWED') {
+            setRealPublicationAcknowledged(false);
+            setIsRealPublicationFormOpen(true);
+            return;
+        }
+        await savePublicationMode(mode);
+    };
 
+    const savePublicationMode = async (mode: PublicationMode) => {
         setIsPublicationModeSaving(true);
         setPublicationModeMessage('');
         try {
@@ -136,7 +143,7 @@ const Settings = () => {
             setPublicationModeMessage(
                 mode === 'SIMULATION'
                     ? '✅ Le mode simulation est actif par défaut.'
-                    : '⚠️ Les publications réelles sont autorisées, mais une confirmation restera obligatoire.'
+                    : '✅ Publication automatique réelle autorisée. Les contenus planifiés seront publiés sans présence ni confirmation supplémentaire.'
             );
         } catch (error) {
             console.error('Erreur lors de la mise à jour du mode de publication:', error);
@@ -145,6 +152,17 @@ const Settings = () => {
             setIsPublicationModeSaving(false);
             setTimeout(() => setPublicationModeMessage(''), 5000);
         }
+    };
+
+    const handleRealPublicationFormSubmit = async (
+        event: FormEvent<HTMLFormElement>
+    ) => {
+        event.preventDefault();
+
+        if (!realPublicationAcknowledged) return;
+
+        setIsRealPublicationFormOpen(false);
+        await savePublicationMode('REAL_ALLOWED');
     };
 
     /**
@@ -309,7 +327,7 @@ const Settings = () => {
                 className={`flex-1 p-4 sm:p-8 overflow-y-auto h-screen transition-all duration-300 ease-in-out ${isSidebarCollapsed ? 'ml-16 sm:ml-20' : 'ml-64'
                     }`}
             >
-                <div className="max-w-7xl mx-auto">
+                <div className="w-full max-w-3xl mx-auto">
 
                     {/* Header */}
                     <div className="flex items-center justify-between mb-8">
@@ -323,14 +341,14 @@ const Settings = () => {
                         </div>
                     </div>
 
-                    {/* Grille en deux colonnes */}
-                    <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
+                    {/* Sections affichées dans l'ordre fonctionnel : profil, préférences,
+                        qualité, publication, puis services API. */}
+                    <div className="grid grid-cols-1 gap-6">
 
-                        {/* Colonne de gauche - 2/3 */}
-                        <div className="lg:col-span-2 space-y-6">
+                        <div className="contents">
 
                             {/* Section Profil */}
-                            <div className="bg-white  rounded-xl border border-gray-200  shadow-sm">
+                            <div className="order-1 bg-white rounded-xl border border-gray-200 shadow-sm">
                                 <div className="p-6 border-b border-gray-100 ">
                                     <div className="flex items-center gap-3">
                                         <div className="w-10 h-10 bg-blue-100  rounded-lg flex items-center justify-center">
@@ -428,7 +446,7 @@ const Settings = () => {
 
 
                             {/* Section API */}
-                            <div className="bg-white  rounded-xl border border-gray-200  shadow-sm">
+                            <div className="order-5 bg-white rounded-xl border border-gray-200 shadow-sm">
                                 <div className="p-6 border-b border-gray-100 ">
                                     <div className="flex items-center gap-3">
                                         <div className="w-10 h-10 bg-green-100  rounded-lg flex items-center justify-center">
@@ -603,7 +621,7 @@ const Settings = () => {
 
 
                             {/* Section Qualité vidéo */}
-                            <div className="bg-white  rounded-xl border border-gray-200  shadow-sm">
+                            <div className="order-3 bg-white rounded-xl border border-gray-200 shadow-sm">
                                 <div className="p-6 border-b border-gray-100 ">
                                     <div className="flex items-center gap-3">
                                         <div className="w-10 h-10 bg-purple-100  rounded-lg flex items-center justify-center">
@@ -700,7 +718,7 @@ const Settings = () => {
                             </div>
 
                             {/* Section Mode de publication sociale */}
-                            <div className="bg-white rounded-xl border border-gray-200 shadow-sm">
+                            <div className="order-4 bg-white rounded-xl border border-gray-200 shadow-sm">
                                 <div className="p-6 border-b border-gray-100">
                                     <div className="flex items-center gap-3">
                                         <div className="w-10 h-10 bg-amber-100 rounded-lg flex items-center justify-center">
@@ -715,7 +733,7 @@ const Settings = () => {
                                 <div className="p-6 space-y-3">
                                     {([
                                         ['SIMULATION', 'Simulation', 'Valide le workflow sans contacter les réseaux sociaux.'],
-                                        ['REAL_ALLOWED', 'Publication réelle autorisée', 'Permet une publication réelle après confirmation explicite.'],
+                                        ['REAL_ALLOWED', 'Autorisation de publication automatique réelle', 'Autorise une seule fois la publication automatique des contenus planifiés à leur échéance.'],
                                     ] as const).map(([mode, label, description]) => (
                                         <button
                                             key={mode}
@@ -741,22 +759,65 @@ const Settings = () => {
                                             {publicationModeMessage}
                                         </div>
                                     )}
+                                    {isRealPublicationFormOpen && (
+                                        <form
+                                            onSubmit={handleRealPublicationFormSubmit}
+                                            className="space-y-3 rounded-lg border border-amber-200 bg-amber-50 p-4"
+                                        >
+                                            <div>
+                                                <h3 className="text-sm font-semibold text-amber-900">
+                                                    Autoriser la publication automatique réelle
+                                                </h3>
+                                                <p className="mt-1 text-xs leading-5 text-amber-800">
+                                                    Cette autorisation est donnée une seule fois pour l’automatisation. Le robot publiera les contenus planifiés à leur échéance, même si vous n’êtes pas connecté, sans demander une confirmation pour chaque vidéo ou message.
+                                                </p>
+                                            </div>
+                                            <label className="flex items-start gap-2 text-xs text-amber-900">
+                                                <input
+                                                    type="checkbox"
+                                                    checked={realPublicationAcknowledged}
+                                                    onChange={(event) => setRealPublicationAcknowledged(event.target.checked)}
+                                                    className="mt-0.5"
+                                                />
+                                                <span>
+                                                    Je comprends que les publications automatiques autorisées seront envoyées sans intervention supplémentaire.
+                                                </span>
+                                            </label>
+                                            <div className="flex gap-2">
+                                                <button
+                                                    type="submit"
+                                                    disabled={!realPublicationAcknowledged || isPublicationModeSaving}
+                                                    className="rounded-lg bg-amber-600 px-3 py-2 text-xs font-medium text-white disabled:cursor-not-allowed disabled:opacity-50"
+                                                >
+                                                    Autoriser l’automatisation
+                                                </button>
+                                                <button
+                                                    type="button"
+                                                    onClick={() => setIsRealPublicationFormOpen(false)}
+                                                    className="rounded-lg border border-gray-300 bg-white px-3 py-2 text-xs text-gray-700"
+                                                >
+                                                    Annuler
+                                                </button>
+                                            </div>
+                                        </form>
+                                    )}
                                     <div className="flex items-start gap-2 text-xs text-amber-700 bg-amber-50 p-3 rounded-md">
                                         <AlertCircle className="w-4 h-4 flex-shrink-0 mt-0.5" />
-                                        <span>Le mode réel ne publie jamais automatiquement : chaque envoi réel demande une confirmation dans l'écran de publication.</span>
+                                        <span>
+                                            L’autorisation donnée ici permet à l’automatisation de publier les contenus planifiés à leur échéance, même sans utilisateur connecté. Les publications lancées manuellement peuvent encore demander une confirmation dans l’écran de publication.
+                                        </span>
                                     </div>
                                 </div>
                             </div>
 
 
 
-                        </div>{/* fin colonne gauche lg:col-span-2 */}
+                        </div>
 
-                        {/* Colonne de droite - 1/3 */}
-                        <div className="space-y-6">
+                        <div className="contents">
 
                             {/* Section Préférences */}
-                            <div className="bg-white  rounded-xl border border-gray-200  shadow-sm">
+                            <div className="order-2 bg-white rounded-xl border border-gray-200 shadow-sm">
                                 <div className="p-6 border-b border-gray-100 ">
                                     <div className="flex items-center gap-3">
                                         <div className="w-10 h-10 bg-orange-100  rounded-lg flex items-center justify-center">

@@ -63,6 +63,31 @@ def _project_video_context(
     return project.id, project.name, project_type, duration, output_format
 
 
+def _publication_fields(publications) -> tuple[str, Optional[str]]:
+    """Retourne l'état social le plus significatif et son URL éventuelle."""
+    if not publications:
+        return "NOT_PUBLISHED", None
+
+    statuses = {
+        publication.status.value if hasattr(publication.status, "value") else str(publication.status)
+        for publication in publications
+    }
+    if "PUBLISHED" in statuses:
+        status = "PUBLISHED"
+    elif "SCHEDULED" in statuses:
+        status = "SCHEDULED"
+    elif "FAILED" in statuses:
+        status = "FAILED"
+    else:
+        status = "NOT_PUBLISHED"
+
+    published_url = next(
+        (publication.external_id for publication in publications if publication.external_id),
+        None,
+    )
+    return status, published_url
+
+
 def _video_monitor_item(
     video: VideoVersion,
     project: Project,
@@ -72,6 +97,7 @@ def _video_monitor_item(
         project, params
     )
     created_at = video.created_at
+    publication_status, published_url = _publication_fields(video.publications)
     return VideoMonitorItem(
         id=video.id,
         source="video_version",
@@ -81,6 +107,10 @@ def _video_monitor_item(
         project_type=project_type,
         version=video.version,
         status=video.status.value if hasattr(video.status, "value") else str(video.status),
+        content_type="video",
+        publication_type="video",
+        publication_status=publication_status,
+        published_url=published_url,
         video_url=video.video_url,
         job_id=video.job_id,
         provider=video.provider,
@@ -117,13 +147,20 @@ def _pipeline_monitor_item(
     project: Optional[Project],
     params: Optional[GenerationParams],
 ) -> VideoMonitorItem:
-    fallback_name = row.id_video or f"Vidéo Pipeline {row.row_number}"
+    is_message = row.type_publication == "message_linkedin"
+    fallback_name = row.id_video or f"Publication Pipeline {row.row_number}"
     project_id, project_name, project_type, duration, output_format = _project_video_context(
         project, params, fallback_name=fallback_name
     )
     created_at = row.created_at or row.updated_at or datetime.utcnow()
     updated_at = row.updated_at or created_at
     pipeline_status = row.status.value if hasattr(row.status, "value") else str(row.status)
+    publication_status = (
+        "PUBLISHED" if pipeline_status == "PUBLISHED"
+        else "FAILED" if pipeline_status == "FAILED"
+        else "SCHEDULED" if pipeline_status == "SCHEDULED"
+        else "NOT_PUBLISHED"
+    )
     return VideoMonitorItem(
         id=row.id,
         source="pipeline_row",
@@ -133,6 +170,12 @@ def _pipeline_monitor_item(
         project_type=project_type,
         version=1,
         status=_pipeline_monitor_status(row.status),
+        content_type="message_linkedin" if is_message else "video",
+        publication_type=row.type_publication,
+        platform=row.plateforme_cible,
+        message_text=row.script if is_message else None,
+        publication_status=publication_status,
+        published_url=row.published_url,
         video_url=row.video_url,
         job_id=row.id,
         provider="Pipeline V2",
@@ -164,7 +207,6 @@ def _video_snapshot(db: Session, user_id: str) -> list[dict]:
             .outerjoin(Project, PipelineRow.project_id == Project.id)
             .outerjoin(GenerationParams, Project.id == GenerationParams.project_id)
             .filter(PipelineRow.user_id == user_id)
-            .filter(PipelineRow.type_publication != "message_linkedin")
             .all()
         )
     ]

@@ -1,20 +1,20 @@
 /**
  * API Videos - Gestion complète des vidéos et génération IA
- * 
+ *
  * Ce fichier gère toutes les opérations liées aux vidéos :
  * 1. Génération de vidéos via le Pipeline V2 (VideoComposer local)
  * 2. Suivi du statut de traitement en temps réel
  * 3. Gestion des versions et historique de vidéos
  * 4. Duplication et suppression de versions
  * 5. Intégration avec les fournisseurs d'IA
- * 
+ *
  * Fonctionnalités principales :
  * - Génération asynchrone avec multiples providers
  * - Monitoring du workflow de traitement
  * - Rendu local via le VideoComposer (MoviePy)
  * - Gestion des métadonnées vidéo (durée, qualité, format)
  * - Historique complet des vidéos générées
- * 
+ *
  * @author CamerFlowVideo Team
  * @version 1.0.0
  */
@@ -26,6 +26,8 @@ import api from './axios';
 // ========================================
 
 export type VideoStatus = 'PENDING' | 'GENERATING' | 'PROCESSING' | 'READY' | 'FAILED';
+export type MonitorContentType = 'video' | 'message_linkedin';
+export type PublicationStatus = 'NOT_PUBLISHED' | 'SCHEDULED' | 'PUBLISHED' | 'FAILED';
 
 export interface VideoMonitorItem {
     id: number | string;
@@ -36,6 +38,12 @@ export interface VideoMonitorItem {
     project_type: string;
     version: number;
     status: VideoStatus;
+    content_type: MonitorContentType;
+    publication_type: string;
+    platform?: string | null;
+    message_text?: string | null;
+    publication_status: PublicationStatus;
+    published_url?: string | null;
     video_url?: string | null;
     job_id?: string | null;
     provider?: string | null;

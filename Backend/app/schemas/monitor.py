@@ -31,11 +31,11 @@ class LogsResponse(BaseModel):
     total: int
 
 class VideoMonitorItem(BaseModel):
-    """Vidéo visible dans le moniteur global de l'utilisateur.
+    """Élément de contenu visible dans le moniteur global de l'utilisateur.
 
-    ``id`` accepte un entier (VideoVersion legacy) ou un UUID (PipelineRow).
-    ``source`` permet au frontend et aux futurs traitements de distinguer les
-    deux systèmes sans perdre les lignes Pipeline V2.
+    Un élément peut être une vidéo ou un message LinkedIn issu du Pipeline V2.
+    ``status`` décrit le traitement et ``publication_status`` décrit la
+    diffusion sociale, afin d'afficher simultanément « prête » et « publiée ».
     """
     id: int | str
     source: str = "video_version"
@@ -45,6 +45,12 @@ class VideoMonitorItem(BaseModel):
     project_type: str
     version: int
     status: str
+    content_type: str = "video"
+    publication_type: str = "video"
+    platform: Optional[str] = None
+    message_text: Optional[str] = None
+    publication_status: str = "NOT_PUBLISHED"
+    published_url: Optional[str] = None
     video_url: Optional[str] = None
     job_id: Optional[str] = None
     provider: Optional[str] = None
