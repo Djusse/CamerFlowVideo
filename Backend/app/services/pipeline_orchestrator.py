@@ -389,6 +389,189 @@ class PipelineOrchestrator:
     # Public API
     # ------------------------------------------------------------------
 
+    async def prepare_batch(
+        self,
+        file_bytes: bytes,
+        filename: str,
+        user_id: str,
+        db: "Session",
+        script_version_id: Optional[str] = None,
+    ) -> str:
+        """Crée un batch en revue et génère uniquement les contenus textuels."""
+        result = self._excel_importer.parse(file_bytes, filename)
+        if result.errors or not result.valid_rows:
+            raise ValueError(f"Erreurs lors de l'import du fichier Excel : {result.errors or ['Aucune ligne valide']}")
+
+        batch = PipelineBatch(
+            id=str(uuid.uuid4()), user_id=user_id, filename=filename,
+            total_rows=len(result.valid_rows), status="REVIEW_PENDING",
+        )
+        db.add(batch)
+        db.flush()
+        for excel_row in result.valid_rows:
+            if script_version_id:
+                excel_row.script_version_id = script_version_id
+            db.add(PipelineRow(
+                id=str(uuid.uuid4()), batch_id=batch.id, user_id=user_id,
+                project_id=excel_row.project_id, row_number=excel_row.row_number,
+                id_video=excel_row.id_video, type_publication=excel_row.type_publication,
+                plateforme_cible=excel_row.plateforme_cible,
+                status=PipelineStatus.GENERATING, current_step="review_generation",
+                date_publication=excel_row.date_publication,
+                excel_snapshot=serialize_excel_row(excel_row), log_data={"steps": []},
+            ))
+        db.commit()
+
+        # Le batch est retourné immédiatement afin que l'interface puisse afficher
+        # une progression réelle pendant la génération des contenus de revue.
+        asyncio.create_task(self._prepare_review_batch(batch.id))
+        return batch.id
+
+    async def _prepare_review_batch(self, batch_id: str) -> None:
+        """Génère les contenus de revue en arrière-plan avec une session isolée."""
+        from app.core.db import SessionLocal
+
+        async_db = SessionLocal()
+        try:
+            batch = async_db.query(PipelineBatch).filter(PipelineBatch.id == batch_id).first()
+            if not batch or batch.status == "CANCELLED":
+                return
+            rows = async_db.query(PipelineRow).filter(PipelineRow.batch_id == batch_id).all()
+            semaphore = asyncio.Semaphore(settings.PIPELINE_MAX_CONCURRENCY)
+            await asyncio.gather(*[
+                self._prepare_review_row(row, batch_id, async_db, semaphore)
+                for row in rows
+            ])
+            batch = async_db.query(PipelineBatch).filter(PipelineBatch.id == batch_id).first()
+            if batch and batch.status != "CANCELLED":
+                failed = async_db.query(PipelineRow).filter(
+                    PipelineRow.batch_id == batch_id, PipelineRow.status == PipelineStatus.FAILED
+                ).count()
+                batch.status = "FAILED" if failed == len(rows) else "REVIEW_PENDING"
+                async_db.commit()
+        except asyncio.CancelledError:
+            logger.info("Préparation de revue annulée pour batch_id=%s", batch_id)
+            raise
+        except Exception:
+            logger.exception("Préparation du batch de revue échouée: %s", batch_id)
+        finally:
+            async_db.close()
+
+    async def _prepare_review_row(self, pipeline_row: PipelineRow, batch_id: str, db: "Session", semaphore: asyncio.Semaphore) -> None:
+        """Génère le texte de revue sans aucun effet vidéo/social."""
+        from app.services.excel_importer import deserialize_excel_row
+        async with semaphore:
+            try:
+                batch = db.query(PipelineBatch).filter(PipelineBatch.id == batch_id).first()
+                if not batch or batch.status == "CANCELLED":
+                    return
+                excel_row = deserialize_excel_row(pipeline_row.excel_snapshot or {})
+                prompt = self._routing_engine.route(excel_row, db)
+                generation = await self._ai_service.generate(prompt, excel_row.type_publication)
+                if excel_row.type_publication == "message_linkedin":
+                    content = (generation.message_linkedin or "").strip()
+                    if not content:
+                        raise ValueError("Le message LinkedIn généré est vide")
+                    pipeline_row.script = content
+                else:
+                    content, scenes = normalize_generated_script(generation.script or "", excel_row.nom_produit or "Vidéo")
+                    if not content:
+                        raise ValueError("Le script vidéo généré est vide")
+                    pipeline_row.script = content
+                    caption = (generation.legende or "").strip() or await self._generate_legende_fallback(content)
+                    pipeline_row.caption = caption
+                pipeline_row.status = PipelineStatus.REVIEW_PENDING
+                pipeline_row.current_step = "review_pending"
+                pipeline_row.log_data = {"steps": [{"step": "REVIEW_GENERATION", "status": "ok", "timestamp": datetime.utcnow().isoformat()}]}
+                db.commit()
+            except Exception as exc:
+                logger.exception("Préparation de revue échouée pour row_id=%s", pipeline_row.id)
+                pipeline_row.status = PipelineStatus.FAILED
+                pipeline_row.current_step = "review_generation"
+                pipeline_row.error_message = str(exc)
+                db.commit()
+
+    async def confirm_batch(self, batch_id: str, user_id: str, db: "Session") -> None:
+        """Déverrouille un batch et démarre la production en arrière-plan."""
+        batch = db.query(PipelineBatch).filter(PipelineBatch.id == batch_id, PipelineBatch.user_id == user_id).first()
+        if not batch:
+            raise ValueError("Batch introuvable")
+        rows = db.query(PipelineRow).filter(PipelineRow.batch_id == batch_id).order_by(PipelineRow.row_number).all()
+        if not rows or any(row.status != PipelineStatus.REVIEWED for row in rows):
+            raise ValueError("Tous les scripts et messages doivent être validés avant le lancement")
+        for row in rows:
+            row.status = PipelineStatus.SCHEDULED if is_future_publication(row.date_publication) else PipelineStatus.PENDING
+            row.current_step = "scheduled" if row.status == PipelineStatus.SCHEDULED else "pending"
+        batch.status = "READY"
+        db.commit()
+
+        # Ne pas bloquer la requête HTTP pendant la génération vidéo/publication.
+        if any(row.status == PipelineStatus.PENDING for row in rows):
+            asyncio.create_task(self._run_confirmed_batch(batch_id))
+
+    async def _run_confirmed_batch(self, batch_id: str) -> None:
+        """Exécute la production immédiate dans une session indépendante."""
+        from app.core.db import SessionLocal
+        from app.services.excel_importer import deserialize_excel_row
+
+        async_db = SessionLocal()
+        try:
+            rows = async_db.query(PipelineRow).filter(
+                PipelineRow.batch_id == batch_id,
+                PipelineRow.status == PipelineStatus.PENDING,
+            ).order_by(PipelineRow.row_number).all()
+            semaphore = asyncio.Semaphore(settings.PIPELINE_MAX_CONCURRENCY)
+            await asyncio.gather(*[
+                self._process_row(
+                    deserialize_excel_row(row.excel_snapshot or {}),
+                    batch_id,
+                    async_db,
+                    semaphore,
+                )
+                for row in rows
+            ])
+            self._finalize_batch(async_db, batch_id, len(
+                async_db.query(PipelineRow).filter(PipelineRow.batch_id == batch_id).all()
+            ))
+        except Exception:
+            logger.exception("Production du batch confirmé échouée: %s", batch_id)
+        finally:
+            async_db.close()
+
+    async def update_review_content(self, row_id: str, user_id: str, content: str, db: "Session") -> PipelineRow:
+        row = db.query(PipelineRow).filter(PipelineRow.id == row_id, PipelineRow.user_id == user_id).first()
+        if not row:
+            raise ValueError("Ligne introuvable")
+        if not content.strip():
+            raise ValueError("Le contenu ne peut pas être vide")
+        row.script = content.strip()
+        row.status = PipelineStatus.REVIEW_PENDING
+        row.current_step = "review_pending"
+        row.reviewed_by = None
+        row.reviewed_at = None
+        db.commit()
+        return row
+
+    def validate_review_row(self, row_id: str, user_id: str, db: "Session") -> PipelineRow:
+        row = db.query(PipelineRow).filter(PipelineRow.id == row_id, PipelineRow.user_id == user_id).first()
+        if not row:
+            raise ValueError("Ligne introuvable")
+        previous_pending = db.query(PipelineRow).filter(
+            PipelineRow.batch_id == row.batch_id,
+            PipelineRow.row_number < row.row_number,
+            PipelineRow.status != PipelineStatus.REVIEWED,
+        ).first()
+        if previous_pending:
+            raise ValueError("Validez d'abord le contenu précédent dans l'ordre")
+        if not (row.script or "").strip():
+            raise ValueError("Le contenu est vide")
+        row.status = PipelineStatus.REVIEWED
+        row.current_step = "reviewed"
+        row.reviewed_by = user_id
+        row.reviewed_at = datetime.utcnow()
+        db.commit()
+        return row
+
     async def run_batch(
         self,
         file_bytes: bytes,
@@ -1066,6 +1249,12 @@ class PipelineOrchestrator:
 
         script_version = None
         script = ""
+        # Le contenu présent ici provient de la revue humaine pour les nouveaux
+        # batches. Le statut a déjà été basculé en ROUTING ci-dessus, il ne faut
+        # donc pas dépendre de ce statut pour retrouver le script validé.
+        # Les anciens batches sans script continuent leur résolution historique.
+        if pipeline_row and pipeline_row.script:
+            script = extract_narration_text(pipeline_row.script)
         legende = ""
         # Hashtags validés à concaténer à la légende finale (jamais confondus
         # avec le CTA, qui n'est jamais publié comme légende).
@@ -1077,7 +1266,9 @@ class PipelineOrchestrator:
             requested_version_id or None,
         )
 
-        if pipeline_row and pipeline_row.project_id:
+        if script:
+            pass
+        elif pipeline_row and pipeline_row.project_id:
             if requested_version_id:
                 script_version = db.query(ScriptVersion).filter(
                     ScriptVersion.id == requested_version_id,
@@ -1474,6 +1665,18 @@ class PipelineOrchestrator:
         logger.info(
             "_run_video_pipeline : vidéo composée — url=%r", video_url
         )
+
+        # Le Pipeline V2 persistait historiquement uniquement l'URL sur
+        # PipelineRow. La page de publication et les publishers sociaux
+        # utilisent toutefois VideoVersion : matérialiser la liaison dès que
+        # le rendu est disponible, de façon idempotente.
+        if pipeline_row is not None:
+            from app.services.publication_draft import ensure_pipeline_video_version
+
+            pipeline_row.video_url = video_url
+            ensure_pipeline_video_version(db, pipeline_row)
+            db.commit()
+
         # Sync projet → VIDEO_READY (vidéo prête, pas encore publiée)
         _sync_project_status(WorkflowStatus.VIDEO_READY)
 
@@ -1636,35 +1839,47 @@ class PipelineOrchestrator:
         )
 
         # ------------------------------------------------------------------
-        # Étape 2 — GENERATING
+        # Étape 2 — CONTENT RETRIEVAL / GENERATING
         # ------------------------------------------------------------------
-        self._update_status(db, row_id, PipelineStatus.GENERATING, "generating")
+        self._update_status(db, row_id, PipelineStatus.GENERATING, "content_retrieval")
         logger.info(
-            "_run_linkedin_pipeline : GENERATING — batch_id=%s row_id=%s",
+            "_run_linkedin_pipeline : CONTENT RETRIEVAL — batch_id=%s row_id=%s",
             batch_id, row_id,
         )
 
-        generation = await self._ai_service.generate(prompt, "message_linkedin")
-        message_linkedin: str = generation.message_linkedin or ""
         pipeline_row: Optional[PipelineRow] = db.query(PipelineRow).filter(
             PipelineRow.id == row_id
         ).first()
-        if pipeline_row is not None:
-            # Le champ script est le champ de contenu générique de PipelineRow.
-            # Pour un message LinkedIn, il conserve le texte publié afin de le
-            # rendre consultable depuis le monitor et l'historique.
-            pipeline_row.script = message_linkedin
-            db.commit()
-        _log_step("GENERATING", {
-            "status": "ok",
-            "provider": generation.provider_used,
-            "message_length": len(message_linkedin),
-        })
-        logger.info(
-            "_run_linkedin_pipeline : message généré via '%s' — %d caractères",
-            generation.provider_used,
-            len(message_linkedin),
-        )
+        reviewed_content = (pipeline_row.script if pipeline_row else "") or ""
+        if reviewed_content.strip():
+            # Le contenu généré puis validé/modifié pendant la revue est la
+            # seule source autorisée au moment de la publication. Il ne faut
+            # surtout pas régénérer le message LinkedIn ici.
+            message_linkedin = reviewed_content.strip()
+            _log_step("CONTENT_RETRIEVAL", {
+                "status": "ok",
+                "source": "human_review",
+                "message_length": len(message_linkedin),
+            })
+        else:
+            # Compatibilité avec les anciens lots créés avant la revue humaine.
+            generation = await self._ai_service.generate(prompt, "message_linkedin")
+            message_linkedin = (generation.message_linkedin or "").strip()
+            if not message_linkedin:
+                raise ValueError("Le message LinkedIn généré est vide")
+            if pipeline_row is not None:
+                pipeline_row.script = message_linkedin
+                db.commit()
+            _log_step("GENERATING", {
+                "status": "ok",
+                "provider": generation.provider_used,
+                "message_length": len(message_linkedin),
+            })
+            logger.info(
+                "_run_linkedin_pipeline : message généré via '%s' — %d caractères",
+                generation.provider_used,
+                len(message_linkedin),
+            )
 
         # ------------------------------------------------------------------
         # Étape 3 — PUBLISHING

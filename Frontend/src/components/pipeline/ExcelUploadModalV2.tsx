@@ -11,7 +11,7 @@
 
 import { useState, useRef } from 'react';
 import { X, Upload, FileSpreadsheet, Loader2, AlertCircle } from 'lucide-react';
-import { runPipeline, validateExcel, type ExcelValidationResponse } from '../../api/pipeline';
+import { preparePipeline, validateExcel, type ExcelValidationResponse } from '../../api/pipeline';
 import ExcelValidationPreview from './ExcelValidationPreview';
 
 const getApiError = (error: unknown, fallback: string): string => {
@@ -22,6 +22,8 @@ const getApiError = (error: unknown, fallback: string): string => {
   return error instanceof Error ? error.message : fallback;
 };
 import PipelineMonitor from './PipelineMonitor';
+import PipelineReview from './PipelineReview';
+import PipelinePreparationModal from './PipelinePreparationModal';
 import VideoPlayer from './VideoPlayer';
 
 interface ExcelUploadModalV2Props {
@@ -32,6 +34,8 @@ interface ExcelUploadModalV2Props {
 export default function ExcelUploadModalV2({ isOpen, onClose }: ExcelUploadModalV2Props) {
   const [file, setFile] = useState<File | null>(null);
   const [batchId, setBatchId] = useState<string | null>(null);
+  const [batchConfirmed, setBatchConfirmed] = useState(false);
+  const [preparing, setPreparing] = useState(false);
   const [loading, setLoading] = useState(false);
   const [validating, setValidating] = useState(false);
   const [validationResult, setValidationResult] = useState<ExcelValidationResponse | null>(null);
@@ -49,6 +53,7 @@ export default function ExcelUploadModalV2({ isOpen, onClose }: ExcelUploadModal
     setFile(f);
     setError(null);
     setBatchId(null);
+    setBatchConfirmed(false);
     setValidationResult(null);
     if (f) {
       setValidating(true);
@@ -64,8 +69,10 @@ export default function ExcelUploadModalV2({ isOpen, onClose }: ExcelUploadModal
     setLoading(true);
     setError(null);
     try {
-      const data = await runPipeline(file);
+      const data = await preparePipeline(file);
       setBatchId(data.batch_id);
+      setBatchConfirmed(false);
+      setPreparing(true);
     } catch (e: unknown) {
       setError(getApiError(e, 'Erreur lors du lancement du pipeline.'));
     } finally {
@@ -74,8 +81,10 @@ export default function ExcelUploadModalV2({ isOpen, onClose }: ExcelUploadModal
   };
 
   const handleClose = () => {
+    if (preparing) return;
     setFile(null);
     setBatchId(null);
+    setBatchConfirmed(false);
     setError(null);
     setValidationResult(null);
     setValidating(false);
@@ -206,15 +215,36 @@ export default function ExcelUploadModalV2({ isOpen, onClose }: ExcelUploadModal
               </button>}
             </>
           ) : (
-            <PipelineMonitor
-              batchId={batchId}
-              onVideoView={(rowId, idVideo, platFormeCible) =>
-                setViewingRow({ rowId, idVideo, platFormeCible })
-              }
-            />
+            !batchConfirmed && !preparing ? (
+              <PipelineReview
+                batchId={batchId}
+                onConfirmed={() => setBatchConfirmed(true)}
+              />
+            ) : (
+              <PipelineMonitor
+                batchId={batchId}
+                onVideoView={(rowId, idVideo, platFormeCible) =>
+                  setViewingRow({ rowId, idVideo, platFormeCible })
+                }
+              />
+            )
           )}
         </div>
       </div>
+      {preparing && batchId && (
+        <PipelinePreparationModal
+          batchId={batchId}
+          onCompleted={() => setPreparing(false)}
+          onCancelled={() => {
+            setPreparing(false);
+            setFile(null);
+            setBatchId(null);
+            setBatchConfirmed(false);
+            setValidationResult(null);
+            setError(null);
+          }}
+        />
+      )}
       {viewingRow && (
         <VideoPlayer
           rowId={viewingRow.rowId}

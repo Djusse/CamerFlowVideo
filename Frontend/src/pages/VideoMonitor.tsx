@@ -72,6 +72,7 @@ function formatDate(value: string) {
 
 export default function VideoMonitor() {
     const [isSidebarCollapsed, setIsSidebarCollapsed] = useState(false);
+    const [launchSuccess, setLaunchSuccess] = useState<{ batchId: string } | null>(null);
     const [videos, setVideos] = useState<VideoMonitorItem[]>([]);
     const [statusFilter, setStatusFilter] = useState<'ALL' | VideoStatus>('ALL');
     const [contentFilter, setContentFilter] = useState<'ALL' | MonitorContentType>('ALL');
@@ -81,6 +82,17 @@ export default function VideoMonitor() {
     const [error, setError] = useState<string | null>(null);
     const [streamConnected, setStreamConnected] = useState(false);
 
+    useEffect(() => {
+        const stored = sessionStorage.getItem('pipelineLaunchSuccess');
+        if (!stored) return;
+        try {
+            const value = JSON.parse(stored) as { batchId?: string };
+            if (value.batchId) setLaunchSuccess({ batchId: value.batchId });
+        } finally {
+            sessionStorage.removeItem('pipelineLaunchSuccess');
+        }
+    }, []);
+
     const loadVideos = useCallback(async () => {
         try {
             setError(null);
@@ -88,7 +100,7 @@ export default function VideoMonitor() {
             setVideos(Array.isArray(data) ? data : []);
         } catch (err) {
             console.error('Impossible de charger le suivi vidéo', err);
-            setError('Impossible de charger les vidéos.');
+            setError('Impossible de charger les médias.');
         } finally {
             setLoading(false);
         }
@@ -168,6 +180,7 @@ export default function VideoMonitor() {
     }, {}), [videos]);
 
     return (
+        <>
         <div className="flex min-h-screen bg-[#F8F9FC]">
             <Sidebar isCollapsed={isSidebarCollapsed} setIsCollapsed={setIsSidebarCollapsed} />
             <main className={`flex-1 p-4 sm:p-8 overflow-y-auto h-screen transition-all duration-300 ${isSidebarCollapsed ? 'ml-16 sm:ml-20' : 'ml-64'}`}>
@@ -176,9 +189,9 @@ export default function VideoMonitor() {
                         <div>
                             <div className="flex items-center gap-3">
                                 <Film className="w-7 h-7 text-primary" />
-                                <h1 className="text-2xl font-bold text-gray-900">Suivi des vidéos</h1>
+                                <h1 className="text-2xl font-bold text-gray-900">Suivi des médias</h1>
                             </div>
-                            <p className="mt-1 text-sm text-gray-500">Toutes les vidéos de votre compte, quel que soit leur projet.</p>
+                            <p className="mt-1 text-sm text-gray-500">Toutes les vidéos et tous les messages de votre compte, quel que soit leur projet.</p>
                         </div>
                         <div className={`inline-flex items-center gap-2 px-3 py-2 rounded-full text-sm ${streamConnected ? 'bg-emerald-50 text-emerald-700' : 'bg-amber-50 text-amber-700'}`}>
                             <Activity className="w-4 h-4" />
@@ -218,7 +231,7 @@ export default function VideoMonitor() {
                         </div>
 
                         {error && <div className="m-4 p-3 rounded-lg bg-red-50 text-red-700 text-sm flex items-center gap-2"><AlertCircle className="w-4 h-4" />{error}</div>}
-                        {loading ? <div className="p-12 text-center text-gray-500"><Loader2 className="w-6 h-6 animate-spin mx-auto mb-2" />Chargement...</div> : filteredVideos.length === 0 ? <div className="p-12 text-center text-gray-500">Aucune vidéo ne correspond aux filtres.</div> : (
+                        {loading ? <div className="p-12 text-center text-gray-500"><Loader2 className="w-6 h-6 animate-spin mx-auto mb-2" />Chargement...</div> : filteredVideos.length === 0 ? <div className="p-12 text-center text-gray-500">Aucun média ne correspond aux filtres.</div> : (
                             <div className="overflow-x-auto">
                                 <table className="w-full text-sm">
                                     <thead className="bg-gray-50 text-gray-500"><tr><th className="text-left px-5 py-3 font-medium">Contenu</th><th className="text-left px-5 py-3 font-medium">Version</th><th className="text-left px-5 py-3 font-medium">Fournisseur</th><th className="text-left px-5 py-3 font-medium">Traitement</th><th className="text-left px-5 py-3 font-medium">Publication</th><th className="text-left px-5 py-3 font-medium">Dernière activité</th><th className="text-right px-5 py-3 font-medium">Action</th></tr></thead>
@@ -235,5 +248,16 @@ export default function VideoMonitor() {
                 </div>
             </main>
         </div>
+        {launchSuccess && (
+            <div className="fixed inset-0 z-[100] flex items-center justify-center bg-slate-950/60 p-4" role="dialog" aria-modal="true" aria-labelledby="media-launch-success-title">
+                <div className="w-full max-w-md rounded-2xl bg-white p-8 text-center shadow-2xl">
+                    <CheckCircle2 className="mx-auto h-14 w-14 text-emerald-500" />
+                    <h2 id="media-launch-success-title" className="mt-4 text-2xl font-bold text-slate-900">Contenus confirmés avec succès</h2>
+                    <p className="mt-3 text-slate-600">Les scripts et messages modifiés ont été enregistrés. Vous pouvez suivre ici leur génération, leur programmation et leur publication.</p>
+                    <button type="button" onClick={() => setLaunchSuccess(null)} className="mt-6 w-full rounded-xl bg-indigo-600 px-5 py-3 font-bold text-white hover:bg-indigo-700">Voir le suivi des médias</button>
+                </div>
+            </div>
+        )}
+        </>
     );
 }

@@ -13,8 +13,10 @@ import { useNavigate } from 'react-router-dom';
 import { FileSpreadsheet, ArrowLeft, Zap, Upload, CheckCircle, AlertCircle, X, Loader2, RotateCcw } from 'lucide-react';
 import Sidebar from '../components/dashboard/Sidebar';
 import PipelineMonitor from '../components/pipeline/PipelineMonitor';
+import PipelineReview from '../components/pipeline/PipelineReview';
+import PipelinePreparationModal from '../components/pipeline/PipelinePreparationModal';
 import VideoPlayer from '../components/pipeline/VideoPlayer';
-import { runPipeline, validateExcel, type ExcelValidationResponse } from '../api/pipeline';
+import { preparePipeline, validateExcel, type ExcelValidationResponse } from '../api/pipeline';
 import ExcelValidationPreview from '../components/pipeline/ExcelValidationPreview';
 
 const getApiError = (error: unknown, fallback: string): string => {
@@ -31,6 +33,8 @@ const PipelineUploadPage = () => {
 
     const [file, setFile] = useState<File | null>(null);
     const [batchId, setBatchId] = useState<string | null>(null);
+    const [batchConfirmed, setBatchConfirmed] = useState(false);
+    const [preparing, setPreparing] = useState(false);
     const [loading, setLoading] = useState(false);
     const [validating, setValidating] = useState(false);
     const [validationResult, setValidationResult] = useState<ExcelValidationResponse | null>(null);
@@ -51,6 +55,7 @@ const PipelineUploadPage = () => {
         setFile(f);
         setError(null);
         setBatchId(null);
+        setBatchConfirmed(false);
         setValidationResult(null);
         if (f) {
             setValidating(true);
@@ -66,8 +71,10 @@ const PipelineUploadPage = () => {
         setLoading(true);
         setError(null);
         try {
-            const data = await runPipeline(file);
+            const data = await preparePipeline(file);
             setBatchId(data.batch_id);
+            setBatchConfirmed(false);
+            setPreparing(true);
         } catch (err: unknown) {
             const status = typeof err === 'object' && err !== null && 'response' in err
                 ? (err as { response?: { status?: number } }).response?.status
@@ -87,6 +94,8 @@ const PipelineUploadPage = () => {
     const handleReset = () => {
         setFile(null);
         setBatchId(null);
+        setBatchConfirmed(false);
+        setPreparing(false);
         setValidationResult(null);
         setValidating(false);
         setError(null);
@@ -253,6 +262,13 @@ const PipelineUploadPage = () => {
                         </>
                     ) : (
                         <>
+                            {!batchConfirmed && !preparing && (
+                                <PipelineReview
+                                    batchId={batchId}
+                                    onConfirmed={() => setBatchConfirmed(true)}
+                                />
+                            )}
+                            {batchConfirmed && <>
                             {/* Suivi du pipeline inline */}
                             <div className="mb-4 flex items-center justify-between">
                                 <div>
@@ -280,11 +296,19 @@ const PipelineUploadPage = () => {
                                     }
                                 />
                             </div>
+                            </>}
                         </>
                     )}
                 </div>
             </main>
 
+            {preparing && batchId && (
+                <PipelinePreparationModal
+                    batchId={batchId}
+                    onCompleted={() => setPreparing(false)}
+                    onCancelled={handleReset}
+                />
+            )}
             {viewingRow && (
                 <VideoPlayer
                     rowId={viewingRow.rowId}

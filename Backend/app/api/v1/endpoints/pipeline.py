@@ -21,7 +21,7 @@ from pydantic import BaseModel
 from sqlalchemy.orm import Session
 
 from app.api.deps import get_current_user, get_current_user_from_query, get_db
-from app.models.pipeline import PipelineBatch, PipelineRow
+from app.models.pipeline import PipelineBatch, PipelineRow, PipelineStatus
 from app.models.user import User
 from app.services.pipeline_orchestrator import PipelineOrchestrator
 from app.services.excel_importer import ExcelImporter, excel_row_to_preview
@@ -37,6 +37,10 @@ router = APIRouter()
 class RunBatchResponse(BaseModel):
     """Réponse retournée après le démarrage d'un batch."""
     batch_id: str
+
+
+class ReviewContentUpdate(BaseModel):
+    content: str
 
 
 class ComplianceResponse(BaseModel):
@@ -144,6 +148,118 @@ async def run_pipeline(
     )
 
     return RunBatchResponse(batch_id=batch_id)
+
+
+@router.post("/prepare", response_model=RunBatchResponse, status_code=status.HTTP_202_ACCEPTED)
+async def prepare_pipeline(
+    file: UploadFile = File(...),
+    script_version_id: str | None = Form(None),
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+):
+    """Crée un batch et génère uniquement les scripts/messages pour revue."""
+    filename = file.filename or ""
+    if not filename.lower().endswith((".xlsx", ".xls")):
+        raise HTTPException(status_code=400, detail="Format de fichier non supporté.")
+    try:
+        batch_id = await PipelineOrchestrator().prepare_batch(
+            await file.read(), filename, str(current_user.id), db, script_version_id
+        )
+        return RunBatchResponse(batch_id=batch_id)
+    except ValueError as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
+
+
+@router.get("/review/{batch_id}/preparation-status")
+def get_pipeline_preparation_status(batch_id: str, db: Session = Depends(get_db), current_user: User = Depends(get_current_user)):
+    """Retourne la progression de génération des contenus de revue."""
+    batch = db.query(PipelineBatch).filter(
+        PipelineBatch.id == batch_id,
+        PipelineBatch.user_id == str(current_user.id),
+    ).first()
+    if not batch:
+        raise HTTPException(status_code=404, detail="Batch introuvable")
+
+    rows = db.query(PipelineRow).filter(PipelineRow.batch_id == batch_id).all()
+    generated = sum(
+        row.status in (PipelineStatus.REVIEW_PENDING, PipelineStatus.REVIEWED)
+        and bool((row.script or "").strip())
+        for row in rows
+    )
+    failed = sum(row.status == PipelineStatus.FAILED for row in rows)
+    return {
+        "batch_id": batch.id,
+        "status": batch.status,
+        "generated": generated,
+        "failed": failed,
+        "total": len(rows),
+        "completed": generated + failed >= len(rows),
+    }
+
+
+@router.post("/review/{batch_id}/cancel")
+def cancel_pipeline_preparation(batch_id: str, db: Session = Depends(get_db), current_user: User = Depends(get_current_user)):
+    """Annule une préparation de revue sans lancer de production."""
+    batch = db.query(PipelineBatch).filter(
+        PipelineBatch.id == batch_id,
+        PipelineBatch.user_id == str(current_user.id),
+    ).first()
+    if not batch:
+        raise HTTPException(status_code=404, detail="Batch introuvable")
+    if batch.status == "READY":
+        raise HTTPException(status_code=409, detail="Ce batch est déjà confirmé")
+    batch.status = "CANCELLED"
+    db.commit()
+    return {"batch_id": batch.id, "status": batch.status}
+
+
+@router.get("/review/{batch_id}")
+def get_pipeline_review(batch_id: str, db: Session = Depends(get_db), current_user: User = Depends(get_current_user)):
+    batch = db.query(PipelineBatch).filter(PipelineBatch.id == batch_id, PipelineBatch.user_id == str(current_user.id)).first()
+    if not batch:
+        raise HTTPException(status_code=404, detail="Batch introuvable")
+    rows = db.query(PipelineRow).filter(PipelineRow.batch_id == batch_id).order_by(PipelineRow.row_number).all()
+    return {
+        "batch_id": batch.id, "status": batch.status, "total": len(rows),
+        "validated": sum(row.status == PipelineStatus.REVIEWED for row in rows),
+        "rows": [{"row_id": row.id, "row_number": row.row_number, "id_video": row.id_video,
+                   "type_publication": row.type_publication, "plateforme_cible": row.plateforme_cible,
+                   "status": row.status.value, "content": row.script, "caption": row.caption,
+                   "date_publication": row.date_publication.isoformat() if row.date_publication else None,
+                   "error_message": row.error_message} for row in rows],
+    }
+
+
+@router.patch("/review/{row_id}")
+async def update_pipeline_review(row_id: str, payload: ReviewContentUpdate, db: Session = Depends(get_db), current_user: User = Depends(get_current_user)):
+    try:
+        row = await PipelineOrchestrator().update_review_content(
+            row_id,
+            str(current_user.id),
+            payload.content,
+            db,
+        )
+        return {"row_id": row.id, "status": row.status.value, "content": row.script}
+    except ValueError as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
+
+
+@router.post("/review/{row_id}/validate")
+def validate_pipeline_review(row_id: str, db: Session = Depends(get_db), current_user: User = Depends(get_current_user)):
+    try:
+        row = PipelineOrchestrator().validate_review_row(row_id, str(current_user.id), db)
+        return {"row_id": row.id, "status": row.status.value, "content": row.script}
+    except ValueError as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
+
+
+@router.post("/review/{batch_id}/confirm", status_code=status.HTTP_202_ACCEPTED)
+async def confirm_pipeline_review(batch_id: str, db: Session = Depends(get_db), current_user: User = Depends(get_current_user)):
+    try:
+        await PipelineOrchestrator().confirm_batch(batch_id, str(current_user.id), db)
+        return {"batch_id": batch_id, "status": "READY"}
+    except ValueError as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
 
 
 @router.post("/validate", response_model=ComplianceResponse)

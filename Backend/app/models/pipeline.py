@@ -18,6 +18,8 @@ from app.models.base import Base
 
 class PipelineStatus(str, enum.Enum):
     """États du cycle de vie d'une ligne de pipeline."""
+    REVIEW_PENDING = "REVIEW_PENDING"  # Contenu généré, lecture/validation utilisateur requise
+    REVIEWED   = "REVIEWED"   # Contenu lu et validé par l'utilisateur
     PENDING    = "PENDING"     # En attente de traitement
     SCHEDULED  = "SCHEDULED"   # Planifiée pour une date future (date_publication)
     ROUTING    = "ROUTING"     # Sélection et injection du template prompt
@@ -41,7 +43,7 @@ class PipelineBatch(Base):
     user_id    = Column(String(36),  ForeignKey("users.id"), nullable=False)
     filename   = Column(String(255), nullable=True)
     total_rows = Column(Integer,     default=0)
-    # RUNNING | COMPLETED | FAILED
+    # REVIEW_PENDING | READY | RUNNING | COMPLETED | FAILED
     status     = Column(String(20),  default="RUNNING", nullable=False)
     created_at = Column(DateTime,    default=datetime.utcnow)
     updated_at = Column(DateTime,    default=datetime.utcnow, onupdate=datetime.utcnow)
@@ -71,6 +73,8 @@ class PipelineRow(Base):
     plateforme_cible = Column(String(30),   nullable=False)
     status           = Column(SqEnum(PipelineStatus), default=PipelineStatus.PENDING, nullable=False)
     current_step     = Column(String(50),   nullable=True)
+    reviewed_by      = Column(String(36),   ForeignKey("users.id"), nullable=True)
+    reviewed_at      = Column(DateTime,     nullable=True)
     error_message    = Column(Text,         nullable=True)
     script           = Column(Text,         nullable=True)  # Script généré par l'IA
     caption          = Column(Text,         nullable=True)  # Légende/caption générée
@@ -82,8 +86,10 @@ class PipelineRow(Base):
     created_at       = Column(DateTime,     default=datetime.utcnow)
     updated_at       = Column(DateTime,     default=datetime.utcnow, onupdate=datetime.utcnow)
 
-    # Relations
-    user  = relationship("User")
+    # Relations : préciser les clés étrangères car user_id et reviewed_by
+    # référencent tous deux la table users.
+    user = relationship("User", foreign_keys=[user_id])
+    reviewer = relationship("User", foreign_keys=[reviewed_by])
     batch = relationship("PipelineBatch", back_populates="rows")
 
     def __repr__(self):

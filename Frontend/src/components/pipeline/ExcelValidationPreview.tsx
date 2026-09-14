@@ -63,7 +63,7 @@ const ExcelValidationPreview = ({ result, onRun, onReset, loading = false }: Exc
         )}
         <div className="flex flex-col-reverse gap-3 border-t border-slate-100 pt-4 sm:flex-row sm:justify-end">
           <button onClick={onReset} disabled={loading} className="inline-flex items-center justify-center gap-2 rounded-xl border border-slate-200 px-4 py-2.5 text-sm font-semibold text-slate-600 transition hover:bg-slate-50 disabled:opacity-50"><RotateCcw className="h-4 w-4" /> Choisir un autre fichier</button>
-          <button onClick={onRun} disabled={!result.valid || loading} className="inline-flex items-center justify-center gap-2 rounded-xl bg-indigo-600 px-5 py-2.5 text-sm font-bold text-white shadow-sm transition hover:bg-indigo-700 disabled:cursor-not-allowed disabled:bg-slate-300"><Play className="h-4 w-4" /> {loading ? 'Lancement en cours…' : 'Lancer le pipeline'}</button>
+          <button onClick={onRun} disabled={!result.valid || loading} className="inline-flex items-center justify-center gap-2 rounded-xl bg-indigo-600 px-5 py-2.5 text-sm font-bold text-white shadow-sm transition hover:bg-indigo-700 disabled:cursor-not-allowed disabled:bg-slate-300"><Play className="h-4 w-4" /> {loading ? 'Préparation en cours…' : 'Passer à la validation'}</button>
         </div>
       </div>
     </section>

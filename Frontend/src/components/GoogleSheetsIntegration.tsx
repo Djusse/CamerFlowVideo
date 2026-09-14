@@ -27,6 +27,8 @@ import { Alert, AlertDescription } from './ui';
 import { Badge } from './ui';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from './ui';
 import PipelineMonitor from './pipeline/PipelineMonitor';
+import PipelineReview from './pipeline/PipelineReview';
+import PipelinePreparationModal from './pipeline/PipelinePreparationModal';
 import {
   Table,
   TableBody,
@@ -71,6 +73,8 @@ interface GoogleSheetsState {
   autoRealPublicationConfirmed: boolean;
   autoRealPublicationAcknowledged: boolean;
   batchId: string | null;              // Batch Pipeline V2 en cours
+  batchConfirmed: boolean;              // Revue terminée, monitor autorisé
+  preparing: boolean;                   // Génération des contenus de revue en cours
 }
 
 /**
@@ -109,6 +113,8 @@ export const GoogleSheetsIntegration: React.FC = () => {
     autoRealPublicationConfirmed: false,
     autoRealPublicationAcknowledged: false,
     batchId: null,
+    batchConfirmed: false,
+    preparing: false,
   });
 
   // Charger les connexions Google au montage
@@ -371,7 +377,9 @@ export const GoogleSheetsIntegration: React.FC = () => {
         setState(prev => ({
           ...prev,
           batchId: response.batch_id ?? null,
-          success: `Pipeline lancé — ${response.total} ligne(s) en traitement.`,
+          batchConfirmed: false,
+          preparing: true,
+          success: `Préparation lancée — ${response.total} ligne(s) à générer.`,
         }));
       } else if (response.success) {
         setState(prev => ({
@@ -828,11 +836,35 @@ export const GoogleSheetsIntegration: React.FC = () => {
                       <div className="flex items-center gap-2">
                         <CheckCircle className="h-5 w-5 text-green-600" />
                         <div>
-                          <p className="font-semibold text-sm">Pipeline en cours</p>
+                          <p className="font-semibold text-sm">Validation des contenus</p>
                           <p className="text-xs text-gray-500 font-mono">Batch : {state.batchId}</p>
                         </div>
                       </div>
-                      <PipelineMonitor batchId={state.batchId} />
+                      {!state.batchConfirmed && !state.preparing ? (
+                        <PipelineReview
+                          batchId={state.batchId}
+                          onConfirmed={() => setState(prev => ({
+                            ...prev,
+                            batchConfirmed: true,
+                            success: 'Contenus confirmés : production lancée.',
+                          }))}
+                        />
+                      ) : state.batchConfirmed ? (
+                        <PipelineMonitor batchId={state.batchId} />
+                      ) : null}
+                      {state.preparing && state.batchId && (
+                        <PipelinePreparationModal
+                          batchId={state.batchId}
+                          onCompleted={() => setState(prev => ({ ...prev, preparing: false }))}
+                          onCancelled={() => setState(prev => ({
+                            ...prev,
+                            batchId: null,
+                            batchConfirmed: false,
+                            preparing: false,
+                            success: 'Préparation annulée.',
+                          }))}
+                        />
+                      )}
                     </div>
                   )}
                 </div>

@@ -246,10 +246,18 @@ const VideoPreview = ({
     };
     
     const handleContinue = () => {
-        const publishedVideoRow = pipelineRows.find(r => r.status === 'PUBLISHED' && r.type_publication === 'video');
-        const publishedMessageRow = pipelineRows.find(r => r.status === 'PUBLISHED' && r.type_publication === 'message_linkedin');
-        
-        const videoId = publishedVideoRow?.row_id ?? publishedMessageRow?.row_id ?? batchId ?? undefined;
+        const readyVideoRow = pipelineRows.find(
+            (row) =>
+                (row.status === 'READY' || row.status === 'PUBLISHED')
+                && row.type_publication === 'video',
+        );
+        const readyMessageRow = pipelineRows.find(
+            (row) =>
+                (row.status === 'READY' || row.status === 'PUBLISHED')
+                && row.type_publication === 'message_linkedin',
+        );
+
+        const videoId = readyVideoRow?.row_id ?? readyMessageRow?.row_id ?? batchId ?? undefined;
         onNext(videoId);
     };
     
@@ -259,8 +267,16 @@ const VideoPreview = ({
             r.status !== 'PUBLISHED' && r.status !== 'FAILED' && r.status !== 'READY'
         );
         
-        const publishedVideoRow = pipelineRows.find(r => r.status === 'PUBLISHED' && r.type_publication === 'video');
-        const publishedMessageRow = pipelineRows.find(r => r.status === 'PUBLISHED' && r.type_publication === 'message_linkedin');
+        const publishedVideoRow = pipelineRows.find(
+            (row) =>
+                (row.status === 'READY' || row.status === 'PUBLISHED')
+                && row.type_publication === 'video',
+        );
+        const publishedMessageRow = pipelineRows.find(
+            (row) =>
+                (row.status === 'READY' || row.status === 'PUBLISHED')
+                && row.type_publication === 'message_linkedin',
+        );
         const canContinue = isVideoPublication ? !!publishedVideoRow : !!publishedMessageRow;
         
         // Debug logging
@@ -286,12 +302,12 @@ const VideoPreview = ({
                     <CheckCircle2 className="w-5 h-5 text-green-600  flex-shrink-0" />
                     <div className="flex-1">
                         <p className="font-semibold text-green-800  text-sm">
-                            {pipelineRunning ? 'Génération en cours...' : 'Pipeline terminé avec succès'}
+                            {pipelineRunning ? 'Génération en cours...' : 'Vidéo générée avec succès'}
                         </p>
                         <p className="text-xs text-green-600  font-mono">Batch : {batchId}</p>
                         {publishedVideoRow && (
                             <p className="text-xs text-green-700  mt-1">
-                                Votre vidéo est prête ! Vous pouvez la visionner ci-dessous et passer à la publication.
+                                Votre vidéo est prête ! Vous pouvez la visionner ci-dessous et lancer la publication.
                             </p>
                         )}
                     </div>

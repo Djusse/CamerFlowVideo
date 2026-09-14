@@ -35,6 +35,8 @@ export interface ServiceConfig {
     provider: string;                         // Provider (openai, gemini, groq, etc.)
     configured: boolean;                      // État de configuration
     api_key_present: boolean;                 // Présence de la clé API
+    client_id?: string;                       // Client ID non secret réaffichable
+    client_secret_present?: boolean;           // Secret présent, sans révéler sa valeur
     additional_config?: Record<string, any>;   // Configuration additionnelle
     status?: string;                          // État actuel du service
     last_checked?: string;                   // Date du dernier check

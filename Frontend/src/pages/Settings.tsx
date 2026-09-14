@@ -63,6 +63,7 @@ const Settings = () => {
     // États pour l'édition des services API
     const [editingService, setEditingService] = useState<string | null>(null);
     const [serviceConfig, setServiceConfig] = useState<Record<string, ServiceConfigUpdate>>({});
+    const [maskedSecrets, setMaskedSecrets] = useState<Record<string, boolean>>({});
     const [configMessage, setConfigMessage] = useState('');
     const [isConfiguring, setIsConfiguring] = useState(false);
 
@@ -172,18 +173,31 @@ const Settings = () => {
      * Charge les services API depuis le backend
      */
     const handleEditService = (serviceId: string) => {
+        const service = apiServices.find((item) => item.id === serviceId);
+        const existingClientId = service?.client_id?.trim();
+
         setEditingService(serviceId);
-        setServiceConfig({ [serviceId]: {} });
+        setServiceConfig({
+            [serviceId]: existingClientId
+                ? { client_id: existingClientId }
+                : {},
+        });
+        setMaskedSecrets((previous) => ({
+            ...previous,
+            [serviceId]: Boolean(service?.client_secret_present),
+        }));
         setConfigMessage('');
     };
 
     const handleCancelEdit = () => {
         setEditingService(null);
         setServiceConfig({});
+        setMaskedSecrets({});
         setConfigMessage('');
     };
 
     const handleConfigChange = (serviceId: string, field: keyof ServiceConfigUpdate, value: string) => {
+        setMaskedSecrets((previous) => ({ ...previous, [serviceId]: false }));
         setServiceConfig(prev => ({
             ...prev,
             [serviceId]: {
@@ -196,29 +210,68 @@ const Settings = () => {
     const handleSaveConfig = async (serviceId: string) => {
         setIsConfiguring(true);
         setConfigMessage('');
-        
+
         try {
-            const config = serviceConfig[serviceId];
+            const rawConfig = serviceConfig[serviceId] || {};
+            const config: ServiceConfigUpdate = {
+                ...rawConfig,
+                api_key: rawConfig.api_key?.trim(),
+                client_id: rawConfig.client_id?.trim(),
+                client_secret: rawConfig.client_secret?.trim(),
+            };
+
+            if (serviceId === 'youtube' && config.client_id) {
+                const isGoogleClientId = /^[0-9]+-[a-z0-9-]+\.apps\.googleusercontent\.com$/i.test(
+                    config.client_id
+                );
+
+                if (!isGoogleClientId) {
+                    setConfigMessage(
+                        '❌ Le Client ID YouTube doit être celui de Google Cloud et se terminer par .apps.googleusercontent.com.'
+                    );
+                    return;
+                }
+            }
+
             const response = await configureService(serviceId, config);
-            
-            // Recharger les services pour mettre à jour l'état
+
+            // Recharger les services pour mettre à jour l'état.
             await loadServices();
-            
-            // Message personnalisé selon la persistance
+
             if (response.persisted) {
                 setConfigMessage('✅ Configuration mise à jour et persistée dans le fichier .env !');
+                setEditingService(null);
+                setServiceConfig({});
+                setMaskedSecrets({});
             } else {
-                setConfigMessage('⚠️ Configuration mise à jour pour la session (erreur de persistance .env)');
+                const persistenceError = response.persistence_error
+                    ? ` : ${response.persistence_error}`
+                    : '';
+                setConfigMessage(
+                    `⚠️ Configuration active pour la session, mais non persistée dans .env${persistenceError}`
+                );
             }
-            
-            setEditingService(null);
-            setServiceConfig({});
-            
-            setTimeout(() => setConfigMessage(''), 5000); // Plus long pour laisser le temps de lire
-        } catch (error) {
+
+            setTimeout(() => setConfigMessage(''), 5000);
+        } catch (error: unknown) {
             console.error('Erreur configuration:', error);
-            setConfigMessage('❌ Erreur lors de la mise à jour de la configuration.');
-            setTimeout(() => setConfigMessage(''), 3500);
+
+            const responseData = (
+                error as {
+                    response?: {
+                        data?: { detail?: string | Array<{ msg?: string }> };
+                    };
+                }
+            ).response?.data;
+            const detail = responseData?.detail;
+            const errorMessage = Array.isArray(detail)
+                ? detail.map((item) => item.msg).filter(Boolean).join(', ')
+                : detail;
+
+            setConfigMessage(
+                `❌ ${errorMessage || 'Erreur lors de la mise à jour de la configuration.'}`
+            );
+            setTimeout(() => setConfigMessage(''), 5000);
         } finally {
             setIsConfiguring(false);
         }
@@ -579,6 +632,7 @@ const Settings = () => {
                                                                                     value={serviceConfig[service.id]?.client_id || ''}
                                                                                     onChange={(e) => handleConfigChange(service.id, 'client_id', e.target.value)}
                                                                                     placeholder="xxxxxxxxxxxxx.apps.googleusercontent.com"
+                                                                                    autoComplete="off"
                                                                                     className="w-full px-3 py-2 text-xs border border-gray-300  rounded-md bg-white  text-gray-900  focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent"
                                                                                 />
                                                                             </div>
@@ -587,10 +641,22 @@ const Settings = () => {
                                                                                     Client Secret
                                                                                 </label>
                                                                                 <input
-                                                                                    type="password"
-                                                                                    value={serviceConfig[service.id]?.client_secret || ''}
-                                                                                    onChange={(e) => handleConfigChange(service.id, 'client_secret', e.target.value)}
-                                                                                    placeholder="GOCSPX-xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"
+                                                                                 type="password"
+                                                                                 value={
+                                                                                     serviceConfig[service.id]?.client_secret
+                                                                                         || (maskedSecrets[service.id] ? '••••••••••••' : '')
+                                                                                 }
+                                                                                 onFocus={() => {
+                                                                                     if (maskedSecrets[service.id]) {
+                                                                                         setMaskedSecrets((previous) => ({
+                                                                                             ...previous,
+                                                                                             [service.id]: false,
+                                                                                         }));
+                                                                                     }
+                                                                                 }}
+                                                                                 onChange={(e) => handleConfigChange(service.id, 'client_secret', e.target.value)}
+                                                                                 placeholder="Laisser vide pour conserver le secret actuel"
+                                                                                 autoComplete="new-password"
                                                                                     className="w-full px-3 py-2 text-xs border border-gray-300  rounded-md bg-white  text-gray-900  focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent"
                                                                                 />
                                                                             </div>

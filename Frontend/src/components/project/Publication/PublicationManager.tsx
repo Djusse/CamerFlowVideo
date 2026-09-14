@@ -49,6 +49,8 @@ import SchedulePicker from './components/SchedulePicker';
 import PublicationPreview from './components/PublicationPreview';
 import PublicationResult from './components/PublicationResult';
 import HistorySection from './components/HistorySection';
+import PublicationConfirmationModal from './components/PublicationConfirmationModal';
+import PublicationProgressModal from './components/PublicationProgressModal';
 
 import type { PublishVideoRequest } from '../../../types/social';
 import { getVideoSettings, type PublicationMode } from '../../../api/videoSettings';
@@ -84,7 +86,10 @@ const PublicationManager: React.FC<PublicationManagerProps> = ({
     const [scheduledTime, setScheduledTime] = useState('12:00');
     const [toast, setToast] = useState<Toast | null>(null);
     const [publicationMode, setPublicationMode] = useState<PublicationMode>('SIMULATION');
-    const [publicationModeLoading, setPublicationModeLoading] = useState(true);
+    const [, setPublicationModeLoading] = useState(true);
+    const [showConfirmationModal, setShowConfirmationModal] = useState(false);
+    const [pendingRequest, setPendingRequest] = useState<PublishVideoRequest | null>(null);
+    const [publicationStartedAt, setPublicationStartedAt] = useState<number | null>(null);
 
     const isLinkedInMessage = draft.isLinkedInMessage;
 
@@ -170,9 +175,30 @@ const PublicationManager: React.FC<PublicationManagerProps> = ({
         }
     }, [enabledPlatforms, draft, showToast]);
 
+    const executePublish = useCallback(async (request: PublishVideoRequest) => {
+        setShowConfirmationModal(false);
+        reset();
+        setPublicationStartedAt(Date.now());
+
+        const response = await publish(request);
+        setPublicationStartedAt(null);
+        setPendingRequest(null);
+
+        if (response?.success) {
+            showToast(
+                request.schedule_mode === 'NOW'
+                    ? `Publication lancée sur ${request.platforms.length} réseau(x).`
+                    : `Publication planifiée sur ${request.platforms.length} réseau(x).`,
+                'success',
+            );
+            // Rafraîchit l'historique pour refléter immédiatement la publication.
+            void draft.refresh();
+        }
+    }, [draft, publish, reset, showToast]);
+
     const handlePublish = useCallback(async () => {
         if (!draft.videoVersionId) {
-            showToast('Aucune vidéo associée à ce projet.', 'error');
+            showToast('Aucune version vidéo associée à ce projet.', 'error');
             return;
         }
         if (enabledPlatforms.length === 0) {
@@ -184,15 +210,7 @@ const PublicationManager: React.FC<PublicationManagerProps> = ({
             return;
         }
 
-        reset();
-
         const isRealPublication = publicationMode === 'REAL_ALLOWED';
-        if (isRealPublication && !window.confirm(
-            'Confirmer la publication réelle ? La vidéo sera envoyée aux réseaux sélectionnés.'
-        )) {
-            return;
-        }
-
         const description = [draft.caption, draft.hashtags].filter(Boolean).join('\n\n');
         // Une date échue est envoyée en mode NOW : aucune date n'est transmise.
         const request: PublishVideoRequest = {
@@ -209,26 +227,28 @@ const PublicationManager: React.FC<PublicationManagerProps> = ({
                 : {}),
         };
 
-        const response = await publish(request);
-        if (response?.success) {
-            showToast(
-                isImmediate
-                    ? `Publication lancée sur ${enabledPlatforms.length} réseau(x).`
-                    : `Publication planifiée sur ${enabledPlatforms.length} réseau(x).`,
-                'success',
-            );
-            // Rafraîchit l'historique pour refléter immédiatement la publication.
-            void draft.refresh();
+        if (isRealPublication) {
+            setPendingRequest(request);
+            setShowConfirmationModal(true);
+            return;
         }
-    }, [draft, enabledPlatforms, scheduleMode, scheduleValidation, isImmediate, publicationMode, publish, reset, showToast]);
 
-    const missingVideo = !draft.videoVersionId;
-    const disablePrimary =
-        publicationModeLoading ||
-        isPublishing ||
-        missingVideo ||
-        enabledPlatforms.length === 0 ||
-        (scheduleMode === 'LATER' && !scheduleValidation.valid);
+        setPendingRequest(request);
+        await executePublish(request);
+    }, [draft, enabledPlatforms, scheduleMode, scheduleValidation, isImmediate, publicationMode, executePublish, showToast]);
+
+    const cancelRealPublication = useCallback(() => {
+        setShowConfirmationModal(false);
+        setPendingRequest(null);
+    }, []);
+
+    const confirmRealPublication = useCallback(() => {
+        if (pendingRequest) void executePublish(pendingRequest);
+    }, [pendingRequest, executePublish]);
+
+    // Aucun contrôle de validation vidéo ne doit désactiver le bouton.
+    // Les vérifications métier sont exécutées dans handlePublish() après le clic.
+    const disablePrimary = isPublishing;
 
     const primaryLabel = isImmediate
         ? isPublishing
@@ -329,12 +349,6 @@ const PublicationManager: React.FC<PublicationManagerProps> = ({
                                 <span className="text-sm font-semibold text-gray-800">
                                     {publicationMode === 'REAL_ALLOWED' ? '⚠️ Mode réel autorisé' : '🧪 Mode simulation'} — {isImmediate ? 'Publication immédiate' : `Planifiée pour ${scheduleLabel}`}
                                 </span>
-                                {missingVideo && (
-                                    <span className="flex items-center justify-center gap-1 text-xs font-medium text-red-500 sm:justify-start">
-                                        <AlertCircle className="h-3.5 w-3.5" />
-                                        Validez une vidéo avant de pouvoir publier.
-                                    </span>
-                                )}
                             </div>
                             <Button
                                 onClick={handlePublish}
@@ -374,6 +388,24 @@ const PublicationManager: React.FC<PublicationManagerProps> = ({
                     <HistorySection items={draft.history} />
                 </div>
             </div>
+
+            {showConfirmationModal && pendingRequest && (
+                <PublicationConfirmationModal
+                    title={pendingRequest.title}
+                    platforms={pendingRequest.platforms}
+                    scheduledLabel={pendingRequest.schedule_mode === 'NOW' ? 'Publication immédiate' : scheduleLabel}
+                    onCancel={cancelRealPublication}
+                    onConfirm={confirmRealPublication}
+                />
+            )}
+
+            {publicationStartedAt !== null && (
+                <PublicationProgressModal
+                    platforms={pendingRequest?.platforms || enabledPlatforms.map((platform) => platform.id)}
+                    isScheduled={pendingRequest?.schedule_mode === 'LATER' || false}
+                    startedAt={publicationStartedAt}
+                />
+            )}
 
             {/* Toast */}
             {toast && (

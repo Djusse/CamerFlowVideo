@@ -19,6 +19,7 @@ from typing import Any, Optional
 
 from sqlalchemy.orm import Session
 
+from app.models.enums import VideoStatus
 from app.models.generation_params import GenerationParams
 from app.models.pipeline import PipelineRow
 from app.models.project import Project, PublicationType
@@ -101,13 +102,69 @@ def _latest_pipeline_row(db: Session, project_id: str) -> Optional[PipelineRow]:
     )
 
 
+def ensure_pipeline_video_version(
+    db: Session,
+    pipeline_row: Optional[PipelineRow],
+) -> Optional[VideoVersion]:
+    """Crée la version sociale correspondant à une sortie du Pipeline V2.
+
+    Le pipeline historique persistait uniquement ``PipelineRow.video_url``.
+    Cette fonction rend cette sortie compatible avec les endpoints sociaux tout
+    en restant idempotente : une même URL ne crée jamais deux versions pour le
+    même projet.
+    """
+    if pipeline_row is None or not pipeline_row.project_id:
+        return None
+
+    video_url = (pipeline_row.video_url or "").strip()
+    if not video_url:
+        return None
+
+    existing = (
+        db.query(VideoVersion)
+        .filter(
+            VideoVersion.project_id == pipeline_row.project_id,
+            VideoVersion.video_url == video_url,
+        )
+        .order_by(VideoVersion.id.desc())
+        .first()
+    )
+    if existing is not None:
+        return existing
+
+    latest = (
+        db.query(VideoVersion)
+        .filter(VideoVersion.project_id == pipeline_row.project_id)
+        .order_by(VideoVersion.version.desc(), VideoVersion.id.desc())
+        .first()
+    )
+    next_version = (latest.version + 1) if latest else 1
+
+    video_version = VideoVersion(
+        project_id=pipeline_row.project_id,
+        version=next_version,
+        video_url=video_url,
+        job_id=pipeline_row.batch_id,
+        status=VideoStatus.READY,
+        bucket_name="internal",
+        provider="pipeline_v2",
+        metadata_json={
+            "pipeline_row_id": pipeline_row.id,
+            "batch_id": pipeline_row.batch_id,
+        },
+    )
+    db.add(video_version)
+    db.flush()
+    return video_version
+
+
 def _resolve_video(
     db: Session,
     project_id: str,
     video_version_id: Optional[str],
     pipeline_row: Optional[PipelineRow],
 ) -> Optional[VideoVersion]:
-    """Résout la version vidéo à publier pour le projet."""
+    """Résout une version vidéo appartenant strictement au projet."""
     if video_version_id:
         video = (
             db.query(VideoVersion)
@@ -126,13 +183,37 @@ def _resolve_video(
                 )
                 .first()
             )
-        if video is not None:
+        if video is not None and video.video_url:
             return video
+
+    if pipeline_row and pipeline_row.video_url:
+        pipeline_video = (
+            db.query(VideoVersion)
+            .filter(
+                VideoVersion.project_id == project_id,
+                VideoVersion.video_url == pipeline_row.video_url,
+            )
+            .order_by(VideoVersion.id.desc())
+            .first()
+        )
+        if pipeline_video is not None:
+            return pipeline_video
+
+        # Compatibilité avec les vidéos produites avant la création de cette
+        # liaison : on matérialise maintenant la version sociale manquante.
+        pipeline_video = ensure_pipeline_video_version(db, pipeline_row)
+        if pipeline_video is not None:
+            db.commit()
+            return pipeline_video
 
     return (
         db.query(VideoVersion)
-        .filter(VideoVersion.project_id == project_id)
-        .order_by(VideoVersion.id.desc())
+        .filter(
+            VideoVersion.project_id == project_id,
+            VideoVersion.video_url.isnot(None),
+            VideoVersion.video_url != "",
+        )
+        .order_by(VideoVersion.version.desc(), VideoVersion.id.desc())
         .first()
     )
 

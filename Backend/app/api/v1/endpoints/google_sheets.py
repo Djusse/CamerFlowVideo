@@ -386,7 +386,7 @@ async def process_spreadsheet_data(
 
         file_bytes = rows_to_xlsx_bytes(rows_to_process)
         orchestrator = PipelineOrchestrator()
-        batch_id = await orchestrator.run_batch(
+        batch_id = await orchestrator.prepare_batch(
             file_bytes=file_bytes,
             filename=f"google_sheets_{spreadsheet_id}.xlsx",
             user_id=str(current_user.id),

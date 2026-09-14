@@ -102,6 +102,7 @@ def _make_pipeline_row(
     *,
     caption=None,
     script=None,
+    video_url=None,
     plateforme="tiktok",
     type_publication="video",
     status=PipelineStatus.PUBLISHED,
@@ -125,6 +126,7 @@ def _make_pipeline_row(
         current_step="published",
         caption=caption,
         script=script,
+        video_url=video_url,
     )
     session.add(batch)
     session.add(row)
@@ -279,6 +281,27 @@ class TestBuildPublicationDraftVideo:
         draft = build_publication_draft(db_session, project)
 
         assert draft["platform"] == "linkedin"
+
+    def test_creates_video_version_from_pipeline_row_url(self, db_session):
+        user = _make_user(db_session)
+        project = _make_project(db_session, user)
+        row = _make_pipeline_row(
+            db_session,
+            user,
+            project,
+            video_url="http://minio/pipeline-output.mp4",
+        )
+
+        draft = build_publication_draft(db_session, project)
+
+        assert draft["video_url"] == row.video_url
+        assert draft["video_version_id"]
+        linked = db_session.query(VideoVersion).filter(
+            VideoVersion.project_id == project.id,
+            VideoVersion.video_url == row.video_url,
+        ).one()
+        assert linked.provider == "pipeline_v2"
+        assert linked.status == VideoStatus.READY
 
     def test_resolves_latest_video_by_default(self, db_session):
         user = _make_user(db_session)

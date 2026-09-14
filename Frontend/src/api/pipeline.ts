@@ -88,6 +88,36 @@ export interface ExcelValidationResponse {
   warnings: string[];
 }
 
+export interface PipelineReviewRow {
+  row_id: string;
+  row_number: number;
+  id_video: string | null;
+  type_publication: string;
+  plateforme_cible: string;
+  status: string;
+  content: string | null;
+  caption: string | null;
+  date_publication: string | null;
+  error_message: string | null;
+}
+
+export interface PipelineReview {
+  batch_id: string;
+  status: string;
+  total: number;
+  validated: number;
+  rows: PipelineReviewRow[];
+}
+
+export interface PipelinePreparationStatus {
+  batch_id: string;
+  status: string;
+  generated: number;
+  failed: number;
+  total: number;
+  completed: boolean;
+}
+
 // ========================================
 // FONCTIONS API PIPELINE V2
 // ========================================
@@ -105,6 +135,28 @@ export const runPipeline = async (file: File, force = false): Promise<RunBatchRe
     headers: { 'Content-Type': 'multipart/form-data' },
   });
   return response.data;
+};
+
+/** Préparer un batch : génération textuelle uniquement, sans vidéo ni publication. */
+export const preparePipeline = async (file: File, force = false): Promise<RunBatchResponse> => {
+  const form = new FormData();
+  form.append('file', file);
+  if (force) form.append('force', 'true');
+  const response = await api.post('/v1/pipeline/prepare', form, { headers: { 'Content-Type': 'multipart/form-data' } });
+  return response.data;
+};
+
+export const getPipelineReview = async (batchId: string): Promise<PipelineReview> => (await api.get(`/v1/pipeline/review/${batchId}`)).data;
+export const getPipelinePreparationStatus = async (batchId: string): Promise<PipelinePreparationStatus> => (
+  await api.get(`/v1/pipeline/review/${batchId}/preparation-status`)
+).data;
+export const cancelPipelinePreparation = async (batchId: string): Promise<void> => {
+  await api.post(`/v1/pipeline/review/${batchId}/cancel`);
+};
+export const updatePipelineReview = async (rowId: string, content: string): Promise<void> => { await api.patch(`/v1/pipeline/review/${rowId}`, { content }); };
+export const validatePipelineReview = async (rowId: string): Promise<void> => { await api.post(`/v1/pipeline/review/${rowId}/validate`); };
+export const confirmPipelineReview = async (batchId: string): Promise<void> => {
+  await api.post(`/v1/pipeline/review/${batchId}/confirm`, undefined, { timeout: 30000 });
 };
 
 /** Valider un fichier Excel sans créer de batch ni lancer de génération. */

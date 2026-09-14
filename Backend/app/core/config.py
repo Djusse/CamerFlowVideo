@@ -1,5 +1,15 @@
 from pydantic_settings import BaseSettings, SettingsConfigDict
 from typing import Optional
+import os
+
+
+# Le fichier .env est stocké à la racine du dépôt, et non dans Backend/.
+# Utiliser un chemin absolu évite que la configuration varie selon le
+# répertoire depuis lequel Uvicorn est lancé.
+ENV_FILE_PATH = os.path.abspath(
+    os.path.join(os.path.dirname(__file__), "..", "..", "..", ".env")
+)
+
 
 class Settings(BaseSettings):
     """
@@ -43,7 +53,7 @@ class Settings(BaseSettings):
     TIKTOK_CLIENT_SECRET: Optional[str] = None
     FACEBOOK_APP_ID: Optional[str] = None        # Facebook Graph API — OAuth app ID
     FACEBOOK_APP_SECRET: Optional[str] = None    # Facebook Graph API — OAuth app secret
-    
+
     # --- Flux OAuth & Chiffrement ---
     OAUTH_REDIRECT_URI: Optional[str] = None     # URL de retour après authentification externe
     OAUTH_ENCRYPTION_KEY: Optional[str] = None   # Clé Fernet pour protéger les tokens d'accès en BDD
@@ -56,7 +66,7 @@ class Settings(BaseSettings):
     APP_TIMEZONE: str = "Africa/Douala"
 
     model_config = SettingsConfigDict(
-        env_file=".env",
+        env_file=ENV_FILE_PATH,
         env_file_encoding="utf-8",
         case_sensitive=True,
         extra="ignore"
