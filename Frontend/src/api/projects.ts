@@ -26,23 +26,62 @@ import { VideoFormat } from '../types/enums';
 // INTERFACES TYPESCRIPT PROJECTS
 // ========================================
 
-/**
- * Interface représentant un projet vidéo complet
- * Contient toutes les métadonnées et informations de workflow
- */
+/** Résumé d'une source inclus dans la réponse détaillée d'un projet. */
+export interface ProjectSource {
+    id?: string;
+    type?: string;
+    filename?: string;
+    url?: string;
+    created_at?: string;
+}
+
+/** Résumé d'une version de script inclus dans un projet. */
+export interface ProjectScriptVersion {
+    id?: string;
+    version?: number;
+    validated?: boolean;
+    created_at?: string;
+}
+
+/** Résumé d'une version vidéo renvoyé par l'API projet. */
+export interface ProjectVideoVersion {
+    // Le backend expose la clé primaire SQLAlchemy de VideoVersion, qui est un int.
+    id?: number;
+    status?: string;
+    video_url?: string;
+    created_at?: string;
+}
+
+/** Interface représentant un projet vidéo complet. */
 export interface Project {
     id: string;                                     // Identifiant unique du projet
-    name: string;                                   // Nom du projet
-    status: 'DRAFT' | 'SCRIPT_VALIDATED' | 'VIDEO_GENERATING' | 'VIDEO_READY' | 'PUBLISHED' | 'FAILED';  // État dans le workflow
-    created_at: string;                               // Date de création (ISO)
-    user_id: string;                                 // ID de l'utilisateur propriétaire
-    platforms: string[];                              // Plateformes de publication cibles
+    name: string;                                   // Nom de projet
+    status: 'DRAFT' | 'SCRIPT_VALIDATED' | 'VIDEO_GENERATING' | 'VIDEO_READY' | 'PUBLISHED' | 'FAILED';
+    created_at: string;                             // Date de création (ISO)
+    user_id: string;                                // ID de l'utilisateur propriétaire
+    platforms: string[];                            // Plateformes de publication cibles
     publication_type: 'video' | 'message_linkedin';
     // Données pipeline (si projet créé via Pipeline V2)
-    pipeline_row_id?: string;                        // ID de la ligne pipeline liée
-    video_url?: string;                              // URL de la vidéo générée
-    published_url?: string;                          // URL de la publication externe
-    script?: string;                                 // Script généré
+    pipeline_row_id?: string;                      // ID de la ligne pipeline liée
+    video_url?: string;                             // URL de la vidéo générée
+    published_url?: string;                         // URL de la publication externe
+    script?: string;                                // Script généré
+}
+
+/** Réponse détaillée de GET /projects/{project_id}. */
+export interface ProjectDetails extends Project {
+    source_documents?: ProjectSource[];
+    generation_params?: {
+        id?: string;
+        category?: string;
+        extracted_terms?: unknown;
+        format?: string;
+        duration_target_sec?: number;
+    } | null;
+    script_versions?: ProjectScriptVersion[];
+    video_versions?: ProjectVideoVersion[];
+    // Réservé aux versions d'API qui renvoient aussi l'historique des publications.
+    publications?: unknown[];
 }
 
 /**
@@ -103,12 +142,11 @@ export const getProjects = async (): Promise<Project[]> => {
 };
 
 /**
- * Récupère les détails d'un projet spécifique par son ID
- * @param id - Identifiant unique du projet à récupérer
- * @returns Promise<Project> - Détails complets du projet demandé
+ * Récupère les détails d'un projet spécifique par son ID.
+ * Cette route renvoie les relations du projet en plus des champs de base.
  */
-export const getProject = async (id: string): Promise<Project> => {
-    const response = await api.get<Project>(`/projects/${id}`);
+export const getProject = async (id: string): Promise<ProjectDetails> => {
+    const response = await api.get<ProjectDetails>(`/projects/${id}`);
     return response.data;
 };
 

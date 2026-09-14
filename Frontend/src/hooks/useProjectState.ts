@@ -79,8 +79,8 @@ export const useProjectState = (projectId: string) => {
             const project = await getProject(projectId);
             
             // Vérifier les sources
-            const hasSources = project.source_documents && project.source_documents.length > 0;
-            const sourcesCount = project.source_documents?.length || 0;
+            const hasSources = (project.source_documents?.length ?? 0) > 0;
+            const sourcesCount = project.source_documents?.length ?? 0;
             
             // Vérifier le script
             let hasScript = false;
@@ -102,7 +102,7 @@ export const useProjectState = (projectId: string) => {
             }
             
             // Vérifier la vidéo
-            const hasVideo = project.video_versions && project.video_versions.length > 0;
+            const hasVideo = (project.video_versions?.length ?? 0) > 0;
             let videoStatus: VideoStatus | undefined;
             let videoUrl: string | undefined;
             let videoVersionId: string | undefined;
@@ -111,12 +111,15 @@ export const useProjectState = (projectId: string) => {
                 const latestVideo = project.video_versions[project.video_versions.length - 1];
                 videoStatus = latestVideo.status as VideoStatus;
                 videoUrl = latestVideo.video_url;
-                videoVersionId = latestVideo.id;
+                // Les routes sociales historiques attendent l'id sous forme de chaîne.
+                videoVersionId = latestVideo.id !== undefined
+                    ? String(latestVideo.id)
+                    : undefined;
             }
             
             // Vérifier les publications
-            const hasPublications = project.publications && project.publications.length > 0;
-            const publicationsCount = project.publications?.length || 0;
+            const hasPublications = (project.publications?.length ?? 0) > 0;
+            const publicationsCount = project.publications?.length ?? 0;
             
             setState({
                 projectId,
