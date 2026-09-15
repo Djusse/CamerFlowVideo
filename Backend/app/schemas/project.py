@@ -35,8 +35,15 @@ class ScriptVersionResponse(BaseModel):
         from_attributes = True
 
 class VideoVersionResponse(BaseModel):
-    id: Optional[str] = None
+    """Résumé d'une version vidéo associée à un projet.
+
+    ``VideoVersion.id`` est la clé primaire entière SQLAlchemy. Le schéma
+    détaillé du projet doit donc reprendre ce type réel pour éviter une
+    ResponseValidationError lors de la sérialisation FastAPI.
+    """
+    id: Optional[int] = None
     status: Optional[str] = None
+    video_url: Optional[str] = None
     created_at: Optional[datetime] = None
 
     class Config:

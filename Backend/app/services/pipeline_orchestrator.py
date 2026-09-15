@@ -369,9 +369,6 @@ class PipelineOrchestrator:
         if video_composer is None:
             from app.services.video_composer import VideoComposer as _VideoComposer
             video_composer = _VideoComposer()
-        if social_publisher is None:
-            from app.services.social_publisher import SocialPublisher as _SocialPublisher
-            social_publisher = _SocialPublisher()
         if storage_service is None:
             from app.services.storage_service import StorageService as _StorageService
             storage_service = _StorageService()
@@ -382,7 +379,14 @@ class PipelineOrchestrator:
         self._tts_service = tts_service
         self._srt_generator = srt_generator
         self._video_composer = video_composer
+        # Un publisher explicite est conservé pour les tests et les intégrations
+        # historiques. En production, l'absence de ce paramètre active le service
+        # Pipeline V2 qui appelle les publishers OAuth réels.
         self._social_publisher = social_publisher
+        from app.services.pipeline_publication_service import (
+            pipeline_publication_service,
+        )
+        self._pipeline_publication_service = pipeline_publication_service
         self._storage_service = storage_service
 
     # ------------------------------------------------------------------
@@ -396,15 +400,26 @@ class PipelineOrchestrator:
         user_id: str,
         db: "Session",
         script_version_id: Optional[str] = None,
+        publication_mode: str = "SIMULATION",
+        real_publication_confirmed: bool = False,
+        source: str = "google_sheets_review",
     ) -> str:
         """Crée un batch en revue et génère uniquement les contenus textuels."""
         result = self._excel_importer.parse(file_bytes, filename)
         if result.errors or not result.valid_rows:
             raise ValueError(f"Erreurs lors de l'import du fichier Excel : {result.errors or ['Aucune ligne valide']}")
 
+        from app.services.pipeline_publication_service import PipelinePublicationService
+        publication_mode = PipelinePublicationService.normalize_mode(publication_mode)
+        if publication_mode == PipelinePublicationService.REAL_MODE and not real_publication_confirmed:
+            raise ValueError("Confirmation obligatoire avant toute publication réelle automatique")
+
         batch = PipelineBatch(
             id=str(uuid.uuid4()), user_id=user_id, filename=filename,
             total_rows=len(result.valid_rows), status="REVIEW_PENDING",
+            publication_mode=publication_mode,
+            real_publication_confirmed=bool(real_publication_confirmed),
+            source=source,
         )
         db.add(batch)
         db.flush()
@@ -580,6 +595,9 @@ class PipelineOrchestrator:
         db: "Session",
         script_version_id: Optional[str] = None,
         force: bool = False,
+        publication_mode: str = "SIMULATION",
+        real_publication_confirmed: bool = False,
+        source: str = "excel_direct",
     ) -> str:
         """
         Lance le traitement d'un batch de publications Excel.
@@ -632,6 +650,7 @@ class PipelineOrchestrator:
             for row in result.valid_rows
             if row.project_id and row.project_id.strip()
         }
+        missing_project_ids: set[str] = set()
         if supplied_project_ids:
             existing_project_ids = {
                 pid
@@ -646,9 +665,6 @@ class PipelineOrchestrator:
                     "ignoré(s) — %s (la pipeline créera automatiquement le projet)",
                     sorted(missing_project_ids),
                 )
-                for row in result.valid_rows:
-                    if row.project_id and row.project_id.strip() in missing_project_ids:
-                        row.project_id = None
 
         # Les écrans du workflow manuel peuvent être remontés plusieurs fois
         # (retour arrière, remount React, double clic). Une ligne déjà liée au
@@ -690,6 +706,15 @@ class PipelineOrchestrator:
                 )
                 return existing_row.batch_id
 
+        # Aucun artefact réutilisable : les project_id orphelins ne doivent pas
+        # violer la clé étrangère lors de la création de la nouvelle PipelineRow.
+        # Cette neutralisation intervient volontairement après le contrôle
+        # d'idempotence afin qu'un batch historique puisse encore être retrouvé.
+        if missing_project_ids:
+            for row in result.valid_rows:
+                if row.project_id and row.project_id.strip() in missing_project_ids:
+                    row.project_id = None
+
         logger.info(
             "PipelineOrchestrator.run_batch : %d ligne(s) valide(s), "
             "%d ignorée(s) — fichier=%r",
@@ -699,12 +724,20 @@ class PipelineOrchestrator:
         )
 
         # 2 — Création du PipelineBatch
+        from app.services.pipeline_publication_service import PipelinePublicationService
+        publication_mode = PipelinePublicationService.normalize_mode(publication_mode)
+        if publication_mode == PipelinePublicationService.REAL_MODE and not real_publication_confirmed:
+            raise ValueError("Confirmation obligatoire avant toute publication réelle automatique")
+
         batch = PipelineBatch(
             id=str(uuid.uuid4()),
             user_id=user_id,
             filename=filename,
             total_rows=len(result.valid_rows),
             status="RUNNING",
+            publication_mode=publication_mode,
+            real_publication_confirmed=bool(real_publication_confirmed),
+            source=source,
         )
         db.add(batch)
         db.commit()
@@ -1357,8 +1390,8 @@ class PipelineOrchestrator:
                     )
         elif requested_version_id:
             raise ValueError(f"La version de script demandée ne contient aucune narration : {requested_version_id}")
-        else:
-            # Fallback : Générer via IA si aucun script validé
+        elif not script:
+            # Fallback : Générer via IA si aucun script validé ou déjà persisté
             logger.error(
                 "=" * 80
             )
@@ -1689,45 +1722,72 @@ class PipelineOrchestrator:
             batch_id, row_id, excel_row.plateforme_cible,
         )
 
-        # Mapper plateforme_cible → Platform enum
-        from app.models.enums import Platform as PlatformEnum
+        pipeline_row = db.query(PipelineRow).filter(PipelineRow.id == row_id).first()
+        batch = db.query(PipelineBatch).filter(PipelineBatch.id == batch_id).first()
 
-        _platform_map: dict = {
-            "TikTok": PlatformEnum.TIKTOK,
-            "LinkedIn": PlatformEnum.LINKEDIN,
-            "YouTube": PlatformEnum.YOUTUBE,
-            "Facebook": PlatformEnum.FACEBOOK,
-        }
-        platform = _platform_map.get(excel_row.plateforme_cible, PlatformEnum.TIKTOK)
+        if self._social_publisher is not None:
+            # Compatibilité explicite avec les tests et intégrations historiques.
+            from app.models.enums import Platform as PlatformEnum
+            platform_map = {
+                "tiktok": PlatformEnum.TIKTOK,
+                "linkedin": PlatformEnum.LINKEDIN,
+                "youtube": PlatformEnum.YOUTUBE,
+                "facebook": PlatformEnum.FACEBOOK,
+            }
+            platform_key = self._pipeline_publication_service.normalize_platform(
+                excel_row.plateforme_cible
+            )
+            publish_result = await asyncio.to_thread(
+                self._social_publisher.publish,
+                video_url=video_url,
+                content=legende,
+                platform=platform_map[platform_key],
+            )
+            published_url = publish_result.get("external_id") or video_url
+            publication_log = {
+                "status": "ok",
+                "platform": platform_key,
+                "mode": "LEGACY_INJECTED",
+                "external_call": True,
+                "external_id": publish_result.get("external_id"),
+            }
+        else:
+            from app.services.publication_draft import ensure_pipeline_video_version
 
-        # La publication peut également effectuer des appels réseau bloquants;
-        # elle ne doit pas reprendre le thread de la boucle événementielle.
-        publish_result: dict = await asyncio.to_thread(
-            self._social_publisher.publish,
-            video_url=video_url,
-            content=legende,
-            platform=platform,  # type: ignore[arg-type]
-        )
+            video_version = ensure_pipeline_video_version(db, pipeline_row) if pipeline_row else None
+            if pipeline_row is None or video_version is None:
+                raise ValueError("Version vidéo Pipeline V2 introuvable pour la publication")
 
-        published_url: str = publish_result.get("external_id", video_url)
-        _log_step("PUBLISHING", {
-            "status": "ok",
-            "platform": excel_row.plateforme_cible,
-            "external_id": publish_result.get("external_id"),
-            "published_at": publish_result.get("published_at", datetime.utcnow()).isoformat()
-            if publish_result.get("published_at")
-            else datetime.utcnow().isoformat(),
-        })
+            result = await self._pipeline_publication_service.publish_pipeline_row(
+                pipeline_row=pipeline_row,
+                video_version=video_version,
+                db=db,
+                publication_mode=getattr(batch, "publication_mode", "SIMULATION") if batch else "SIMULATION",
+                real_publication_confirmed=bool(
+                    getattr(batch, "real_publication_confirmed", False) if batch else False
+                ),
+            )
+            published_url = result.post_url
+            publication_log = {
+                "status": result.status,
+                "platform": result.provider,
+                "mode": result.mode,
+                "external_call": result.external_call,
+                "external_id": result.post_id,
+            }
 
-        # Marquer PUBLISHED et stocker l'URL de la publication
-        pipeline_row: Optional[PipelineRow] = db.query(PipelineRow).filter(
-            PipelineRow.id == row_id
-        ).first()
+        _log_step("PUBLISHING", publication_log)
+
+        # Marquer PUBLISHED et stocker l'URL de la publication. En simulation,
+        # published_url reste vide : aucune URL externe ne doit être inventée.
+        pipeline_row = db.query(PipelineRow).filter(PipelineRow.id == row_id).first()
         if pipeline_row is not None:
             pipeline_row.status = PipelineStatus.PUBLISHED
-            pipeline_row.current_step = "published"
-            pipeline_row.video_url = video_url  # Stocke l'URL locale de la vidéo
-            pipeline_row.published_url = published_url  # Stocke l'URL externe sur la plateforme
+            pipeline_row.current_step = (
+                "published" if publication_log.get("external_call") else "simulated"
+            )
+            pipeline_row.video_url = video_url
+            pipeline_row.published_url = published_url if publication_log.get("external_call") else None
             pipeline_row.updated_at = datetime.utcnow()
             db.commit()
 
@@ -1736,9 +1796,12 @@ class PipelineOrchestrator:
 
         logger.info(
             "_run_video_pipeline : PUBLISHED — batch_id=%s row_id=%s "
-            "plateforme=%r external_id=%r",
-            batch_id, row_id, excel_row.plateforme_cible,
-            publish_result.get("external_id"),
+            "plateforme=%r external_id=%r mode=%s",
+            batch_id,
+            row_id,
+            excel_row.plateforme_cible,
+            publication_log.get("external_id"),
+            publication_log.get("mode"),
         )
 
     async def _run_linkedin_pipeline(

@@ -98,6 +98,11 @@ async def _publish_due_posts() -> None:
         logger.info(f"[Scheduler] Heure actuelle UTC (naïf): {now.isoformat()}")
 
         # Récupérer tous les posts planifiés dont l'heure est passée
+        # Le Pipeline V2 publie ses lignes via PipelineOrchestrator et crée déjà
+        # le SocialPost final. Ces posts ne doivent jamais repasser dans ce
+        # scheduler historique, sous peine de double publication.
+        from sqlalchemy import or_
+
         due_posts = (
             db.query(SocialPost)
             .join(VideoVersion, SocialPost.video_version_id == VideoVersion.id)
@@ -106,6 +111,10 @@ async def _publish_due_posts() -> None:
                 SocialPost.scheduled_at <= now,
                 SocialPost.user_id.in_(active_configs) if active_configs else False,
                 VideoVersion.status == VideoStatus.READY,
+                or_(
+                    VideoVersion.provider.is_(None),
+                    VideoVersion.provider != "pipeline_v2",
+                ),
             )
             .all()
         )
@@ -140,21 +149,41 @@ async def _publish_due_posts() -> None:
                     db.commit()
                     continue
 
-                # Publier
-                result = await social_publishing_manager.publish_video(
-                    provider_name=post.provider_name,
+                # Publier avec le même contrat que le mode manuel et le
+                # Pipeline V2. L'ancien appel publish_video(...) utilisait une
+                # signature et un champ s3_key qui n'existent plus.
+                result = await social_publishing_manager.publish_to_platforms(
                     user_id=post.user_id,
-                    video_path=post.video_version.s3_key,  # Chemin MinIO
-                    title=post.project.name,
-                    description=post.project.script_versions[0].content if post.project.script_versions else "Vidéo générée par MegaFlow",
-                    project_id=post.project_id
+                    video_version_id=str(post.video_version_id),
+                    platforms=[post.provider_name],
+                    post_data={
+                        "title": post.title or (
+                            post.project.name
+                            if post.project
+                            else "Vidéo générée par CamerFlow"
+                        ),
+                        "description": post.description or "Vidéo générée par CamerFlow",
+                        "privacy_level": post.privacy_level or "PUBLIC_TO_EVERYONE",
+                        "scheduled_at": None,
+                    },
+                    db=db,
                 )
+
+                published_post = next(
+                    (item for item in result if item.status == "published"),
+                    None,
+                ) if isinstance(result, list) else None
+                if published_post is None:
+                    failed_post = result[0] if isinstance(result, list) and result else None
+                    raise RuntimeError(
+                        getattr(failed_post, "error_message", None)
+                        or "Publication sociale non confirmée par le provider"
+                    )
 
                 post.status = "published"
                 post.published_at = datetime.utcnow()
-                if result and isinstance(result, dict):
-                    post.post_url = result.get("post_url")
-                    post.post_id = result.get("post_id") or result.get("video_id")
+                post.post_url = published_post.post_url
+                post.post_id = published_post.post_id
 
                 db.commit()
                 logger.info(f"[Scheduler] ✅ SocialPost {post.id} publié avec succès")
@@ -293,6 +322,9 @@ async def _check_auto_publish_sheets():
                         filename=f"auto_sheets_{config.spreadsheet_id}.xlsx",
                         user_id=str(user.id),
                         db=db,
+                        publication_mode=config.publication_mode or "SIMULATION",
+                        real_publication_confirmed=bool(config.real_publication_confirmed),
+                        source="google_sheets_auto",
                     )
                     max_row = max(r.row_number for r in new_rows)
                     config.last_processed_row = max_row
@@ -447,8 +479,10 @@ def start_scheduler() -> None:
         # Tâche de surveillance Google Sheets toutes les 2 minutes
         scheduler.add_job(_check_auto_publish_sheets, IntervalTrigger(minutes=2), id="check_sheets")
 
-        # Tâche de cycle de vie des vidéos toutes les 30 secondes
-        scheduler.add_job(_process_video_lifecycle, IntervalTrigger(seconds=30), id="process_lifecycle")
+        # Le cycle de vie historique retraitait les mêmes SocialPost que
+        # _publish_due_posts(). Il est volontairement désactivé pour éviter
+        # deux appels Facebook concurrents ; le Pipeline V2 est traité par la
+        # tâche dédiée ci-dessous.
 
         # Tâche de nettoyage toutes les 24 heures
         scheduler.add_job(_cleanup_old_failed_posts, IntervalTrigger(hours=24), id="cleanup_failed_posts")

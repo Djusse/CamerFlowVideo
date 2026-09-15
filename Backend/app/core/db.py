@@ -46,15 +46,15 @@ def init_db():
     from app.models.base import Base
     from sqlalchemy import text
     # Import de TOUS les modèles pour qu'ils soient enregistrés dans Base.metadata
-    from app.models import user, project, source_document, generation_params, script_version, video_version, publication, stored_file  # noqa: F401
+    from app.models import user, project, source_document, generation_params, script_version, video_version, publication, stored_file, pipeline  # noqa: F401
     from app.models.social_oauth import SocialOAuthConnection, SocialPost  # noqa: F401
     from app.models.auto_publish_config import AutoPublishConfig  # noqa: F401
     from app.models.company_branding import CompanyBranding  # noqa: F401
     from app.models.video_settings import VideoSettings  # noqa: F401
-    
+
     # Créer les tables si elles n'existent pas
     Base.metadata.create_all(bind=engine)
-    
+
     # Migration manuelle pour les colonnes manquantes dans la table video_versions
     with engine.connect() as conn:
         # Vérifier si la colonne 'provider' existe
@@ -63,7 +63,7 @@ def init_db():
             print("Adding 'provider' column to video_versions...")
             conn.execute(text("ALTER TABLE video_versions ADD COLUMN provider VARCHAR(50) NULL"))
             conn.commit()
-            
+
         # Vérifier si la colonne 'metadata_json' existe (stockage de métadonnées additionnelles)
         result = conn.execute(text("SHOW COLUMNS FROM video_versions LIKE 'metadata_json'"))
         if not result.fetchone():
@@ -95,7 +95,7 @@ def init_db():
                 ))
                 conn.commit()
                 print("✅ Enum generation_params.format mis à jour")
-        
+
         # Migration pour ajouter project_id dans social_posts si manquant
         # Permet de lier une publication sur les réseaux sociaux directement à un projet.
         result = conn.execute(text("SHOW COLUMNS FROM social_posts LIKE 'project_id'"))
@@ -103,5 +103,23 @@ def init_db():
             print("Adding 'project_id' column to social_posts...")
             conn.execute(text("ALTER TABLE social_posts ADD COLUMN project_id VARCHAR(36) NULL, ADD CONSTRAINT fk_social_posts_project FOREIGN KEY (project_id) REFERENCES projects(id)"))
             conn.commit()
+
+        # Migrations Pipeline V2 : le contexte de publication est figé sur le
+        # batch pour que les traitements différés gardent le mode accepté au lancement.
+        pipeline_columns = (
+            ("publication_mode", "VARCHAR(20) NOT NULL DEFAULT 'SIMULATION'"),
+            ("real_publication_confirmed", "BOOLEAN NOT NULL DEFAULT FALSE"),
+            ("source", "VARCHAR(40) NOT NULL DEFAULT 'excel_direct'"),
+        )
+        for column_name, column_definition in pipeline_columns:
+            result = conn.execute(text(
+                f"SHOW COLUMNS FROM pipeline_batches LIKE '{column_name}'"
+            ))
+            if not result.fetchone():
+                print(f"Adding '{column_name}' column to pipeline_batches...")
+                conn.execute(text(
+                    f"ALTER TABLE pipeline_batches ADD COLUMN {column_name} {column_definition}"
+                ))
+                conn.commit()
 
     print("✅ Tables de la base de données vérifiées/créées")

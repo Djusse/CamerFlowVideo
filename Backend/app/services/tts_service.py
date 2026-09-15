@@ -44,6 +44,9 @@ _FRENCH_WORDS = {
 class TTSService:
     DEFAULT_VOICE_FR = "fr-FR-DeniseNeural"
     DEFAULT_VOICE_EN = "en-US-JennyNeural"
+    STREAM_ATTEMPTS = 3
+    MIN_STREAM_TIMEOUT_SECONDS = 60.0
+    MAX_STREAM_TIMEOUT_SECONDS = 180.0
 
     def __init__(self, storage_service: StorageService) -> None:
         self._storage = storage_service
@@ -75,6 +78,10 @@ class TTSService:
         6. Return TTSResult with presigned URL and timing list.
         """
         # 1 — Voice selection
+        text = (text or "").strip()
+        if not text:
+            raise TTSSynthesisError("Edge TTS ne peut pas synthétiser un texte vide.")
+
         effective_language = language or self._detect_language(text)
         voice = (
             self.DEFAULT_VOICE_FR
@@ -82,37 +89,103 @@ class TTSService:
             else self.DEFAULT_VOICE_EN
         )
 
-        # 2 — Streaming synthesis (20s timeout)
-        communicate = edge_tts.Communicate(
-            text,
-            voice,
-            boundary="WordBoundary",
+        # 2 — Streaming synthesis. Le délai dépend légèrement de la longueur du
+        # texte, avec des bornes strictes pour éviter qu'une connexion bloquée ne
+        # monopolise un worker. Une nouvelle connexion est créée à chaque essai :
+        # edge-tts ne garantit pas qu'un flux interrompu soit réutilisable.
+        timeout_seconds = min(
+            self.MAX_STREAM_TIMEOUT_SECONDS,
+            max(
+                self.MIN_STREAM_TIMEOUT_SECONDS,
+                30.0 + len(text) / 15.0,
+            ),
         )
         audio_chunks: List[bytes] = []
         timings: List[WordTiming] = []
+        last_error: Optional[Exception] = None
 
-        async def _stream_tts():
-            async for chunk in communicate.stream():
-                if chunk["type"] == "audio":
-                    audio_chunks.append(chunk["data"])
-                elif chunk["type"] == "WordBoundary":
-                    timings.append(
-                        WordTiming(
-                            word=chunk["text"],
-                            offset_ms=chunk["offset"] // 10_000,   # 100 ns → ms
-                            duration_ms=chunk["duration"] // 10_000,
+        for attempt in range(1, self.STREAM_ATTEMPTS + 1):
+            communicate = edge_tts.Communicate(
+                text,
+                voice,
+                boundary="WordBoundary",
+            )
+            attempt_audio_chunks: List[bytes] = []
+            attempt_timings: List[WordTiming] = []
+
+            async def _stream_tts():
+                async for chunk in communicate.stream():
+                    if chunk["type"] == "audio":
+                        attempt_audio_chunks.append(chunk["data"])
+                    elif chunk["type"] == "WordBoundary":
+                        attempt_timings.append(
+                            WordTiming(
+                                word=chunk["text"],
+                                offset_ms=chunk["offset"] // 10_000,   # 100 ns → ms
+                                duration_ms=chunk["duration"] // 10_000,
+                            )
                         )
-                    )
 
-        try:
-            await asyncio.wait_for(_stream_tts(), timeout=60.0)
-        except Exception as exc:
-            logger.exception(
-                "TTSService: Edge TTS synthesis failed — batch_id=%s row_id=%s",
+            try:
+                await asyncio.wait_for(_stream_tts(), timeout=timeout_seconds)
+                if not attempt_audio_chunks:
+                    raise TTSSynthesisError(
+                        "Edge TTS n'a retourné aucune donnée audio."
+                    )
+                if not attempt_timings:
+                    raise TTSSynthesisError(
+                        "Edge TTS n'a retourné aucun timing de mot (WordBoundary)."
+                    )
+                audio_chunks = attempt_audio_chunks
+                timings = attempt_timings
+                last_error = None
+                break
+            except TTSSynthesisError:
+                # Un résultat structurellement incomplet ne sera pas réparé par
+                # une reconnexion : conserver le diagnostic métier précis.
+                raise
+            except Exception as exc:  # noqa: BLE001
+                last_error = exc
+                logger.warning(
+                    "TTSService: Edge TTS attempt failed — batch_id=%s row_id=%s "
+                    "attempt=%d/%d error_type=%s text_length=%d",
+                    batch_id,
+                    row_id,
+                    attempt,
+                    self.STREAM_ATTEMPTS,
+                    type(exc).__name__,
+                    len(text),
+                )
+                if attempt < self.STREAM_ATTEMPTS:
+                    await asyncio.sleep(float(attempt))
+
+        if last_error is not None or not audio_chunks or not timings:
+            error_type = type(last_error).__name__ if last_error else "IncompleteResult"
+            logger.error(
+                "TTSService: Edge TTS synthesis failed after retries — "
+                "batch_id=%s row_id=%s attempts=%d error_type=%s "
+                "audio_chunks=%d boundaries=%d text_length=%d",
                 batch_id,
                 row_id,
+                self.STREAM_ATTEMPTS,
+                error_type,
+                len(audio_chunks),
+                len(timings),
+                len(text),
+                exc_info=(
+                    type(last_error),
+                    last_error,
+                    last_error.__traceback__,
+                ) if last_error else False,
             )
-            raise TTSSynthesisError("La synthèse vocale Edge TTS a échoué.") from exc
+            if last_error:
+                raise TTSSynthesisError(
+                    "La synthèse vocale Edge TTS a échoué après "
+                    f"{self.STREAM_ATTEMPTS} tentatives ({error_type})."
+                ) from last_error
+            raise TTSSynthesisError(
+                "La synthèse vocale Edge TTS a échoué : résultat incomplet."
+            )
 
         # 3 — Assemble MP3
         audio_bytes = b"".join(audio_chunks)
@@ -149,15 +222,27 @@ class TTSService:
         timings_key = f"pipeline/batches/{batch_id}/{row_id}/timings.json"
 
         # Upload MP3
-        self._storage.put_object(mp3_key, audio_bytes, content_type="audio/mpeg")
+        if not self._storage.put_object(
+            mp3_key,
+            audio_bytes,
+            content_type="audio/mpeg",
+        ):
+            raise TTSSynthesisError(
+                "Le stockage du fichier audio Edge TTS a échoué."
+            )
 
         # Serialise timings to JSON and upload
         timings_payload = json.dumps(
             [asdict(t) for t in timings], ensure_ascii=False
         ).encode("utf-8")
-        self._storage.put_object(
-            timings_key, timings_payload, content_type="application/json"
-        )
+        if not self._storage.put_object(
+            timings_key,
+            timings_payload,
+            content_type="application/json",
+        ):
+            raise TTSSynthesisError(
+                "Le stockage des timings Edge TTS a échoué."
+            )
 
         # 6 — Build URL for the MP3
         mp3_url = self._storage.get_object_url(mp3_key) or mp3_key

@@ -10,7 +10,7 @@ import uuid
 import enum
 from datetime import datetime
 
-from sqlalchemy import Column, String, Integer, DateTime, Text, JSON, ForeignKey, Enum as SqEnum
+from sqlalchemy import Boolean, Column, String, Integer, DateTime, Text, JSON, ForeignKey, Enum as SqEnum
 from sqlalchemy.orm import relationship
 
 from app.models.base import Base
@@ -41,8 +41,13 @@ class PipelineBatch(Base):
 
     id         = Column(String(36),  primary_key=True, default=lambda: str(uuid.uuid4()))
     user_id    = Column(String(36),  ForeignKey("users.id"), nullable=False)
-    filename   = Column(String(255), nullable=True)
+    filename   = Column(String(255),  nullable=True)
     total_rows = Column(Integer,     default=0)
+    # Contexte figé au lancement : il ne doit pas changer si les paramètres
+    # utilisateur sont modifiés pendant l'exécution d'un batch.
+    publication_mode = Column(String(20), default="SIMULATION", nullable=False)
+    real_publication_confirmed = Column(Boolean, default=False, nullable=False)
+    source     = Column(String(40), default="excel_direct", nullable=False)
     # REVIEW_PENDING | READY | RUNNING | COMPLETED | FAILED
     status     = Column(String(20),  default="RUNNING", nullable=False)
     created_at = Column(DateTime,    default=datetime.utcnow)

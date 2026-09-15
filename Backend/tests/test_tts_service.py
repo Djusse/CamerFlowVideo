@@ -110,3 +110,59 @@ def test_synthesize_propagates_stream_failure_without_writing_files():
             )
 
     storage.put_object.assert_not_called()
+
+
+def test_synthesize_retries_after_transient_stream_failure():
+    storage = make_storage()
+    successful_chunks = [
+        {"type": "audio", "data": b"mp3-data"},
+        {
+            "type": "WordBoundary",
+            "text": "Bonjour",
+            "offset": 0,
+            "duration": 3_000_000,
+        },
+    ]
+    failing_communicate = MagicMock()
+
+    async def failing_stream():
+        raise TimeoutError("network timeout")
+        yield  # pragma: no cover - makes this an async generator
+
+    failing_communicate.stream = failing_stream
+
+    with patch(
+        "app.services.tts_service.edge_tts.Communicate",
+        side_effect=[failing_communicate, FakeCommunicate(successful_chunks)],
+    ) as communicate:
+        result = asyncio.run(
+            TTSService(storage).synthesize("Bonjour", "batch-1", "row-1")
+        )
+
+    assert result.timings[0].word == "Bonjour"
+    assert communicate.call_count == 2
+
+
+def test_synthesize_rejects_explicit_storage_failure():
+    storage = make_storage()
+    storage.put_object.return_value = False
+    chunks = [
+        {"type": "audio", "data": b"mp3-data"},
+        {
+            "type": "WordBoundary",
+            "text": "Bonjour",
+            "offset": 0,
+            "duration": 3_000_000,
+        },
+    ]
+
+    with patch(
+        "app.services.tts_service.edge_tts.Communicate",
+        return_value=FakeCommunicate(chunks),
+    ):
+        with pytest.raises(TTSSynthesisError, match="stockage du fichier audio"):
+            asyncio.run(
+                TTSService(storage).synthesize("Bonjour", "batch-1", "row-1")
+            )
+
+    storage.put_object.assert_called_once()

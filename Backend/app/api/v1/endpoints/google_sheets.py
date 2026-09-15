@@ -15,6 +15,7 @@ from app.services.oauth_service import OAuthService
 from app.api.deps import get_current_user, get_oauth_service, get_db
 from app.models.user import User
 from app.models.auto_publish_config import AutoPublishConfig
+from app.models.video_settings import VideoSettings
 
 logger = logging.getLogger(__name__)
 
@@ -385,12 +386,19 @@ async def process_spreadsheet_data(
             return BatchProcessResponse(success=True, batch_id=None, total=0, errors=["Aucune ligne à traiter"])
 
         file_bytes = rows_to_xlsx_bytes(rows_to_process)
+        video_settings = db.query(VideoSettings).filter(
+            VideoSettings.user_id == current_user.id
+        ).first()
+        publication_mode = (video_settings.publication_mode if video_settings else "SIMULATION") or "SIMULATION"
         orchestrator = PipelineOrchestrator()
         batch_id = await orchestrator.prepare_batch(
             file_bytes=file_bytes,
             filename=f"google_sheets_{spreadsheet_id}.xlsx",
             user_id=str(current_user.id),
             db=db,
+            publication_mode=publication_mode,
+            real_publication_confirmed=publication_mode == "REAL_ALLOWED",
+            source="google_sheets_review",
         )
 
         logger.info(

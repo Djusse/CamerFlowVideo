@@ -23,6 +23,7 @@ from sqlalchemy.orm import Session
 from app.api.deps import get_current_user, get_current_user_from_query, get_db
 from app.models.pipeline import PipelineBatch, PipelineRow, PipelineStatus
 from app.models.user import User
+from app.models.video_settings import VideoSettings
 from app.services.pipeline_orchestrator import PipelineOrchestrator
 from app.services.excel_importer import ExcelImporter, excel_row_to_preview
 
@@ -122,6 +123,12 @@ async def run_pipeline(
 
     file_bytes = await file.read()
 
+    video_settings = db.query(VideoSettings).filter(
+        VideoSettings.user_id == current_user.id
+    ).first()
+    publication_mode = (video_settings.publication_mode if video_settings else "SIMULATION") or "SIMULATION"
+    real_confirmed = publication_mode == "REAL_ALLOWED"
+
     orchestrator = PipelineOrchestrator()
 
     try:
@@ -132,6 +139,9 @@ async def run_pipeline(
             db=db,
             script_version_id=script_version_id,
             force=force,
+            publication_mode=publication_mode,
+            real_publication_confirmed=real_confirmed,
+            source="excel_direct",
         )
     except ValueError as exc:
         # L'orchestrateur lève ValueError quand aucune ligne valide n'est trouvée
