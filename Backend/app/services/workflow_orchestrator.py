@@ -44,6 +44,11 @@ class WorkflowOrchestrator:
         """
         Agrège le texte provenant de sources hétérogènes (URL, Fichier PDF/Word/Excel, Idée brute).
         Utilise content_extractor pour uniformiser le contenu avant l'envoi à l'IA.
+
+        Les documents téléversés disposent toujours d'une copie locale (voir
+        ``source_documents.upload_source_document``). Cette copie est lue en
+        priorité afin de ne jamais faire attendre l'utilisateur sur une lecture
+        réseau R2/MinIO, qui peut être lente ou momentanément indisponible.
         """
         combined_text = []
         for doc in source_docs:
@@ -54,30 +59,38 @@ class WorkflowOrchestrator:
                 combined_text.append(f"--- IDEA ---\n{doc.url}")
             else:
                 content = None
-                # 1. Tentative MinIO
-                try:
-                    object_name = f"projects/{doc.project_id}/sources/{doc.filename}"
-                    response = minio_client.get_object(MINIO_BUCKET, object_name)
-                    content = response.read()
-                except Exception as e:
-                    print(f"MinIO get_object échoué pour {doc.filename}: {e}. Tentative lecture fichier local...")
+                # 1. Copie locale en priorité (aucun appel réseau)
+                possible_paths = [
+                    os.path.join("uploads", "projects", doc.project_id, "sources", doc.filename),
+                    os.path.join("uploads", doc.filename),
+                    doc.url.replace("local://", "") if doc.url else ""
+                ]
+                for path in possible_paths:
+                    if path and os.path.exists(path):
+                        try:
+                            with open(path, "rb") as f:
+                                content = f.read()
+                            logger.info(
+                                "Document source lu depuis le disque local : %s", path
+                            )
+                            break
+                        except Exception as ex:
+                            logger.warning(
+                                "Erreur lecture fichier local %s : %s", path, ex
+                            )
 
-                # 2. Fallback lecture fichier local si MinIO non disponible
+                # 2. Repli sur la couche de stockage (cache local, MySQL puis
+                # MinIO/R2 avec timeouts bornés).
                 if content is None:
-                    possible_paths = [
-                        os.path.join("uploads", "projects", doc.project_id, "sources", doc.filename),
-                        os.path.join("uploads", doc.filename),
-                        doc.url.replace("local://", "") if doc.url else ""
-                    ]
-                    for path in possible_paths:
-                        if path and os.path.exists(path):
-                            try:
-                                with open(path, "rb") as f:
-                                    content = f.read()
-                                print(f"Fichier local lu avec succès: {path}")
-                                break
-                            except Exception as ex:
-                                print(f"Erreur lecture fichier local {path}: {ex}")
+                    object_name = f"projects/{doc.project_id}/sources/{doc.filename}"
+                    try:
+                        content = self.storage_service.get_object_bytes(object_name)
+                    except Exception as e:
+                        logger.warning(
+                            "Lecture du stockage échouée pour %s : %s",
+                            doc.filename,
+                            e,
+                        )
 
                 if content:
                     try:

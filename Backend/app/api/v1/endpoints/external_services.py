@@ -66,8 +66,13 @@ def get_external_services():
     minio_endpoint = os.getenv("MINIO_ENDPOINT")
     minio_access_key = os.getenv("MINIO_ACCESS_KEY")
     minio_secret_key = os.getenv("MINIO_SECRET_KEY")
-    minio_bucket = os.getenv("MINIO_BUCKET")
-    minio_configured = bool(minio_endpoint and minio_access_key and minio_secret_key and minio_bucket)
+    minio_bucket = os.getenv("MINIO_BUCKET") or os.getenv("MINIO_BUCKET_NAME")
+    minio_configured = bool(
+        minio_endpoint
+        and minio_access_key
+        and minio_secret_key
+        and minio_bucket
+    )
     services.append(ServiceConfig(
         id="minio",
         name="Stockage S3/MinIO",

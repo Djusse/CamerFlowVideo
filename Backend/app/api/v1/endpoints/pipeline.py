@@ -13,14 +13,17 @@ Requirements : 1.9, 9.1, 15.1, 15.4
 import asyncio
 import json
 import logging
+import os
 from typing import Any, List, Optional
+from urllib.parse import unquote, urlparse
 
-from fastapi import APIRouter, Depends, File, Form, HTTPException, UploadFile, status
-from fastapi.responses import StreamingResponse
+from fastapi import APIRouter, Depends, File, Form, HTTPException, Request, UploadFile, status
+from fastapi.responses import Response, StreamingResponse
 from pydantic import BaseModel
 from sqlalchemy.orm import Session
 
 from app.api.deps import get_current_user, get_current_user_from_query, get_db
+from app.crud.stored_file import get_file
 from app.models.pipeline import PipelineBatch, PipelineRow, PipelineStatus
 from app.models.user import User
 from app.models.video_settings import VideoSettings
@@ -30,6 +33,71 @@ from app.services.excel_importer import ExcelImporter, excel_row_to_preview
 logger = logging.getLogger(__name__)
 
 router = APIRouter()
+
+
+def _get_legacy_minio_object(video_url: Optional[str]):
+    """Retourne un client et une clé pour une ancienne URL MinIO locale.
+
+    Les anciennes lignes Pipeline ont été produites avec un MinIO local et
+    contiennent encore une URL présignée vers ce stockage. Après le passage à
+    R2, le client principal ne peut plus retrouver ces objets. Ce fallback ne
+    s'active que pour une URL historique explicite et reste côté backend.
+    """
+    if not video_url:
+        return None
+
+    parsed = urlparse(video_url.strip())
+    if parsed.scheme not in {"http", "https"} or not parsed.netloc:
+        return None
+
+    configured_endpoint = os.getenv("MINIO_LEGACY_ENDPOINT")
+    parsed_hostname = (parsed.hostname or "").lower()
+    local_hosts = {"localhost", "127.0.0.1", "::1", "minio"}
+    if configured_endpoint:
+        configured_url = urlparse(
+            configured_endpoint if "://" in configured_endpoint
+            else f"//{configured_endpoint}"
+        )
+        configured_host = configured_url.netloc.lower()
+        if parsed.netloc.lower() != configured_host:
+            return None
+        legacy_endpoint = configured_host
+    else:
+        if parsed_hostname not in local_hosts:
+            return None
+        legacy_endpoint = parsed.netloc
+
+    path_parts = [unquote(part) for part in parsed.path.split("/") if part]
+    if len(path_parts) < 2:
+        return None
+
+    bucket_name = path_parts[0]
+    object_name = "/".join(path_parts[1:])
+    legacy_secure = os.getenv(
+        "MINIO_LEGACY_SECURE",
+        "true" if parsed.scheme.lower() == "https" else "false",
+    ).lower() == "true"
+    access_key = os.getenv("MINIO_LEGACY_ACCESS_KEY") or os.getenv("MINIO_ROOT_USER")
+    secret_key = os.getenv("MINIO_LEGACY_SECRET_KEY") or os.getenv("MINIO_ROOT_PASSWORD")
+    if not access_key or not secret_key:
+        logger.warning(
+            "Fallback MinIO legacy ignoré : identifiants MINIO_LEGACY_* absents."
+        )
+        return None
+
+    try:
+        from minio import Minio
+
+        client = Minio(
+            legacy_endpoint,
+            access_key=access_key,
+            secret_key=secret_key,
+            secure=legacy_secure,
+        )
+        return client, bucket_name, object_name
+    except Exception as exc:
+        logger.warning("Création du client MinIO legacy impossible : %s", exc)
+        return None
 
 # ---------------------------------------------------------------------------
 # Schémas de réponse Pydantic
@@ -98,6 +166,7 @@ async def run_pipeline(
     file: UploadFile = File(...),
     script_version_id: str | None = Form(None),
     force: bool = Form(False),
+    generate_only: bool = Form(False),
     db: Session = Depends(get_db),
     current_user: User = Depends(get_current_user),
 ):
@@ -107,6 +176,13 @@ async def run_pipeline(
     - Valide que le fichier est au format `.xlsx` ou `.xls`.
     - Délègue le parsing et l'orchestration à `PipelineOrchestrator.run_batch`.
     - Retourne le `batch_id` immédiatement (traitement en arrière-plan).
+
+    ``generate_only=True`` force la simulation : la vidéo est générée et rendue
+    disponible sans aucun appel de publication externe. C'est le mode utilisé par
+    l'étape « Génération vidéo » du workflow manuel, où la publication effective
+    relève de l'étape suivante (PublicationManager). Sans ce garde-fou, un
+    réglage global ``REAL_ALLOWED`` dans Settings déclenchait une publication
+    réelle dès l'écran de génération.
 
     Codes retour :
     - **202** : Batch démarré avec succès.
@@ -123,11 +199,24 @@ async def run_pipeline(
 
     file_bytes = await file.read()
 
-    video_settings = db.query(VideoSettings).filter(
-        VideoSettings.user_id == current_user.id
-    ).first()
-    publication_mode = (video_settings.publication_mode if video_settings else "SIMULATION") or "SIMULATION"
-    real_confirmed = publication_mode == "REAL_ALLOWED"
+    # Le mode est figé au lancement du batch pour rester stable pendant toute
+    # l'exécution, même si l'utilisateur modifie ses réglages entre-temps.
+    publication_mode = "SIMULATION"
+    real_confirmed = False
+    if not generate_only:
+        video_settings = db.query(VideoSettings).filter(
+            VideoSettings.user_id == current_user.id
+        ).first()
+        publication_mode = (
+            video_settings.publication_mode if video_settings else "SIMULATION"
+        ) or "SIMULATION"
+        real_confirmed = publication_mode == "REAL_ALLOWED"
+    else:
+        logger.info(
+            "run_pipeline : generate_only=True — batch limité à la génération "
+            "vidéo (aucune publication externe) user_id=%s",
+            current_user.id,
+        )
 
     orchestrator = PipelineOrchestrator()
 
@@ -530,6 +619,226 @@ async def stream_pipeline_status(
             "Connection": "keep-alive",
             "X-Accel-Buffering": "no",  # Disable nginx buffering
         },
+    )
+
+
+# ---------------------------------------------------------------------------
+# GET /pipeline/video/{row_id}/stream
+# ---------------------------------------------------------------------------
+
+@router.get(
+    "/video/{row_id}/stream",
+    summary="Lire une vidéo Pipeline via un proxy backend authentifié",
+)
+def stream_pipeline_video(
+    row_id: str,
+    request: Request,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user_from_query),
+):
+    """Diffuse une vidéo sans exposer d'URL présignée expirante au navigateur.
+
+    Le navigateur reçoit une URL stable CamerFlow et le backend renouvelle l'accès
+    au stockage à chaque requête. Le support des requêtes Range est nécessaire au
+    lecteur HTML5 et aux reprises de téléchargement.
+    """
+    row = db.query(PipelineRow).filter(
+        PipelineRow.id == row_id,
+        PipelineRow.user_id == str(current_user.id),
+    ).first()
+    if row is None:
+        raise HTTPException(status_code=404, detail="Ligne introuvable.")
+
+    row_status = row.status.value if hasattr(row.status, "value") else str(row.status)
+    if row_status not in {"READY", "PUBLISHED"}:
+        raise HTTPException(status_code=404, detail="La vidéo n'est pas encore disponible.")
+
+    object_key = f"pipeline/batches/{row.batch_id}/{row_id}/video.mp4"
+    range_header = request.headers.get("range")
+    minio_object = None
+    total_size: Optional[int] = None
+    content_type = "video/mp4"
+
+    try:
+        from app.core.minio_client import MINIO_BUCKET, minio_client
+
+        if minio_client.bucket_exists(MINIO_BUCKET):
+            stat = minio_client.stat_object(MINIO_BUCKET, object_key)
+            minio_object = (minio_client, MINIO_BUCKET, object_key)
+            total_size = stat.size
+            content_type = stat.content_type or content_type
+    except Exception as exc:
+        logger.info("stream_pipeline_video : lecture R2 indisponible — %s", exc)
+
+    # Compatibilité avec les vidéos produites avant le passage de MinIO local à
+    # R2. Le client legacy est créé uniquement si la référence historique
+    # pointe vers un objet concret ; l'URL présignée n'est jamais transmise.
+    if minio_object is None:
+        legacy_object = _get_legacy_minio_object(row.video_url)
+        if legacy_object:
+            legacy_client, legacy_bucket, legacy_key = legacy_object
+            try:
+                if legacy_client.bucket_exists(legacy_bucket):
+                    stat = legacy_client.stat_object(legacy_bucket, legacy_key)
+                    minio_object = (legacy_client, legacy_bucket, legacy_key)
+                    total_size = stat.size
+                    content_type = stat.content_type or content_type
+                    logger.info(
+                        "stream_pipeline_video : vidéo legacy retrouvée — row_id=%s",
+                        row_id,
+                    )
+            except Exception as exc:
+                logger.info(
+                    "stream_pipeline_video : lecture MinIO legacy indisponible — %s",
+                    exc,
+                )
+
+    if minio_object and total_size is not None:
+        start = 0
+        end = total_size - 1
+        status_code = 200
+
+        if range_header:
+            if not range_header.startswith("bytes=") or "," in range_header:
+                raise HTTPException(status_code=416, detail="Plage vidéo non supportée.")
+            raw_range = range_header[6:].strip()
+            raw_start, raw_end = (raw_range.split("-", 1) + [""])[:2]
+            try:
+                if raw_start:
+                    start = int(raw_start)
+                    end = int(raw_end) if raw_end else end
+                else:
+                    suffix_length = int(raw_end)
+                    start = max(total_size - suffix_length, 0)
+                if start < 0 or start >= total_size or end < start:
+                    raise ValueError
+                end = min(end, total_size - 1)
+            except (TypeError, ValueError):
+                raise HTTPException(status_code=416, detail="Plage vidéo invalide.") from None
+            status_code = 206
+
+        length = end - start + 1
+        source = None
+        try:
+            storage_client, bucket_name, key = minio_object
+            source = storage_client.get_object(
+                bucket_name,
+                key,
+                offset=start,
+                length=length,
+            )
+
+            def iter_object():
+                try:
+                    while True:
+                        try:
+                            chunk = source.read(1024 * 1024)
+                        except (TimeoutError, OSError) as exc:
+                            # Une lecture R2 peut expirer après l'envoi des
+                            # en-têtes HTTP. À ce stade, il n'est plus possible
+                            # de modifier le code HTTP : on arrête proprement
+                            # le flux plutôt que de produire une exception ASGI.
+                            logger.warning(
+                                "stream_pipeline_video : timeout pendant la lecture R2 — row_id=%s : %s",
+                                row_id,
+                                exc,
+                            )
+                            break
+                        except Exception as exc:
+                            # urllib3 remonte selon sa version une exception
+                            # dédiée qui n'est pas toujours importable de la
+                            # même manière. Le générateur reste résilient aux
+                            # erreurs tardives de transport.
+                            logger.warning(
+                                "stream_pipeline_video : erreur de lecture R2 — row_id=%s : %s",
+                                row_id,
+                                exc,
+                            )
+                            break
+                        if not chunk:
+                            break
+                        yield chunk
+                finally:
+                    try:
+                        source.close()
+                    except Exception as exc:
+                        logger.debug(
+                            "stream_pipeline_video : fermeture du flux impossible — row_id=%s : %s",
+                            row_id,
+                            exc,
+                        )
+                    try:
+                        source.release_conn()
+                    except Exception as exc:
+                        logger.debug(
+                            "stream_pipeline_video : libération de la connexion impossible — row_id=%s : %s",
+                            row_id,
+                            exc,
+                        )
+
+            headers = {
+                "Accept-Ranges": "bytes",
+                "Content-Length": str(length),
+                "Cache-Control": "no-store",
+            }
+            if status_code == 206:
+                headers["Content-Range"] = f"bytes {start}-{end}/{total_size}"
+            return StreamingResponse(
+                iter_object(),
+                status_code=status_code,
+                media_type=content_type,
+                headers=headers,
+            )
+        except Exception as exc:
+            if source is not None:
+                try:
+                    source.close()
+                except Exception:
+                    pass
+                try:
+                    source.release_conn()
+                except Exception:
+                    pass
+            logger.warning("stream_pipeline_video : lecture MinIO impossible — %s", exc)
+
+    stored = get_file(db, object_key)
+    if not stored or not stored.data:
+        raise HTTPException(status_code=404, detail="Vidéo non disponible.")
+
+    data = bytes(stored.data)
+    total_size = len(data)
+    start = 0
+    end = total_size - 1
+    status_code = 200
+    if range_header:
+        if not range_header.startswith("bytes=") or "," in range_header:
+            raise HTTPException(status_code=416, detail="Plage vidéo non supportée.")
+        raw_start, raw_end = (range_header[6:].strip().split("-", 1) + [""])[:2]
+        try:
+            if raw_start:
+                start = int(raw_start)
+                end = int(raw_end) if raw_end else end
+            else:
+                start = max(total_size - int(raw_end), 0)
+            if start < 0 or start >= total_size or end < start:
+                raise ValueError
+            end = min(end, total_size - 1)
+            status_code = 206
+        except (TypeError, ValueError):
+            raise HTTPException(status_code=416, detail="Plage vidéo invalide.") from None
+
+    headers = {
+        "Accept-Ranges": "bytes",
+        "Content-Length": str(end - start + 1),
+        "Cache-Control": "no-store",
+    }
+    if status_code == 206:
+        headers["Content-Range"] = f"bytes {start}-{end}/{total_size}"
+    return Response(
+        content=data[start:end + 1],
+        status_code=status_code,
+        media_type=stored.content_type or "video/mp4",
+        headers=headers,
     )
 
 

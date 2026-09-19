@@ -12,5 +12,6 @@ from .enums import SourceType, VideoFormat, VideoStatus, PublishStatus, Platform
 from .stored_file import StoredFile
 from .auto_publish_config import AutoPublishConfig
 from .social_oauth import SocialOAuthConnection, SocialPost
+from .zernio import ZernioTikTokConnection
 from .prompt_template import PromptTemplate
 from .pipeline import PipelineStatus, PipelineBatch, PipelineRow

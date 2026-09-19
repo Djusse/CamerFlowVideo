@@ -33,8 +33,12 @@ from app.core.branding_defaults import (
     DEFAULT_LOGO_FILES,
     DEFAULT_LOGO_KEY,
 )
-from app.core.minio_client import MINIO_SECURE
-from app.core.minio_client import MINIO_BUCKET, minio_client
+from app.core.minio_client import (
+    MINIO_BUCKET,
+    MINIO_PUBLIC_READ,
+    get_public_url,
+    minio_client,
+)
 
 logger = logging.getLogger(__name__)
 
@@ -46,14 +50,17 @@ DEFAULT_LOGO_LABELS = {
 
 
 def _build_logo_url(object_name: str) -> str:
-    """Construit l'URL publique d'un logo avec le protocole de MinIO."""
+    """Construit l'URL publique d'un logo."""
+    if MINIO_PUBLIC_READ:
+        return get_public_url(MINIO_BUCKET, object_name)
+
     minio_endpoint = os.getenv("MINIO_EXTERNAL_ENDPOINT") or os.getenv(
         "MINIO_ENDPOINT", "localhost:9000"
     )
     minio_endpoint = minio_endpoint.rstrip("/")
     if not minio_endpoint.startswith(("http://", "https://")):
-        protocol = "https" if MINIO_SECURE else "http"
-        minio_endpoint = f"{protocol}://{minio_endpoint}"
+        secure = os.getenv("MINIO_SECURE", "false").lower() == "true"
+        minio_endpoint = f"{'https' if secure else 'http'}://{minio_endpoint}"
     return f"{minio_endpoint}/{MINIO_BUCKET}/{object_name}"
 
 

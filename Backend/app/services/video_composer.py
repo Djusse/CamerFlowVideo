@@ -72,6 +72,13 @@ PLATFORM_FORMATS: dict[str, dict[str, Any]] = {
     "YouTube": {"width": 1920, "height": 1080, "fps": 30, "ratio": "16:9"},  # Paysage
 }
 
+# Contrainte technique imposée par TikTok : la plus petite dimension du média
+# doit atteindre 720 px (sinon ``picture_size_check_failed``). Comme pour le FPS,
+# réduire la résolution pour accélérer un rendu ne doit jamais produire un fichier
+# que la plateforme refusera. La contrainte est exprimée en plus petite dimension
+# afin de rester valable pour toute orientation (portrait, carré, paysage).
+TIKTOK_MIN_SHORT_SIDE = int(os.getenv("TIKTOK_MIN_SHORT_SIDE", "720"))
+
 # Dérivé de PLATFORM_FORMATS : supprime la duplication historiquement
 # contradictoire (Facebook était 1080×1920 ici et 1080×1080 là).
 RESOLUTIONS: dict[str, tuple[int, int]] = {
@@ -130,6 +137,56 @@ def _hex_to_rgb(hex_color: str) -> tuple[int, int, int]:
     g = int(hex_color[2:4], 16)
     b = int(hex_color[4:6], 16)
     return (r, g, b)
+
+
+def _resolve_export_fps(
+    platform: str,
+    format_config: dict[str, Any],
+    quality_config: dict[str, Any],
+) -> int:
+    """Retourne la cadence d'export sans laisser la qualité invalider TikTok."""
+    if str(platform or "").strip().lower() == "tiktok":
+        return int(format_config["fps"])
+    return int(quality_config["fps"])
+
+
+def _resolve_export_dimensions(
+    platform: str,
+    format_config: dict[str, Any],
+    quality_config: dict[str, Any],
+) -> tuple[int, int]:
+    """Retourne les dimensions d'export sans produire un média refusé par la cible.
+
+    La qualité pilote l'échelle du rendu (le mode ``test`` rend volontairement
+    petit pour accélérer la vérification du pipeline). TikTok impose en revanche
+    un minimum de 720 px sur la plus petite dimension : une vidéo 270×480
+    (mode ``test``) est rejetée côté plateforme après l'appel Zernio, ce qui fait
+    échouer toute la ligne alors que le rendu est correct. On ne descend donc
+    jamais sous ce seuil pour TikTok, et on conserve le ratio de la plateforme.
+    """
+    base_width = int(format_config["width"])
+    base_height = int(format_config["height"])
+    scale = float(quality_config["scale"])
+
+    width = max(1, int(base_width * scale))
+    height = max(1, int(base_height * scale))
+
+    if str(platform or "").strip().lower() != "tiktok":
+        return width, height
+
+    shortest = min(width, height)
+    if shortest < TIKTOK_MIN_SHORT_SIDE:
+        # Remonter proportionnellement : les deux dimensions sont arrondies au
+        # pixel pair supérieur, requis par l'encodeur H.264 en 4:2:0.
+        ratio = TIKTOK_MIN_SHORT_SIDE / shortest
+        width = int(base_width * scale * ratio)
+        height = int(base_height * scale * ratio)
+
+    if width % 2:
+        width += 1
+    if height % 2:
+        height += 1
+    return width, height
 
 
 def _resolve_quality_mode(
@@ -1444,14 +1501,23 @@ class VideoComposer:
 
             quality_config = self.QUALITY_MODES[quality_mode]
             
-            # Calculer dimensions finales selon le mode qualité
-            base_width = format_config["width"]
-            base_height = format_config["height"]
+            # Calculer dimensions finales selon le mode qualité. Pour TikTok, la
+            # qualité n'a pas le droit de descendre sous 720 px sur la plus petite
+            # dimension, sinon la plateforme refuse le média après l'appel Zernio.
             scale = quality_config["scale"]
-            
-            width = int(base_width * scale)
-            height = int(base_height * scale)
-            fps = quality_config["fps"]
+            width, height = _resolve_export_dimensions(
+                params.plateforme_cible,
+                format_config,
+                quality_config,
+            )
+            # TikTok refuse les cadences de test (10/15 FPS), même lorsque la
+            # résolution réduite est volontaire. La qualité ne doit donc jamais
+            # dégrader la cadence du fichier destiné à cette plateforme.
+            fps = _resolve_export_fps(
+                params.plateforme_cible,
+                format_config,
+                quality_config,
+            )
             
             logger.info(
                 "VideoComposer: composition %s×%s (%s) @ %dfps [mode=%s, scale=%.0f%%] pour %s — batch=%s row=%s",
@@ -1553,7 +1619,8 @@ class VideoComposer:
             _, tmp_video_path = tempfile.mkstemp(suffix=".mp4")
             logger.info("VideoComposer: export MP4 → %s", tmp_video_path)
             
-            # Utiliser les paramètres du mode qualité
+            # La cadence a déjà été normalisée par plateforme ci-dessus : les
+            # paramètres de qualité restent réservés à la vitesse/au bitrate.
             video.write_videofile(
                 tmp_video_path,
                 codec="libx264",

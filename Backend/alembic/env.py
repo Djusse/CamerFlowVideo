@@ -36,6 +36,7 @@ from app.models import (  # noqa: F401, E402
     VideoSettings,
 )
 from app.models.social_oauth import SocialOAuthConnection, SocialPost  # noqa: F401, E402
+from app.models.zernio import ZernioTikTokConnection  # noqa: F401, E402
 
 # Modèles Pipeline V2 (nouveaux)
 from app.models.prompt_template import PromptTemplate  # noqa: F401, E402

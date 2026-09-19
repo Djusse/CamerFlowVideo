@@ -216,8 +216,11 @@ def _setup_all_stubs():
 _stubs = _setup_all_stubs()
 
 from app.services.video_composer import (  # noqa: E402
+    TIKTOK_MIN_SHORT_SIDE,
     VideoComposer,
     VideoCompositionParams,
+    _resolve_export_dimensions,
+    _resolve_export_fps,
     _resolve_quality_mode,
     _supersample_factor,
     _wrap_balanced,
@@ -1149,6 +1152,69 @@ class TestQualityResolution:
     def test_composer_exposes_all_presets(self):
         """Le compositeur doit exposer les 4 presets, test inclus."""
         assert set(VideoComposer.QUALITY_MODES) == {"test", "low", "medium", "high"}
+
+    @pytest.mark.parametrize("quality_mode", ["test", "low", "medium", "high"])
+    def test_tiktok_always_exports_at_platform_fps(self, quality_mode):
+        """TikTok reste à 30 FPS même avec une qualité de prévisualisation."""
+        assert _resolve_export_fps(
+            "TikTok",
+            VideoComposer.PLATFORM_FORMATS["TikTok"],
+            VideoComposer.QUALITY_MODES[quality_mode],
+        ) == 30
+
+    @pytest.mark.parametrize("quality_mode", ["test", "low", "medium", "high"])
+    def test_tiktok_never_exports_below_720p(self, quality_mode):
+        """TikTok exige 720 px minimum : la qualité ne doit jamais passer dessous.
+
+        Le mode ``test`` (scale 0.25) produisait 270×480, refusé par TikTok avec
+        ``picture_size_check_failed`` après l'appel Zernio.
+        """
+        width, height = _resolve_export_dimensions(
+            "TikTok",
+            VideoComposer.PLATFORM_FORMATS["TikTok"],
+            VideoComposer.QUALITY_MODES[quality_mode],
+        )
+        assert min(width, height) >= TIKTOK_MIN_SHORT_SIDE
+        # Le ratio portrait doit rester respecté malgré le plancher.
+        assert abs((width / height) - (9 / 16)) < 0.01
+
+    def test_tiktok_keeps_ratio_when_upscaled_from_test_mode(self):
+        """Le passage au plancher conserve exactement le ratio 9:16."""
+        width, height = _resolve_export_dimensions(
+            "TikTok",
+            VideoComposer.PLATFORM_FORMATS["TikTok"],
+            VideoComposer.QUALITY_MODES["test"],
+        )
+        assert (width, height) == (720, 1280)
+
+    def test_non_tiktok_platforms_keep_quality_scale(self):
+        """Les autres plateformes conservent la résolution du preset choisi."""
+        assert _resolve_export_dimensions(
+            "Facebook",
+            VideoComposer.PLATFORM_FORMATS["Facebook"],
+            VideoComposer.QUALITY_MODES["test"],
+        ) == (270, 270)
+        assert _resolve_export_dimensions(
+            "LinkedIn",
+            VideoComposer.PLATFORM_FORMATS["LinkedIn"],
+            VideoComposer.QUALITY_MODES["high"],
+        ) == (1920, 1080)
+
+    def test_high_quality_tiktok_is_untouched(self):
+        """Le plancher ne modifie pas une résolution déjà conforme."""
+        assert _resolve_export_dimensions(
+            "TikTok",
+            VideoComposer.PLATFORM_FORMATS["TikTok"],
+            VideoComposer.QUALITY_MODES["high"],
+        ) == (1080, 1920)
+
+    def test_other_platforms_keep_quality_fps(self):
+        """Les autres plateformes conservent le FPS du preset choisi."""
+        assert _resolve_export_fps(
+            "Facebook",
+            VideoComposer.PLATFORM_FORMATS["Facebook"],
+            VideoComposer.QUALITY_MODES["test"],
+        ) == 10
 
 
 # ─────────────────────────────────────────────────────────────────────────────

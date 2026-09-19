@@ -67,7 +67,14 @@ class FacebookConnector(SocialProvider):
         params = {
             "client_id": self.app_id,
             "redirect_uri": self.redirect_uri or "",
-            "scope": "pages_manage_posts,pages_read_engagement",
+            # ``pages_show_list`` est indispensable pour découvrir les Pages
+            # administrées via ``/me/accounts`` ; ``publish_video`` autorise
+            # l'envoi du média. Sans ces portées, aucune Page cible ne peut être
+            # résolue et la publication Facebook est impossible.
+            "scope": (
+                "pages_manage_posts,pages_read_engagement,"
+                "pages_show_list,publish_video"
+            ),
             "response_type": "code",
         }
         auth_url = f"https://www.facebook.com/dialog/oauth?{urlencode(params)}"
@@ -163,6 +170,101 @@ class FacebookConnector(SocialProvider):
         except requests.exceptions.RequestException as exc:
             logger.error("Erreur réseau lors du refresh token Facebook : %s", exc)
             return None
+
+    # ------------------------------------------------------------------
+    # Résolution de la Page cible
+    # ------------------------------------------------------------------
+
+    def fetch_pages(self, access_token: str) -> list[Dict[str, Any]]:
+        """Liste les Pages administrées par l'utilisateur et leurs tokens.
+
+        L'API Graph n'accepte **pas** l'identifiant utilisateur comme cible
+        d'upload vidéo : ``POST /{user_id}/videos`` est rejeté. Seul un
+        identifiant de Page est valide, accompagné du *Page access token*
+        correspondant (un token utilisateur accepté par ``/me`` ne garantit pas
+        l'autorisation de publier sur une Page).
+
+        Args:
+            access_token: Token d'accès utilisateur obtenu après consentement.
+
+        Returns:
+            Liste de dictionnaires ``{"id", "name", "access_token"}``. La liste
+            est vide si l'utilisateur n'administre aucune Page.
+
+        Raises:
+            SocialPublishingError: En cas d'erreur réseau ou de refus de l'API.
+        """
+        if not access_token:
+            raise SocialPublishingError("Token d'accès manquant.", "Facebook")
+
+        url = f"{self.base_url}/me/accounts"
+        params = {
+            "fields": "id,name,access_token",
+            "access_token": access_token,
+        }
+
+        try:
+            response = requests.get(url, params=params, timeout=30)
+            response.raise_for_status()
+            payload = response.json()
+        except requests.exceptions.RequestException as exc:
+            raise SocialPublishingError(str(exc), "Facebook") from exc
+
+        if "error" in payload:
+            raise SocialPublishingError(
+                "Impossible de lister les Pages Facebook : "
+                f"{payload['error'].get('message', 'Inconnu')}",
+                "Facebook",
+            )
+
+        pages = [
+            page
+            for page in payload.get("data", [])
+            if isinstance(page, dict) and page.get("id")
+        ]
+        logger.info("%d Page(s) Facebook accessible(s) pour ce compte.", len(pages))
+        return pages
+
+    async def resolve_page(
+        self,
+        access_token: str,
+        preferred_page_id: Optional[str] = None,
+    ) -> tuple[Optional[str], Optional[str]]:
+        """Détermine l'identifiant de Page et le token à utiliser pour publier.
+
+        Args:
+            access_token: Token utilisateur ou de Page disponible.
+            preferred_page_id: Page explicitement souhaitée, si connue.
+
+        Returns:
+            Tuple ``(page_id, page_access_token)``. ``(None, None)`` lorsque
+            aucune Page n'est administrable.
+        """
+        import asyncio
+
+        try:
+            pages = await asyncio.to_thread(self.fetch_pages, access_token)
+        except SocialPublishingError as exc:
+            logger.warning("Résolution des Pages Facebook impossible : %s", exc)
+            return None, None
+
+        if not pages:
+            return None, None
+
+        if preferred_page_id:
+            for page in pages:
+                if str(page.get("id")) == str(preferred_page_id):
+                    return str(page["id"]), page.get("access_token") or access_token
+
+        if len(pages) > 1:
+            logger.warning(
+                "Plusieurs Pages Facebook disponibles (%s) ; la première est utilisée. "
+                "Renseignez la Page souhaitée pour lever l'ambiguïté.",
+                ", ".join(f"{page.get('id')}={page.get('name')!r}" for page in pages),
+            )
+
+        first = pages[0]
+        return str(first["id"]), first.get("access_token") or access_token
 
     # ------------------------------------------------------------------
     # Upload vidéo (3 étapes — Chunked Transfer)

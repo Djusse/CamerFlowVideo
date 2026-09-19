@@ -7,6 +7,7 @@ import os
 import io
 import json
 import math
+import asyncio
 import logging
 import tempfile
 import requests
@@ -21,6 +22,14 @@ from app.models.video_version import VideoVersion
 from app.core.config import settings
 
 logger = logging.getLogger(__name__)
+
+
+class AccessTokenRejected(Exception):
+    """Jeton d'accès refusé par la plateforme, alors qu'un refresh peut le corriger.
+
+    Distinct d'une erreur métier (quota, permissions, format) : seul ce cas
+    justifie de renouveler le jeton puis de rejouer l'appel une fois.
+    """
 
 
 class SocialPublisher(ABC):
@@ -45,46 +54,125 @@ class SocialPublisher(ABC):
         """Vérifier le statut d'une publication"""
         pass
     
-    async def get_access_token(self, connection: SocialOAuthConnection, db: Session = None) -> str:
-        """Récupérer et rafraîchir si nécessaire le token d'accès"""
-        # Vérifier si le token est expiré (avec marge de 5 minutes)
-        token_expiry_buffer = timedelta(minutes=5)
+    # Marge de sécurité appliquée avant l'expiration annoncée d'un jeton. Les
+    # access tokens ne vivent qu'une heure : sans marge, un upload résumable
+    # démarré juste avant l'échéance se terminait en 401 au milieu des chunks.
+    ACCESS_TOKEN_SAFETY_MARGIN = timedelta(minutes=10)
+
+    # Marqueurs d'un refresh token réellement inutilisable (révocation, retrait
+    # d'accès côté fournisseur). Ces cas exigent une reconnexion manuelle ;
+    # tout autre échec (réseau, 5xx, 429) est transitoire et ne doit jamais
+    # condamner la connexion.
+    PERMANENT_REFRESH_ERRORS = (
+        "invalid_grant",
+        "invalid_client",
+        "unauthorized_client",
+        "expired or revoked",
+        "access_denied",
+        "revoked",
+    )
+
+    @classmethod
+    def _is_permanent_refresh_error(cls, exc: Exception) -> bool:
+        """Distingue une révocation définitive d'une panne temporaire."""
+        message = str(exc).lower()
+        if any(marker in message for marker in cls.PERMANENT_REFRESH_ERRORS):
+            return True
+
+        status = getattr(getattr(exc, "response", None), "status_code", None)
+        return status in (400, 401)
+
+    async def _refresh_access_token(
+        self,
+        connection: SocialOAuthConnection,
+        db: Optional[Session],
+        *,
+        reason: str,
+    ) -> str:
+        """Échange le refresh token contre un nouvel access token.
+
+        Le refresh token Google reste valable jusqu'à révocation (plusieurs
+        mois) alors que l'access token expire en une heure : le renouveler
+        prolonge donc la connexion sans reconnexion de l'utilisateur.
+        """
+        if not connection.refresh_token_cipher:
+            raise Exception(
+                f"Connexion {self.provider_name} sans refresh token — "
+                "reconnectez le compte pour autoriser le renouvellement automatique"
+            )
+
+        if not db:
+            raise Exception("Token expiré - Veuillez vous reconnecter à la plateforme")
+
+        refresh_token = oauth_manager.decrypt_token(connection.refresh_token_cipher)
+        provider = oauth_manager.get_provider(self.provider_name)
+
+        try:
+            token_data = await provider.refresh_token(refresh_token)
+        except Exception as e:
+            logger.error(
+                f"Échec du rafraîchissement du token {self.provider_name}: {e}"
+            )
+            # Ne marquer EXPIRED que sur un refus définitif : ce statut sort la
+            # connexion du filtre de publication et la rendait impossible à
+            # réparer automatiquement, pour une simple coupure réseau.
+            if self._is_permanent_refresh_error(e):
+                connection.connection_status = "EXPIRED"
+                db.commit()
+            raise Exception(f"Token expiré et rafraîchissement échoué: {e}")
+
+        connection.access_token_cipher = oauth_manager.encrypt_token(
+            token_data["access_token"]
+        )
+        if "refresh_token" in token_data:
+            connection.refresh_token_cipher = oauth_manager.encrypt_token(
+                token_data["refresh_token"]
+            )
+        if "expires_in" in token_data:
+            connection.token_expires_at = datetime.now(timezone.utc) + timedelta(
+                seconds=token_data["expires_in"]
+            )
+        connection.connection_status = "CONNECTED"
+        db.commit()
+        db.refresh(connection)
+
+        logger.info(
+            "Token %s rafraîchi avec succès pour user %s (%s)",
+            self.provider_name,
+            connection.user_id,
+            reason,
+        )
+        return token_data["access_token"]
+
+    async def get_access_token(
+        self,
+        connection: SocialOAuthConnection,
+        db: Session = None,
+        *,
+        force_refresh: bool = False,
+    ) -> str:
+        """Récupérer et rafraîchir si nécessaire le token d'accès.
+
+        ``force_refresh`` court-circuite la vérification d'horodatage : il est
+        utilisé lorsqu'un 401 vient de prouver que le jeton n'est plus accepté
+        alors que son échéance annoncée est encore dans le futur (horloge
+        décalée, révocation anticipée).
+        """
         now_utc = datetime.now(timezone.utc)
-        
+
         # Rendre token_expires_at timezone-aware si nécessaire
         token_expires_at = connection.token_expires_at
         if token_expires_at and token_expires_at.tzinfo is None:
             token_expires_at = token_expires_at.replace(tzinfo=timezone.utc)
-        
-        if token_expires_at and token_expires_at < (now_utc + token_expiry_buffer):
-            # Tenter le rafraîchissement automatique
-            if connection.refresh_token_cipher and db:
-                try:
-                    refresh_token = oauth_manager.decrypt_token(connection.refresh_token_cipher)
-                    provider = oauth_manager.get_provider(self.provider_name)
-                    token_data = await provider.refresh_token(refresh_token)
-                    
-                    # Mettre à jour les tokens en base
-                    connection.access_token_cipher = oauth_manager.encrypt_token(token_data["access_token"])
-                    if "refresh_token" in token_data:
-                        connection.refresh_token_cipher = oauth_manager.encrypt_token(token_data["refresh_token"])
-                    if "expires_in" in token_data:
-                        connection.token_expires_at = datetime.now(timezone.utc) + timedelta(seconds=token_data["expires_in"])
-                    connection.connection_status = "CONNECTED"
-                    db.commit()
-                    db.refresh(connection)
-                    
-                    logger.info(f"Token {self.provider_name} rafraîchi avec succès pour user {connection.user_id}")
-                    return token_data["access_token"]
-                except Exception as e:
-                    logger.error(f"Échec du rafraîchissement du token {self.provider_name}: {e}")
-                    connection.connection_status = "EXPIRED"
-                    if db:
-                        db.commit()
-                    raise Exception(f"Token expiré et rafraîchissement échoué: {e}")
-            else:
-                raise Exception("Token expiré - Veuillez vous reconnecter à la plateforme")
-        
+
+        if force_refresh or (
+            token_expires_at
+            and token_expires_at < (now_utc + self.ACCESS_TOKEN_SAFETY_MARGIN)
+        ):
+            return await self._refresh_access_token(
+                connection, db, reason="expiration"
+            )
+
         return oauth_manager.decrypt_token(connection.access_token_cipher)
 
 
@@ -97,6 +185,50 @@ class FacebookPublisher(SocialPublisher):
 
         self.connector = FacebookConnector()
 
+    async def _resolve_page(
+        self,
+        connection: SocialOAuthConnection,
+        access_token: str,
+    ) -> tuple[Optional[str], Optional[str]]:
+        """Détermine la Page cible et le jeton à utiliser pour publier.
+
+        L'API Graph n'accepte pas l'identifiant de l'utilisateur comme cible
+        d'upload vidéo. On tente donc de résoudre une Page administrée ; si la
+        découverte échoue (permission ``pages_show_list`` absente par exemple),
+        l'identifiant déjà enregistré est conservé pour ne pas casser une
+        connexion antérieure valide.
+        """
+        candidate = (connection.provider_account_id or "").strip()
+        try:
+            resolved_id, resolved_token = await self.connector.resolve_page(
+                access_token,
+                preferred_page_id=candidate or None,
+            )
+        except Exception as exc:  # noqa: BLE001 — la publication reste prioritaire
+            logger.warning("Résolution de la Page Facebook impossible : %s", exc)
+            resolved_id, resolved_token = None, None
+
+        if resolved_id:
+            return resolved_id, resolved_token or access_token
+        return (candidate or None), access_token
+
+    def _store_page_token(
+        self,
+        connection: SocialOAuthConnection,
+        page_token: str,
+        db: Optional[Session],
+    ) -> None:
+        """Persiste le Page access token résolu, sans jamais bloquer l'upload."""
+        if not db:
+            return
+        try:
+            connection.access_token_cipher = oauth_manager.encrypt_token(page_token)
+            db.add(connection)
+            db.commit()
+        except Exception as exc:  # noqa: BLE001
+            logger.warning("Enregistrement du token de Page Facebook impossible : %s", exc)
+            db.rollback()
+
     async def publish_video(
         self,
         connection: SocialOAuthConnection,
@@ -105,6 +237,19 @@ class FacebookPublisher(SocialPublisher):
         db: Session,
     ) -> SocialPost:
         access_token = await self.get_access_token(connection, db)
+
+        # La cible réelle est une Page, jamais l'utilisateur qui a autorisé
+        # l'application : ``POST /{user_id}/videos`` est rejeté par Graph.
+        page_id, page_token = await self._resolve_page(connection, access_token)
+        if not page_id:
+            raise ValueError(
+                "Aucune Page Facebook administrable n'est disponible pour ce "
+                "compte. Rattachez une Page à l'application puis reconnectez "
+                "Facebook."
+            )
+        if page_token and page_token != access_token:
+            self._store_page_token(connection, page_token, db)
+
         video_data = await self._get_video_data(video_version)
         suffix = ".mp4"
         temp_path = None
@@ -116,8 +261,8 @@ class FacebookPublisher(SocialPublisher):
 
             result = await self._run_upload(
                 temp_path,
-                connection.provider_account_id,
-                access_token,
+                page_id,
+                page_token or access_token,
                 post_data,
             )
             post_id = result.get("platform_post_id") or result.get("post_id") or result.get("video_id")
@@ -176,7 +321,16 @@ class FacebookPublisher(SocialPublisher):
             return bytes(video_version.data)
         if not video_version.video_url:
             raise ValueError("Données vidéo indisponibles pour Facebook")
-        response = await self._download_video(video_version.video_url)
+
+        # L'URL enregistrée peut être périmée ou mal formée (bucket dupliqué,
+        # dossier de rendu au lieu du fichier). Facebook télécharge directement
+        # l'URL : sans réparation, l'upload échoue sur un objet inexistant.
+        from app.services.storage_service import storage_service
+
+        video_url = await storage_service.get_verified_public_video_url(
+            video_version.video_url
+        )
+        response = await self._download_video(video_url)
         return response
 
     async def _download_video(self, video_url: str) -> bytes:
@@ -853,8 +1007,81 @@ class YouTubePublisher(SocialPublisher):
     # Endpoint API standard (lecture/mise à jour)
     API_URL = "https://www.googleapis.com/youtube/v3"
 
+    # Le reste de l'application utilise la nomenclature TikTok
+    # (``PUBLIC_TO_EVERYONE``, ``SELF_ONLY``). YouTube n'accepte que
+    # ``public`` / ``private`` / ``unlisted`` : sans correspondance, chaque
+    # publication du Pipeline V2 déclenchait un avertissement et retombait
+    # silencieusement sur « public », y compris pour un contenu destiné à
+    # rester privé.
+    PRIVACY_ALIASES = {
+        "public": "public",
+        "public_to_everyone": "public",
+        "private": "private",
+        "self_only": "private",
+        "unlisted": "unlisted",
+    }
+
     def __init__(self):
         super().__init__("youtube")
+
+    @classmethod
+    def _normalize_privacy(cls, requested: Optional[str]) -> str:
+        """Traduit une visibilité applicative en valeur acceptée par YouTube."""
+        normalized = (requested or "").strip().lower()
+        translated = cls.PRIVACY_ALIASES.get(normalized)
+        if translated:
+            return translated
+
+        logger.warning(
+            "YouTube: privacy_level=%r invalide, repli sur 'public'.", requested
+        )
+        return "public"
+
+    async def _load_video_bytes(self, video_version: VideoVersion) -> tuple[bytes, int]:
+        """Fournit les octets du média à envoyer à YouTube.
+
+        Contrairement à TikTok (PULL_FROM_URL), YouTube reçoit le média via PUT :
+        aucune URL publiquement accessible n'est nécessaire. Lire directement
+        dans le stockage supprime la dépendance à une URL présignée, qui devient
+        invalide lorsque le rendu précède la publication de plusieurs heures ou
+        jours — cas courant en mode Excel avec publication planifiée.
+        """
+        from app.services.storage_service import storage_service
+
+        if video_version.data:
+            data = bytes(video_version.data)
+            logger.info("YouTube: média lu depuis la base (%d bytes)", len(data))
+            return data, len(data)
+
+        if not video_version.video_url:
+            raise ValueError("La version vidéo n'a pas d'URL — vidéo non générée")
+
+        # 1. Lecture directe du stockage : cache local, MySQL puis MinIO/R2.
+        stored = await asyncio.to_thread(
+            storage_service.get_video_bytes, video_version.video_url
+        )
+        if stored:
+            logger.info("YouTube: média lu depuis le stockage (%d bytes)", len(stored))
+            return stored, len(stored)
+
+        # 2. Repli HTTP : une URL périmée ou mal formée est reconstruite depuis
+        #    la référence de stockage avant d'être téléchargée.
+        video_url = await storage_service.get_verified_public_video_url(
+            video_version.video_url
+        )
+        logger.info("YouTube: téléchargement du média depuis %s", video_url)
+        try:
+            response = await asyncio.to_thread(
+                lambda: requests.get(video_url, stream=True, timeout=120)
+            )
+            response.raise_for_status()
+            data = response.content
+        except requests.exceptions.RequestException as exc:
+            raise Exception(
+                f"Impossible de télécharger la vidéo pour l'upload YouTube: {exc}"
+            )
+
+        return data, len(data)
 
     # ─────────────────────────── publish_video ────────────────────────────
 
@@ -868,11 +1095,15 @@ class YouTubePublisher(SocialPublisher):
         """Publier une vidéo sur YouTube.
 
         Workflow :
-        1. Rafraîchir/récupérer le token d'accès
+        1. Vérifier la connexion (jeton récupéré ou renouvelé si nécessaire)
         2. Construire les métadonnées (snippet + status)
-        3. Télécharger la vidéo depuis son URL (stockage MinIO / CDN)
-        4. Upload résumable vers YouTube
+        3. Lire la vidéo depuis le stockage (sans URL présignée expirante)
+        4. Renouveler le jeton puis upload résumable vers YouTube
         5. Sauvegarder + retourner le SocialPost
+
+        Une connexion dont l'access token est expiré mais dont le refresh token
+        reste valide est réparée automatiquement : seul un refresh token révoqué
+        impose une reconnexion manuelle.
         """
         access_token = await self.get_access_token(connection, db)
 
@@ -884,7 +1115,7 @@ class YouTubePublisher(SocialPublisher):
         }
 
         scheduled_at: Optional[datetime] = post_data.get("scheduled_at")
-        requested_privacy = post_data.get("privacy_level", "public").lower()
+        requested_privacy = self._normalize_privacy(post_data.get("privacy_level"))
 
         if scheduled_at:
             # YouTube exige privacyStatus=private pour une publication planifiée
@@ -898,13 +1129,6 @@ class YouTubePublisher(SocialPublisher):
                 "selfDeclaredMadeForKids": False,
             }
         else:
-            valid_privacy = {"public", "private", "unlisted"}
-            if requested_privacy not in valid_privacy:
-                logger.warning(
-                    f"YouTube: privacy_level='{requested_privacy}' invalide. "
-                    f"Fallback vers 'public'."
-                )
-                requested_privacy = "public"
             status_body = {
                 "privacyStatus": requested_privacy,
                 "selfDeclaredMadeForKids": False,
@@ -912,29 +1136,43 @@ class YouTubePublisher(SocialPublisher):
 
         metadata = {"snippet": snippet, "status": status_body}
 
-        # ── 2. Télécharger la vidéo depuis son URL ───────────────────────
-        video_url = video_version.video_url
-        if not video_url:
-            raise ValueError("La version vidéo n'a pas d'URL — vidéo non générée")
+        # ── 2. Obtenir les octets du média ───────────────────────────────
+        video_bytes, video_size = await self._load_video_bytes(video_version)
 
-        logger.info(f"YouTube: téléchargement de la vidéo depuis {video_url}")
-        try:
-            video_response = requests.get(video_url, stream=True, timeout=120)
-            video_response.raise_for_status()
-            video_bytes = video_response.content
-            video_size = len(video_bytes)
-        except requests.exceptions.RequestException as e:
-            raise Exception(f"Impossible de télécharger la vidéo pour l'upload YouTube: {e}")
-
-        logger.info(f"YouTube: vidéo téléchargée ({video_size} bytes), début de l'upload résumable")
+        logger.info(
+            f"YouTube: média prêt ({video_size} bytes), début de l'upload résumable"
+        )
 
         # ── 3. Upload résumable ──────────────────────────────────────────
-        video_id = await self._resumable_upload(
-            access_token=access_token,
-            metadata=metadata,
-            video_bytes=video_bytes,
-            video_size=video_size,
-        )
+        # Le jeton est renouvelé avant d'engager le transfert : une vidéo peut
+        # peser plusieurs centaines de Mo et un jeton d'une heure expirerait en
+        # plein milieu des chunks. En mode Excel, la lecture du média depuis le
+        # stockage ajoute encore quelques secondes avant le premier envoi.
+        access_token = await self.get_access_token(connection, db, force_refresh=True)
+
+        try:
+            video_id = await self._resumable_upload(
+                access_token=access_token,
+                metadata=metadata,
+                video_bytes=video_bytes,
+                video_size=video_size,
+            )
+        except AccessTokenRejected:
+            # Le 401 peut survenir malgré une échéance annoncée encore valide
+            # (horloge décalée, révocation anticipée). Un second essai avec un
+            # jeton fraîchement émis évite d'imposer une reconnexion manuelle.
+            logger.warning(
+                "YouTube: jeton refusé pendant l'upload — renouvellement puis nouvel essai"
+            )
+            refreshed_token = await self._refresh_access_token(
+                connection, db, reason="401 pendant l'upload"
+            )
+            video_id = await self._resumable_upload(
+                access_token=refreshed_token,
+                metadata=metadata,
+                video_bytes=video_bytes,
+                video_size=video_size,
+            )
 
         # ── 4. Sauvegarder en base ───────────────────────────────────────
         effective_privacy = "private" if scheduled_at else requested_privacy
@@ -1014,7 +1252,8 @@ class YouTubePublisher(SocialPublisher):
 
         # Traiter les erreurs d'authentification / quota
         if init_response.status_code == 401:
-            raise Exception("YouTube: token d'accès invalide ou expiré")
+            # Signal explicite : l'appelant peut renouveler le jeton et rejouer.
+            raise AccessTokenRejected("YouTube: token d'accès invalide ou expiré")
         if init_response.status_code == 403:
             body = {}
             try:
@@ -1081,6 +1320,14 @@ class YouTubePublisher(SocialPublisher):
                 raise Exception(
                     f"YouTube: erreur réseau lors de l'upload "
                     f"(bytes {uploaded}-{chunk_end - 1}): {e}"
+                )
+
+            if chunk_response.status_code == 401:
+                # Un jeton expiré en cours de transfert est fréquent sur une
+                # vidéo volumineuse : signalons-le pour un renouvellement ciblé
+                # au lieu de laisser échouer le chunk comme une erreur HTTP.
+                raise AccessTokenRejected(
+                    "YouTube: token expiré pendant l'upload (HTTP 401)"
                 )
 
             if chunk_response.status_code in (200, 201):
@@ -1377,16 +1624,32 @@ class SocialPublishingManager:
         errors = []
         
         for platform in platforms:
-            # Vérifier la connexion OAuth
+            # Récupérer la connexion OAuth, quel que soit son statut affiché.
+            #
+            # Se limiter à « CONNECTED » excluait définitivement toute connexion
+            # marquée EXPIRED (simple access token d'une heure arrivé à échéance
+            # alors que le refresh token restait valide plusieurs mois) : la
+            # publication en mode Excel devenait impossible sans reconnexion
+            # manuelle, y compris pour les publications planifiées. Le publisher
+            # renouvelle désormais le jeton et ne déclare l'échec que si le
+            # refresh token est réellement révoqué.
             connection = db.query(SocialOAuthConnection).filter(
                 SocialOAuthConnection.user_id == user_id,
                 SocialOAuthConnection.provider_name == platform,
-                SocialOAuthConnection.connection_status == "CONNECTED"
             ).first()
-            
+
             if not connection:
-                logger.warning(f"Pas de connexion {platform} active pour l'utilisateur {user_id}")
+                logger.warning(f"Pas de connexion {platform} pour l'utilisateur {user_id}")
                 errors.append(f"Pas de connexion {platform} active")
+                continue
+
+            if (connection.connection_status or "").upper() in ("REVOKED", "FAILED"):
+                logger.warning(
+                    "Connexion %s révoquée pour l'utilisateur %s — reconnexion requise",
+                    platform,
+                    user_id,
+                )
+                errors.append(f"Connexion {platform} révoquée — reconnectez le compte")
                 continue
             
             try:

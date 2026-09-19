@@ -25,7 +25,12 @@ from app.schemas.branding import (
     BackgroundItem,
     BackgroundSelection,
 )
-from app.core.minio_client import minio_client, MINIO_BUCKET
+from app.core.minio_client import (
+    MINIO_BUCKET,
+    MINIO_PUBLIC_READ,
+    get_public_url,
+    minio_client,
+)
 from app.services.branding_seed import ensure_default_branding
 
 logger = logging.getLogger(__name__)
@@ -186,7 +191,10 @@ def _apply_public_policy() -> None:
 
 
 def _logo_public_url(object_name: str) -> str:
-    """Construit l'URL publique d'un logo ou d'un fond avec le bon protocole."""
+    """Construit l'URL publique d'un logo ou d'un fond."""
+    if MINIO_PUBLIC_READ:
+        return get_public_url(MINIO_BUCKET, object_name)
+
     minio_endpoint = os.getenv("MINIO_EXTERNAL_ENDPOINT") or os.getenv(
         "MINIO_ENDPOINT", "localhost:9000"
     )

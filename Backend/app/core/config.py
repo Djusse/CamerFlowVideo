@@ -54,6 +54,18 @@ class Settings(BaseSettings):
     FACEBOOK_APP_ID: Optional[str] = None        # Facebook Graph API — OAuth app ID
     FACEBOOK_APP_SECRET: Optional[str] = None    # Facebook Graph API — OAuth app secret
 
+    # --- Zernio — publication TikTok via API ---
+    ZERNIO_API_KEY: Optional[str] = None
+    ZERNIO_BASE_URL: str = "https://zernio.com/api/v1"
+    ZERNIO_WEBHOOK_SECRET: Optional[str] = None
+    ZERNIO_TIMEOUT_SECONDS: float = 30.0
+
+    # --- Accès public aux vidéos pour les providers externes ---
+    # Cette URL doit être HTTPS et publiquement résoluble. Elle est utilisée
+    # uniquement pour servir les fichiers tombés dans le fallback MySQL.
+    PUBLIC_API_URL: Optional[str] = None
+    CAMERFLOW_PUBLIC_URL: Optional[str] = None
+
     # --- Flux OAuth & Chiffrement ---
     OAUTH_REDIRECT_URI: Optional[str] = None     # URL de retour après authentification externe
     OAUTH_ENCRYPTION_KEY: Optional[str] = None   # Clé Fernet pour protéger les tokens d'accès en BDD

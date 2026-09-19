@@ -229,7 +229,12 @@ async def _get_google_service(
     db: Session,
 ):
     """Initialise le service Google Sheets pour l'utilisateur courant."""
-    google_connection = oauth_service.get_user_connection(current_user.id, "google", db=db)
+    # Une connexion dont le statut affiché est EXPIRED reste exploitable : son
+    # refresh token permet de régénérer l'access token. Seules les connexions
+    # révoquées définitivement (REVOKED/FAILED) exigent une reconnexion.
+    google_connection = oauth_service.get_publishable_connection(
+        current_user.id, "google", db=db
+    )
     if not google_connection:
         raise HTTPException(
             status_code=400,

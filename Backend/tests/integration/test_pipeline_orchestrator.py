@@ -504,6 +504,10 @@ def test_video_pipeline_steps_executed_in_order():
     user_id = str(uuid.uuid4())
 
     excel_row = make_excel_row(row_number=1, pub_type="video")
+    # TikTok passe désormais obligatoirement par Zernio, ce qui court-circuite
+    # le publisher historique injecté ci-dessous. LinkedIn conserve ce chemin,
+    # seule façon d'observer l'étape PUBLISHING dans ce test d'ordonnancement.
+    excel_row.plateforme_cible = "LinkedIn"
     pipeline_rows = _create_db_fixtures(db, batch_id, user_id, [excel_row])
     pipeline_row_id = pipeline_rows[0].id
 
@@ -659,7 +663,14 @@ def test_video_pipeline_uses_explicit_validated_script_version():
     db.close()
 
 
-def test_video_pipeline_rejects_explicit_unvalidated_script_version():
+def test_video_pipeline_uses_explicit_selected_version_even_without_validation_flag():
+    """La version explicitement choisie est utilisée et validée implicitement.
+
+    Le bouton « Valider » du frontend n'était pas systématiquement actionné :
+    exiger ``is_validated=True`` sur une version déjà choisie par l'utilisateur
+    faisait échouer toute la génération vidéo alors que le contenu sélectionné
+    était parfaitement exploitable.
+    """
     db = Session()
     batch_id = str(uuid.uuid4())
     user_id = str(uuid.uuid4())
@@ -677,17 +688,27 @@ def test_video_pipeline_rejects_explicit_unvalidated_script_version():
     )
     excel_row.project_id = project.id
     excel_row.script_version_id = requested.id
-    orchestrator = make_orchestrator()
 
-    with pytest.raises(ValueError, match="introuvable, non validée"):
-        asyncio.run(
-            orchestrator._run_video_pipeline(
-                excel_row, pipeline_row.id, batch_id, db
-            )
+    tts = MagicMock()
+    tts.synthesize = AsyncMock(
+        return_value=TTSResult("http://storage/audio.mp3", [], 1000)
+    )
+    orchestrator = make_orchestrator(tts_mock=tts)
+
+    asyncio.run(
+        orchestrator._run_video_pipeline(
+            excel_row, pipeline_row.id, batch_id, db
         )
+    )
 
-    orchestrator._tts_service.synthesize.assert_not_awaited()
+    # La narration effectivement synthétisée est celle de la version choisie,
+    # et non la version validée la plus récente du projet.
+    assert tts.synthesize.await_args.kwargs["text"] == "Brouillon."
     orchestrator._ai_service.generate.assert_not_awaited()
+
+    # La sélection explicite a figé la version pour les reprises ultérieures.
+    persisted = db.query(ScriptVersion).filter(ScriptVersion.id == requested.id).first()
+    assert persisted is not None and persisted.is_validated is True
     db.close()
 
 

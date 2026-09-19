@@ -23,6 +23,7 @@ from app.models.social_oauth import SocialOAuthConnection, SocialPost
 from app.models.video_version import VideoVersion
 from app.models.enums import VideoStatus
 from app.services.excel_importer import ExcelImporter, ExcelRowV2
+from app.services.pipeline_publication_service import pipeline_publication_service
 
 logger = logging.getLogger(__name__)
 
@@ -126,12 +127,20 @@ class GoogleSheetsService:
                             logger.info("✅ Token Google Sheets rafraîchi avec succès")
                         else:
                             logger.error(f"❌ Échec rafraîchissement token: {refresh_response.text}")
-                            
+                            # Seul un refus définitif (invalid_grant : autorisation
+                            # révoquée côté Google) justifie de marquer la connexion
+                            # EXPIRED — ce statut la retire du filtre de publication.
+                            # Une erreur serveur (5xx) ou un quota (429) est
+                            # transitoire et ne doit pas condamner la connexion.
+                            if refresh_response.status_code in (400, 401):
+                                connection.connection_status = "EXPIRED"
+                                db.commit()
+
                     except Exception as e:
+                        # Erreur réseau ou réponse illisible : on conserve le
+                        # statut courant pour permettre une nouvelle tentative au
+                        # prochain cycle plutôt que d'exiger une reconnexion.
                         logger.error(f"❌ Erreur rafraîchissement token Google Sheets: {e}")
-                        connection.connection_status = "EXPIRED"
-                        if db:
-                            db.commit()
             
             # Créer les credentials à partir du token d'accès (+ refresh_token si disponible)
             # IMPORTANT: google-auth compare des datetimes "naïfs" (sans tzinfo) en UTC.
@@ -370,50 +379,79 @@ class GoogleSheetsService:
                         continue
 
                     logger.info(f"🚀 [Robot] Publication automatique: post={post.id}, platform={post.provider_name}, scheduled={post.scheduled_at}")
-                    
-                    # En mode réel uniquement, récupérer la connexion OAuth.
-                    connection = oauth_manager.get_user_connection(post.user_id, post.provider_name, db=db)
-                    if not connection:
-                        post.status = "failed"
-                        post.error_message = f"Connexion {post.provider_name} non trouvée"
-                        db.commit()
-                        logger.warning(f"❌ [Robot] Connexion introuvable pour {post.provider_name} (user {post.user_id})")
-                        continue
-                        
-                    # 2. Publier via le manager
-                    # Note: on utilise les infos du projet et de la vidéo
-                    result = await social_publishing_manager.publish_to_platforms(
-                        user_id=post.user_id,
-                        video_version_id=post.video_version_id,
-                        platforms=[post.provider_name],
-                        post_data={
-                            "title": post.title or (post.project.name if post.project else "Vidéo Sans Titre"),
-                            "description": post.description or "Vidéo générée par MegaFlow"
-                        },
-                        db=db
+
+                    post_data = {
+                        "title": post.title or (post.project.name if post.project else "Vidéo Sans Titre"),
+                        "description": post.description or "Vidéo générée par MegaFlow",
+                    }
+
+                    if post.provider_name.strip().lower() in {"tiktok", "tiktok_zernio"}:
+                        # Les vidéos TikTok utilisent exclusivement Zernio.
+                        video_version = db.query(VideoVersion).filter(
+                            VideoVersion.id == post.video_version_id,
+                        ).first()
+                        if video_version is None:
+                            raise ValueError("Version vidéo TikTok introuvable")
+                        zernio_result = await pipeline_publication_service.publish_tiktok_video(
+                            user_id=post.user_id,
+                            video_version=video_version,
+                            post_data=post_data,
+                            db=db,
+                            existing_post=post,
+                        )
+                        res_post = zernio_result.social_post
+                    else:
+                        # Le comportement OAuth historique reste inchangé pour
+                        # LinkedIn, YouTube et Facebook. Une connexion EXPIRED
+                        # reste éligible : son access token est renouvelé par le
+                        # publisher, le refresh token étant encore valable.
+                        connection = oauth_manager.get_publishable_connection(
+                            post.user_id, post.provider_name, db=db
+                        )
+                        if not connection:
+                            post.status = "failed"
+                            post.error_message = f"Connexion {post.provider_name} non trouvée"
+                            db.commit()
+                            logger.warning(f"❌ [Robot] Connexion introuvable pour {post.provider_name} (user {post.user_id})")
+                            continue
+
+                        result = await social_publishing_manager.publish_to_platforms(
+                            user_id=post.user_id,
+                            video_version_id=post.video_version_id,
+                            platforms=[post.provider_name],
+                            post_data=post_data,
+                            db=db,
+                        )
+                        res_post = result[0] if isinstance(result, list) and result else result if isinstance(result, dict) else None
+
+                    if res_post is None:
+                        raise ValueError("Publication sociale non confirmée par le provider")
+
+                    # 3. Respecter le statut retourné par le provider. Zernio
+                    # peut confirmer une prise en charge asynchrone avec
+                    # ``processing`` sans que TikTok soit déjà publié.
+                    provider_status = (
+                        getattr(res_post, "status", None)
+                        if not isinstance(res_post, dict)
+                        else res_post.get("status")
+                    ) or "published"
+                    post.status = provider_status
+                    post.published_at = (
+                        datetime.utcnow() if provider_status == "published" else None
                     )
+                    post.post_url = getattr(res_post, "post_url", None) if not isinstance(res_post, dict) else res_post.get("post_url")
+                    post.post_id = getattr(res_post, "post_id", None) if not isinstance(res_post, dict) else res_post.get("post_id") or res_post.get("video_id")
                     
-                    # 3. Mettre à jour le statut
-                    post.status = "published"
-                    post.published_at = datetime.utcnow()
-                    if isinstance(result, list) and len(result) > 0:
-                        # Si publish_to_platforms retourne une liste de posts
-                        res_post = result[0]
-                        post.post_url = getattr(res_post, "post_url", None)
-                        post.post_id = getattr(res_post, "post_id", None)
-                    elif isinstance(result, dict):
-                        post.post_url = result.get("post_url")
-                        post.post_id = result.get("post_id") or result.get("video_id")
-                    
-                    # 4. Mettre à jour le statut du projet à PUBLISHED
-                    if post.project:
+                    # 4. Ne marquer le projet comme publié qu'après une
+                    # confirmation finale du provider.
+                    if post.project and provider_status == "published":
                         from app.models.project import WorkflowStatus
                         post.project.status = WorkflowStatus.PUBLISHED
                         logger.info(f"📋 [Robot] Projet {post.project.id} mis à jour: {post.project.status}")
                         
                     db.commit()
                     results["videos_published"] += 1
-                    logger.info(f"✅ [Robot] Post {post.id} publié avec succès")
+                    logger.info(f"✅ [Robot] Post {post.id} traité avec le statut {provider_status}")
                     
                 except Exception as e:
                     error_msg = f"Erreur publication automatique post {post.id}: {e}"

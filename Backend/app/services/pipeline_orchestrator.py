@@ -1303,21 +1303,51 @@ class PipelineOrchestrator:
             pass
         elif pipeline_row and pipeline_row.project_id:
             if requested_version_id:
+                # La version est explicitement sélectionnée par l'utilisateur au
+                # moment de l'upload (script_version_id). Son appartenance au
+                # projet suffit donc : exiger en plus is_validated=True rejetait
+                # des versions légitimes simplement parce que le bouton de
+                # validation n'avait pas été actionné, bloquant toute la vidéo.
                 script_version = db.query(ScriptVersion).filter(
                     ScriptVersion.id == requested_version_id,
                     ScriptVersion.project_id == pipeline_row.project_id,
-                    ScriptVersion.is_validated == True,
                 ).first()
                 if script_version is None:
                     raise ValueError(
-                        f"La version de script demandée est introuvable, non validée "
-                        f"ou n'appartient pas au projet : {requested_version_id}"
+                        f"La version de script demandée est introuvable ou "
+                        f"n'appartient pas au projet : {requested_version_id}"
+                    )
+                if not script_version.is_validated:
+                    # Sélection explicite => validation implicite : l'utilisateur
+                    # a choisi ce contenu pour la vidéo, on fige la version pour
+                    # que le rendu et les reprises restent cohérents.
+                    script_version.is_validated = True
+                    db.commit()
+                    logger.info(
+                        "_run_video_pipeline : version %s validée implicitement "
+                        "(sélection explicite à l'upload)",
+                        requested_version_id,
                     )
             else:
                 script_version = db.query(ScriptVersion).filter(
                     ScriptVersion.project_id == pipeline_row.project_id,
                     ScriptVersion.is_validated == True
                 ).order_by(ScriptVersion.version.desc()).first()
+                if script_version is None:
+                    # Repli : aucune version marquée validée, on retient la plus
+                    # récente du projet plutôt que d'échouer sur un détail de
+                    # statut qui n'empêche pas le rendu.
+                    script_version = db.query(ScriptVersion).filter(
+                        ScriptVersion.project_id == pipeline_row.project_id
+                    ).order_by(ScriptVersion.version.desc()).first()
+                    if script_version is not None:
+                        logger.warning(
+                            "_run_video_pipeline : aucune version validée pour "
+                            "project_id=%s, repli sur la version la plus récente "
+                            "(version=%s)",
+                            pipeline_row.project_id,
+                            script_version.version,
+                        )
         elif requested_version_id:
             raise ValueError(
                 f"La version de script demandée nécessite un projet associé : {requested_version_id}"
@@ -1724,8 +1754,14 @@ class PipelineOrchestrator:
 
         pipeline_row = db.query(PipelineRow).filter(PipelineRow.id == row_id).first()
         batch = db.query(PipelineBatch).filter(PipelineBatch.id == batch_id).first()
+        platform_key = self._pipeline_publication_service.normalize_platform(
+            excel_row.plateforme_cible
+        )
 
-        if self._social_publisher is not None:
+        # TikTok vidéo doit toujours passer par le service Zernio, y compris
+        # lorsqu'un publisher historique est injecté pour les tests/intégrations.
+        # Ce publisher reste inchangé pour LinkedIn, YouTube et Facebook.
+        if self._social_publisher is not None and platform_key != "tiktok":
             # Compatibilité explicite avec les tests et intégrations historiques.
             from app.models.enums import Platform as PlatformEnum
             platform_map = {
@@ -1734,9 +1770,6 @@ class PipelineOrchestrator:
                 "youtube": PlatformEnum.YOUTUBE,
                 "facebook": PlatformEnum.FACEBOOK,
             }
-            platform_key = self._pipeline_publication_service.normalize_platform(
-                excel_row.plateforme_cible
-            )
             publish_result = await asyncio.to_thread(
                 self._social_publisher.publish,
                 video_url=video_url,
@@ -1778,21 +1811,41 @@ class PipelineOrchestrator:
 
         _log_step("PUBLISHING", publication_log)
 
-        # Marquer PUBLISHED et stocker l'URL de la publication. En simulation,
-        # published_url reste vide : aucune URL externe ne doit être inventée.
+        # Zernio peut accepter la demande sans que TikTok ait encore terminé
+        # la publication. Dans ce cas, conserver l'état de traitement au lieu
+        # de déclarer prématurément la ligne et le projet comme publiés.
+        provider_status = str(publication_log.get("status") or "").lower()
+        is_processing = (
+            platform_key == "tiktok"
+            and publication_log.get("external_call")
+            and provider_status == "processing"
+        )
+
         pipeline_row = db.query(PipelineRow).filter(PipelineRow.id == row_id).first()
         if pipeline_row is not None:
-            pipeline_row.status = PipelineStatus.PUBLISHED
+            pipeline_row.status = (
+                PipelineStatus.PUBLISHING if is_processing else PipelineStatus.PUBLISHED
+            )
             pipeline_row.current_step = (
-                "published" if publication_log.get("external_call") else "simulated"
+                "processing"
+                if is_processing
+                else "published" if publication_log.get("external_call") else "simulated"
             )
             pipeline_row.video_url = video_url
-            pipeline_row.published_url = published_url if publication_log.get("external_call") else None
+            pipeline_row.published_url = (
+                published_url
+                if publication_log.get("external_call") and not is_processing
+                else None
+            )
             pipeline_row.updated_at = datetime.utcnow()
             db.commit()
 
-        # Sync projet → PUBLISHED
-        _sync_project_status(WorkflowStatus.PUBLISHED)
+        # Le projet ne passe à PUBLISHED qu'après confirmation finale du
+        # provider. Une réponse Zernio ``processing`` reste VIDEO_READY.
+        if is_processing:
+            _sync_project_status(WorkflowStatus.VIDEO_READY)
+        else:
+            _sync_project_status(WorkflowStatus.PUBLISHED)
 
         logger.info(
             "_run_video_pipeline : PUBLISHED — batch_id=%s row_id=%s "

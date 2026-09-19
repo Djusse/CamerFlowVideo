@@ -77,6 +77,7 @@ async def _publish_due_posts() -> None:
     from app.models.social_oauth import SocialPost
     from app.models.video_version import VideoVersion
     from app.models.enums import VideoStatus
+    from app.services.pipeline_publication_service import pipeline_publication_service
     from app.services.social_publishing import social_publishing_manager
     from app.services.oauth_service import oauth_manager
 
@@ -141,52 +142,83 @@ async def _publish_due_posts() -> None:
 
                 logger.info(f"[Scheduler] Publishing post {post.id} to {post.provider_name}")
 
-                # Récupérer la connexion de l'utilisateur
-                google_connection = oauth_manager.get_user_connection(post.user_id, post.provider_name, db=db)
-                if not google_connection:
-                    post.status = "failed"
-                    post.error_message = f"Connexion {post.provider_name} non trouvée"
-                    db.commit()
-                    continue
+                post_data = {
+                    "title": post.title or (
+                        post.project.name
+                        if post.project
+                        else "Vidéo générée par CamerFlow"
+                    ),
+                    "description": post.description or "Vidéo générée par CamerFlow",
+                    "privacy_level": post.privacy_level or "PUBLIC_TO_EVERYONE",
+                    "scheduled_at": None,
+                }
 
-                # Publier avec le même contrat que le mode manuel et le
-                # Pipeline V2. L'ancien appel publish_video(...) utilisait une
-                # signature et un champ s3_key qui n'existent plus.
-                result = await social_publishing_manager.publish_to_platforms(
-                    user_id=post.user_id,
-                    video_version_id=str(post.video_version_id),
-                    platforms=[post.provider_name],
-                    post_data={
-                        "title": post.title or (
-                            post.project.name
-                            if post.project
-                            else "Vidéo générée par CamerFlow"
-                        ),
-                        "description": post.description or "Vidéo générée par CamerFlow",
-                        "privacy_level": post.privacy_level or "PUBLIC_TO_EVERYONE",
-                        "scheduled_at": None,
-                    },
-                    db=db,
-                )
+                if post.provider_name.strip().lower() in {"tiktok", "tiktok_zernio"}:
+                    # Une vidéo TikTok réelle ne doit jamais lire la connexion
+                    # OAuth historique : elle passe exclusivement par Zernio.
+                    video_version = db.query(VideoVersion).filter(
+                        VideoVersion.id == post.video_version_id,
+                    ).first()
+                    if video_version is None:
+                        raise RuntimeError("Version vidéo TikTok introuvable")
+                    zernio_result = await pipeline_publication_service.publish_tiktok_video(
+                        user_id=post.user_id,
+                        video_version=video_version,
+                        post_data=post_data,
+                        db=db,
+                        existing_post=post,
+                    )
+                    published_post = zernio_result.social_post
+                else:
+                    # Contrat historique conservé pour LinkedIn, YouTube et
+                    # Facebook, y compris la vérification de leur OAuth.
+                    # Une connexion EXPIRED reste éligible : le jeton d'accès est
+                    # renouvelé par le publisher avant l'appel à la plateforme.
+                    google_connection = oauth_manager.get_publishable_connection(
+                        post.user_id, post.provider_name, db=db
+                    )
+                    if not google_connection:
+                        post.status = "failed"
+                        post.error_message = f"Connexion {post.provider_name} non trouvée"
+                        db.commit()
+                        continue
 
-                published_post = next(
-                    (item for item in result if item.status == "published"),
-                    None,
-                ) if isinstance(result, list) else None
+                    result = await social_publishing_manager.publish_to_platforms(
+                        user_id=post.user_id,
+                        video_version_id=str(post.video_version_id),
+                        platforms=[post.provider_name],
+                        post_data=post_data,
+                        db=db,
+                    )
+                    published_post = next(
+                        (item for item in result if item.status == "published"),
+                        None,
+                    ) if isinstance(result, list) else None
+
                 if published_post is None:
-                    failed_post = result[0] if isinstance(result, list) and result else None
                     raise RuntimeError(
-                        getattr(failed_post, "error_message", None)
+                        getattr(post, "error_message", None)
                         or "Publication sociale non confirmée par le provider"
                     )
 
-                post.status = "published"
-                post.published_at = datetime.utcnow()
+                # Zernio peut confirmer la prise en charge avec le statut
+                # ``processing``. Ne pas le transformer prématurément en
+                # ``published`` : le service de publication est la source de
+                # vérité du statut retourné par le provider.
+                published_status = getattr(published_post, "status", None) or "published"
+                post.status = published_status
+                post.published_at = (
+                    datetime.utcnow() if published_status == "published" else None
+                )
                 post.post_url = published_post.post_url
                 post.post_id = published_post.post_id
 
                 db.commit()
-                logger.info(f"[Scheduler] ✅ SocialPost {post.id} publié avec succès")
+                logger.info(
+                    "[Scheduler] ✅ SocialPost %s traité avec le statut %s",
+                    post.id,
+                    published_status,
+                )
 
             except Exception as pub_err:
                 error_message = str(pub_err)
@@ -240,6 +272,11 @@ async def _check_auto_publish_sheets():
         for idx, config in enumerate(configs, 1):
             logger.info(f"🔄 [Scheduler AutoPublish] --- Traitement configuration {idx}/{total_configs} (user: {config.user_id}) ---")
 
+            # Initialisé avant le try : le bloc except s'y réfère, et une erreur
+            # survenue avant son affectation provoquait un NameError masquant
+            # l'erreur d'origine.
+            google_connection = None
+
             try:
                 # Récupérer l'utilisateur
                 user = db.query(User).filter(User.id == config.user_id).first()
@@ -252,7 +289,12 @@ async def _check_auto_publish_sheets():
 
                 # Récupérer la connexion Google
                 logger.info(f"🔐 [Scheduler AutoPublish] Récupération de la connexion Google pour l'utilisateur {user.id}...")
-                google_connection = oauth_manager.get_user_connection(user.id, "google", db=db)
+                # Le jeton d'accès Google vit une heure : la connexion est très
+                # souvent EXPIRED entre deux cycles alors que son refresh token
+                # reste valide. On la conserve donc et on laisse
+                # initialize_service renouveler le jeton, au lieu d'interrompre
+                # la configuration d'auto-publication.
+                google_connection = oauth_manager.get_publishable_connection(user.id, "google", db=db)
                 if not google_connection:
                     logger.warning(f"❌ [Scheduler AutoPublish] Pas de connexion Google pour l'utilisateur {user.id}")
                     continue
@@ -357,16 +399,21 @@ async def _check_auto_publish_sheets():
                 error_message = str(sheet_err)
                 logger.error(f"[Scheduler AutoPublish] Erreur globale sur le sheet {config.spreadsheet_id}: {error_message}")
 
-                # Si c'est une erreur de token, on attendra le prochain cycle (2min)
+                # Une erreur mentionnant « token » n'implique pas un jeton
+                # définitivement invalide : un 401 transitoire, un quota ou une
+                # réponse réseau trompeuse déclenchaient ce marquage. Or
+                # connection_status="EXPIRED" exclut ensuite la connexion du
+                # filtre de publication, la rendant irréparable automatiquement.
+                # Le rafraîchissement est déjà géré par le service Google Sheets,
+                # qui ne marque EXPIRED que sur un échec définitif ; on se
+                # contente ici de journaliser pour retenter au cycle suivant.
                 if _is_token_error(error_message):
-                    logger.warning(f"[Scheduler AutoPublish] Erreur de token détectée, nouvelle tentative au prochain cycle (2min)")
-                    # Marquer la connexion comme expirée pour forcer le rafraîchissement
-                    if google_connection:
-                        google_connection.connection_status = "EXPIRED"
-                        db.commit()
+                    logger.warning(
+                        "[Scheduler AutoPublish] Erreur d'authentification détectée, "
+                        "nouvelle tentative au prochain cycle (2min)"
+                    )
                 else:
-                    # Pour les autres erreurs, on continue
-                    logger.error(f"[Scheduler AutoPublish] Erreur non-token, poursuite du traitement")
+                    logger.error("[Scheduler AutoPublish] Erreur non-token, poursuite du traitement")
 
         logger.info(f"📊 [Scheduler AutoPublish] Résumé: {processed_configs}/{total_configs} configuration(s) traitée(s)")
         end_time = datetime.now(timezone.utc)

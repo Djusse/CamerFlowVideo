@@ -351,6 +351,41 @@ class TestBuildPublicationDraftVideo:
         assert draft["last_posts"][0]["platform"] == "tiktok"
         assert draft["last_posts"][0]["post_url"] == "https://tiktok.com/@x/video/1"
 
+    def test_deduplicates_tiktok_attempts_for_same_video_version(self, db_session):
+        user = _make_user(db_session)
+        project = _make_project(db_session, user)
+        video = _make_video(db_session, project)
+        older = SocialPost(
+            id=str(uuid.uuid4()),
+            user_id=user.id,
+            video_version_id=video.id,
+            project_id=project.id,
+            provider_name="tiktok_zernio",
+            status="failed",
+            error_message="HTTP 409",
+        )
+        newer = SocialPost(
+            id=str(uuid.uuid4()),
+            user_id=user.id,
+            video_version_id=video.id,
+            project_id=project.id,
+            provider_name="tiktok_zernio",
+            status="processing",
+            post_id="zernio-post-current",
+        )
+        db_session.add_all([older, newer])
+        db_session.commit()
+
+        draft = build_publication_draft(db_session, project)
+
+        tiktok_posts = [
+            item for item in draft["last_posts"]
+            if item["platform"] == "tiktok_zernio"
+        ]
+        assert len(tiktok_posts) == 1
+        assert tiktok_posts[0]["status"] == "processing"
+        assert tiktok_posts[0]["provider_post_id"] == "zernio-post-current"
+
 
 class TestBuildPublicationDraftLinkedInMessage:
     def test_message_is_exposed_and_used_as_caption(self, db_session):

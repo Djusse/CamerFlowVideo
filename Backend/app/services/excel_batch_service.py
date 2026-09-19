@@ -29,11 +29,15 @@ COLUMN_ALIASES = {
     "format":          ["format", "resolution", "résolution"],
 }
 
-# Cartographie des plateformes sociales supportées
+# Cartographie des plateformes sociales supportées.
+# Une plateforme ne doit jamais être remplacée silencieusement par une autre :
+# publier un contenu destiné à Facebook sur LinkedIn constitue une erreur de
+# destination, invisible pour l'utilisateur.
 PLATFORM_MAP = {
     "linkedin": "LINKEDIN",
     "tiktok": "TIKTOK",
     "youtube": "YOUTUBE",
+    "facebook": "FACEBOOK",
 }
 
 # Normalisation des formats vidéo vers les Enums du système
@@ -168,10 +172,16 @@ def parse_excel_file(file_bytes: bytes, filename: str = "") -> ExcelParseResult:
                 # Détection dynamique de changement de plateforme dans le flux de lignes
                 lower_a = col_a.lower()
                 if lower_a in ("linkedin", "facebook", "tiktok", "youtube", "instagram"):
-                    if lower_a in ("facebook", "instagram"):
-                        current_platform = "LINKEDIN" # Fallback marketing
+                    if lower_a in PLATFORM_MAP:
+                        current_platform = PLATFORM_MAP[lower_a]
                     else:
-                        current_platform = PLATFORM_MAP.get(lower_a, "LINKEDIN")
+                        # Instagram n'est pas pris en charge par le pipeline : la
+                        # plateforme est conservée telle quelle afin que le refus
+                        # soit explicite plus loin, plutôt que détourné.
+                        current_platform = lower_a.upper()
+                        global_warnings.append(
+                            f"Plateforme '{lower_a}' non prise en charge par le pipeline."
+                        )
                     continue
                 
                 # Tentative de matching du pattern 'Message X :'

@@ -1,4 +1,4 @@
-from fastapi import FastAPI, UploadFile, File, Depends, HTTPException, Response
+from fastapi import FastAPI, UploadFile, File, Depends, HTTPException, Request, Response
 from contextlib import asynccontextmanager
 from fastapi.middleware.cors import CORSMiddleware
 from sqlalchemy.orm import Session
@@ -12,7 +12,7 @@ from app.core.minio_client import minio_client, MINIO_BUCKET, get_presigned_url
 from app.crud.video_version import create_video_version, get_video_version, get_all_video_versions
 from app.schemas.video_version import VideoVersionCreate, VideoVersionResponse
 from app.api.v1.endpoints import auth, projects, users, source_documents, generation_params, script_versions, publications, workflow, monitor, project_actions, scripts, external_services, social, branding, batch, google_sheets, linkedin, pipeline, prompt_templates, video_settings
-from fastapi.responses import JSONResponse, StreamingResponse, RedirectResponse
+from fastapi.responses import JSONResponse, StreamingResponse
 from app.models.enums import VideoStatus
 from app.core.exceptions import AppError
 from app.api.deps import get_current_user, get_current_active_user, get_current_user_from_header
@@ -183,7 +183,7 @@ def read_root():
 
 @app.post("/upload", response_model=VideoVersionResponse)
 async def upload_file(
-    file: UploadFile = File(...), 
+    file: UploadFile = File(...),
     project_id: str = "default-project",  # En production, cela devrait provenir de la requête
     db: Session = Depends(get_db),
     current_user: UserModel = Depends(get_current_user)
@@ -196,7 +196,7 @@ async def upload_file(
     """
     content = await file.read()
     file_size = len(content)
-    
+
     video_url = ""
     bucket_name = MINIO_BUCKET
     stored_in_db = False
@@ -206,7 +206,7 @@ async def upload_file(
     try:
         if not minio_client.bucket_exists(MINIO_BUCKET):
             minio_client.make_bucket(MINIO_BUCKET)
-        
+
         minio_client.put_object(
             MINIO_BUCKET,
             file.filename,
@@ -216,7 +216,7 @@ async def upload_file(
         )
         video_url = get_presigned_url(MINIO_BUCKET, file.filename)
         print(f"✅ Upload MinIO réussi pour {file.filename}")
-        
+
     except Exception as minio_err:
         # TENTATIVE 2: REPLI SUR MySQL (Database Fallback)
         print(f"⚠️ MinIO indisponible ({minio_err}), basculement vers MySQL...")
@@ -243,9 +243,9 @@ async def upload_file(
         content_type=file.content_type or "application/octet-stream",
         data=binary_data
     )
-    
+
     db_video = create_video_version(db, video_data)
-    
+
     # Si stocké en DB, on met à jour l'URL avec le bon ID pointant vers notre endpoint de download
     if stored_in_db:
         # Note : En production, indiquez l'URL de votre backend réel ici
@@ -260,7 +260,7 @@ def get_video_binary(video_id: int, db: Session = Depends(get_db)):
     video = get_video_version(db, video_id)
     if not video or not video.data:
         raise HTTPException(status_code=404, detail="Fichier non trouvé en base de données")
-    
+
     return Response(
         content=video.data,
         media_type=video.content_type or "application/octet-stream"
@@ -272,25 +272,25 @@ from app.crud.stored_file import get_file
 def download_stored_file(object_name: str, db: Session = Depends(get_db), current_user: Optional[UserModel] = Depends(get_current_user_from_header)):
     """
     Sert un fichier stocké dans MySQL via le StorageService si MinIO est indisponible.
-    
+
     Pour les vidéos de pipeline (chemin pipeline/batches/...), aucun authentification n'est requise
     car le navigateur ne peut pas envoyer de token Bearer dans un tag <video>.
     Pour les autres fichiers, l'authentification est requise.
     """
     import urllib.parse
     decoded_name = urllib.parse.unquote(object_name)
-    
+
     # Vérifier si c'est une vidéo de pipeline (autorisation sans authentification)
     is_pipeline_video = decoded_name.startswith('pipeline/batches/')
-    
+
     # Si ce n'est pas une vidéo de pipeline, vérifier l'authentification
     if not is_pipeline_video and not current_user:
         raise HTTPException(status_code=401, detail="Authentification requise")
-    
+
     stored = get_file(db, decoded_name)
     if not stored or not stored.data:
         raise HTTPException(status_code=404, detail="Fichier introuvable en base de données")
-        
+
     return Response(
         content=stored.data,
         media_type=stored.content_type or "application/octet-stream"
@@ -333,9 +333,9 @@ def get_video_history(
             .offset(skip)
             .limit(limit)
         )
-        
+
         results = query.all()
-        
+
         history = []
         for vv, proj, gen_params, user in results:
             # Détermination du type de projet similaire à l'historique des scripts
@@ -363,9 +363,9 @@ def get_video_history(
                 author_name=user.name if user.name else user.email,
                 provider=vv.provider
             ))
-        
+
         return history
-        
+
     except Exception as e:
         print(f"Erreur dans get_video_history: {e}")
         import traceback
@@ -386,7 +386,7 @@ def get_video(video_id: int, db: Session = Depends(get_db), current_user: UserMo
     video = get_video_version(db, video_id)
     if not video:
         raise HTTPException(status_code=404, detail="Vidéo non trouvée")
-    
+
     # Si la vidéo est prête et stockée dans MinIO/S3, on s'assure d'avoir une URL fraîche
     if (
         video.status == VideoStatus.READY
@@ -403,7 +403,7 @@ def get_video(video_id: int, db: Session = Depends(get_db), current_user: UserMo
         except Exception as e:
             logger.error(f"Erreur lors de la génération de l'URL présignée S3: {e}")
 
-            
+
     return video
 
 from app.crud.project import get_project
@@ -427,14 +427,14 @@ def delete_video_version_endpoint(
             status_code=404,
             detail="Version de vidéo non trouvée"
         )
-    
+
     project = get_project(db, video.project_id, current_user.id)
     if not project:
         raise HTTPException(
             status_code=403,
             detail="Permissions insuffisantes"
         )
-    
+
     success = delete_video_version(db, video_id)
     if not success:
         raise HTTPException(
@@ -456,14 +456,14 @@ def duplicate_video_version_endpoint(
     source_video = get_video_version(db, video_id)
     if not source_video:
         raise HTTPException(status_code=404, detail="Vidéo introuvable")
-    
+
     project = get_project(db, source_video.project_id, current_user.id)
     if not project:
         raise HTTPException(status_code=403, detail="Permissions insuffisantes")
 
     latest_video = get_latest_video_version(db, source_video.project_id)
     next_version = (latest_video.version + 1) if latest_video else 1
-    
+
     new_video_data = VideoVersionCreate(
         project_id=source_video.project_id,
         version=next_version,
@@ -474,49 +474,128 @@ def duplicate_video_version_endpoint(
         content_type=source_video.content_type,
         data=source_video.data
     )
-    
+
     return create_video_version(db, new_video_data)
 
 @app.get("/videos/{video_id}/stream")
 def stream_video(
     video_id: int,
+    request: Request,
     token: str,
     db: Session = Depends(get_db),
 ):
-    """
-    Proxy de streaming intelligent pour les vidéos.
-    Tente de servir la vidéo depuis 2 sources par ordre de priorité :
-    1. MinIO/S3 (via redirection vers URL présignée)
-    2. Base de données MySQL (via streaming du contenu binaire stocké)
-    """
+    """Diffuse une VideoVersion via le backend sans redirection expirante."""
     from jose import JWTError, jwt as jose_jwt
     from app.core.config import settings
 
-    # 1. Validation du Token JWT passé en paramètre de requête
     try:
         payload = jose_jwt.decode(token, settings.SECRET_KEY, algorithms=[settings.ALGORITHM])
-        if not payload.get("sub"):
+        user_email = payload.get("sub")
+        if not user_email:
             raise HTTPException(status_code=401, detail="Token invalide")
     except JWTError:
         raise HTTPException(status_code=401, detail="Token expiré")
 
-    video = get_video_version(db, video_id)
+    user = db.query(UserModel).filter(UserModel.email == user_email).first()
+    if not user:
+        raise HTTPException(status_code=401, detail="Utilisateur introuvable")
+
+    video = (
+        db.query(VideoVersion)
+        .join(Project, VideoVersion.project_id == Project.id)
+        .filter(VideoVersion.id == video_id, Project.user_id == user.id)
+        .first()
+    )
     if not video:
         raise HTTPException(status_code=404, detail="Vidéo introuvable")
 
-    # Source S3 : Si elle existe, on redirige le client vers l'URL présignée
+    range_header = request.headers.get("range")
+    if video.data:
+        data = bytes(video.data)
+        total_size = len(data)
+        start, end, status_code = 0, total_size - 1, 200
+        if range_header:
+            if not range_header.startswith("bytes=") or "," in range_header:
+                raise HTTPException(status_code=416, detail="Plage vidéo non supportée.")
+            raw_start, raw_end = (range_header[6:].strip().split("-", 1) + [""])[:2]
+            try:
+                if raw_start:
+                    start = int(raw_start)
+                    end = int(raw_end) if raw_end else end
+                else:
+                    start = max(total_size - int(raw_end), 0)
+                if start < 0 or start >= total_size or end < start:
+                    raise ValueError
+                end = min(end, total_size - 1)
+                status_code = 206
+            except (TypeError, ValueError):
+                raise HTTPException(status_code=416, detail="Plage vidéo invalide.") from None
+        headers = {
+            "Accept-Ranges": "bytes",
+            "Content-Length": str(end - start + 1),
+            "Cache-Control": "no-store",
+        }
+        if status_code == 206:
+            headers["Content-Range"] = f"bytes {start}-{end}/{total_size}"
+        return Response(
+            content=data[start:end + 1],
+            status_code=status_code,
+            media_type=video.content_type or "video/mp4",
+            headers=headers,
+        )
+
     if video.bucket_name and video.bucket_name not in ["internal", "database_fallback", "MYSQL_INTERNAL"]:
         try:
             object_name = f"videos/{video.project_id}/{video.id}.mp4"
-            presigned_url = get_presigned_url(video.bucket_name, object_name, expires_seconds=3600)
-            if presigned_url:
-                return RedirectResponse(url=presigned_url)
-        except Exception as e:
-            logger.error(f"S3 Stream Error: {e}")
+            stat = minio_client.stat_object(video.bucket_name, object_name)
+            start, end, status_code = 0, stat.size - 1, 200
+            if range_header:
+                if not range_header.startswith("bytes=") or "," in range_header:
+                    raise HTTPException(status_code=416, detail="Plage vidéo non supportée.")
+                raw_start, raw_end = (range_header[6:].strip().split("-", 1) + [""])[:2]
+                try:
+                    if raw_start:
+                        start = int(raw_start)
+                        end = int(raw_end) if raw_end else end
+                    else:
+                        start = max(stat.size - int(raw_end), 0)
+                    if start < 0 or start >= stat.size or end < start:
+                        raise ValueError
+                    end = min(end, stat.size - 1)
+                    status_code = 206
+                except (TypeError, ValueError):
+                    raise HTTPException(status_code=416, detail="Plage vidéo invalide.") from None
+            length = end - start + 1
+            source = minio_client.get_object(video.bucket_name, object_name, offset=start, length=length)
 
-    # Source DB : Repli final sur les données binaires en base de données
-    if video.data:
-        return StreamingResponse(io.BytesIO(video.data), media_type=video.content_type or "video/mp4")
+            def iter_video():
+                try:
+                    while True:
+                        chunk = source.read(1024 * 1024)
+                        if not chunk:
+                            break
+                        yield chunk
+                finally:
+                    source.close()
+                    source.release_conn()
+
+            headers = {
+                "Accept-Ranges": "bytes",
+                "Content-Length": str(length),
+                "Cache-Control": "no-store",
+            }
+            if status_code == 206:
+                headers["Content-Range"] = f"bytes {start}-{end}/{stat.size}"
+            return StreamingResponse(
+                iter_video(),
+                status_code=status_code,
+                media_type=video.content_type or "video/mp4",
+                headers=headers,
+            )
+        except HTTPException:
+            raise
+        except Exception as exc:
+            logger.error(f"S3 Stream Error: {exc}")
 
     raise HTTPException(status_code=404, detail="Vidéo non récupérable")
 
@@ -530,13 +609,13 @@ async def cleanup_invalid_posts():
     try:
         from app.core.db import SessionLocal
         from app.models.social_oauth import SocialPost
-        
+
         db = SessionLocal()
         # Supprimer les posts avec video_version_id NULL
         deleted_count = db.query(SocialPost).filter(SocialPost.video_version_id.is_(None)).delete()
         db.commit()
         db.close()
-        
+
         return {"message": f"Supprimé {deleted_count} posts invalides", "deleted_count": deleted_count}
     except Exception as e:
         logger.error(f"Erreur cleanup posts: {e}")

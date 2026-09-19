@@ -6,19 +6,27 @@ from fastapi import APIRouter, HTTPException, Depends, Query
 from fastapi.responses import RedirectResponse
 from sqlalchemy.orm import Session
 from typing import Dict, Any, List, Optional, Literal
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 
 from app.core.db import get_db
 from app.api.deps import get_current_active_user
 from app.models.user import User
 from app.models.social_oauth import SocialOAuthConnection, SocialPost
+from app.models.zernio import ZernioTikTokConnection
 from app.models.video_version import VideoVersion
 from app.models.project import Project
 from app.models.video_settings import VideoSettings
 from app.services.oauth_service import oauth_manager
+from app.services.pipeline_publication_service import pipeline_publication_service
 from app.services.social_publishing import social_publishing_manager
 from app.services.social_simulation import social_simulation_service
+from app.services.zernio_client import (
+    ZernioAPIError,
+    ZernioConfigurationError,
+    zernio_client,
+)
 from app.services.ai_service import ai_service
+from app.core.config import settings
 from datetime import datetime, timezone
 
 router = APIRouter()
@@ -82,6 +90,7 @@ class PublishVideoResponse(BaseModel):
 
 class PostStatusResponse(BaseModel):
     post_id: str
+    provider_post_id: Optional[str] = None
     platform: str
     status: str
     post_url: Optional[str] = None
@@ -121,6 +130,346 @@ class PublicationDraftResponse(BaseModel):
     message: Optional[str] = None
     limits: Dict[str, Any] = {}
     last_posts: List[Dict[str, Any]] = []
+
+
+class ZernioTikTokConnectRequest(BaseModel):
+    """Identifiants confirmés après la connexion TikTok dans Zernio."""
+
+    profile_id: str = Field(min_length=1, max_length=255)
+    account_id: Optional[str] = Field(default=None, max_length=255)
+    tiktok_handle: Optional[str] = Field(default=None, max_length=255)
+    display_name: Optional[str] = Field(default=None, max_length=255)
+    scopes: List[str] = Field(default_factory=list)
+
+
+class ZernioTikTokDryRunRequest(BaseModel):
+    """Données minimales du test de publication TikTok Zernio."""
+
+    video_version_id: str
+    title: Optional[str] = None
+    caption: str = ""
+    is_aigc: Optional[bool] = True
+
+
+@router.get("/zernio/status")
+async def get_zernio_status(
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_active_user),
+):
+    """Retourne l'état de configuration sans jamais exposer la clé API."""
+    connection = (
+        db.query(ZernioTikTokConnection)
+        .filter(
+            ZernioTikTokConnection.user_id == current_user.id,
+            ZernioTikTokConnection.connection_status == "CONNECTED",
+        )
+        .order_by(ZernioTikTokConnection.updated_at.desc())
+        .first()
+    )
+    return {
+        "configured": zernio_client.is_configured,
+        "connection": _serialize_zernio_connection(connection),
+        "steps": {
+            "backend_configured": zernio_client.is_configured,
+            "tiktok_connected": bool(connection),
+            "account_resolved": bool(connection and connection.account_id),
+            "creator_info_synced": bool(connection and connection.creator_info),
+            "public_tiktok_allowed": _public_tiktok_allowed(connection),
+        },
+    }
+
+
+@router.get("/zernio/tiktok/connect")
+async def get_zernio_tiktok_connect_url(
+    profile_id: Optional[str] = Query(None, max_length=255),
+    current_user: User = Depends(get_current_active_user),
+):
+    """Fournit l'URL officielle Zernio pour l'étape de connexion TikTok."""
+    if not profile_id or not profile_id.strip():
+        raise HTTPException(
+            status_code=422,
+            detail="Le profile_id Zernio est obligatoire pour connecter TikTok.",
+        )
+
+    try:
+        auth_url = await zernio_client.get_tiktok_connect_url(
+            profile_id=profile_id,
+            redirect_uri=settings.OAUTH_REDIRECT_URI,
+        )
+        return {
+            "success": True,
+            "provider": "zernio_tiktok",
+            "auth_url": auth_url,
+        }
+    except ZernioAPIError as exc:
+        detail = str(exc)
+        status_code = exc.status_code or 502
+        if isinstance(exc.payload, dict):
+            code = exc.payload.get("code")
+            if code == "profile_not_found":
+                detail = (
+                    "Zernio ne trouve pas ce profile_id dans le workspace associé à "
+                    "la clé API du backend. Vérifiez que le profile_id et la clé "
+                    "ZERNIO_API_KEY appartiennent au même workspace, puis redémarrez "
+                    "le backend après toute modification du .env. (code=profile_not_found)"
+                )
+                status_code = 404
+            elif code:
+                detail = f"{detail} (code={code})"
+        raise HTTPException(
+            status_code=status_code,
+            detail=detail,
+        ) from exc
+    except (ZernioConfigurationError, ValueError) as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+
+
+@router.put("/zernio/tiktok/connection")
+async def save_zernio_tiktok_connection(
+    request: ZernioTikTokConnectRequest,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_active_user),
+):
+    """Enregistre le profil et le compte TikTok confirmés dans Zernio.
+
+    Zernio ne documentant pas dans la page TikTok fournie un callback CamerFlow
+    complet, cette route est le point de rattachement explicite après l'étape
+    de connexion hébergée par Zernio.
+    """
+    connection = (
+        db.query(ZernioTikTokConnection)
+        .filter(
+            ZernioTikTokConnection.user_id == current_user.id,
+            ZernioTikTokConnection.profile_id == request.profile_id,
+        )
+        .first()
+    )
+    if connection is None:
+        connection = ZernioTikTokConnection(
+            user_id=str(current_user.id),
+            profile_id=request.profile_id,
+        )
+        db.add(connection)
+
+    connection.account_id = request.account_id
+    connection.tiktok_handle = request.tiktok_handle
+    connection.display_name = request.display_name
+    connection.scopes = request.scopes
+    connection.connection_status = "CONNECTED"
+    connection.last_error = None
+    db.commit()
+    db.refresh(connection)
+    return {"success": True, "connection": _serialize_zernio_connection(connection)}
+
+
+@router.get("/zernio/tiktok/connection")
+async def get_zernio_tiktok_connection(
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_active_user),
+):
+    connection = (
+        db.query(ZernioTikTokConnection)
+        .filter(
+            ZernioTikTokConnection.user_id == current_user.id,
+            ZernioTikTokConnection.connection_status == "CONNECTED",
+        )
+        .order_by(ZernioTikTokConnection.updated_at.desc())
+        .first()
+    )
+    if connection is None:
+        raise HTTPException(status_code=404, detail="Aucune connexion TikTok Zernio active")
+    return {"success": True, "connection": _serialize_zernio_connection(connection)}
+
+
+@router.post("/zernio/tiktok/creator-info")
+async def sync_zernio_tiktok_creator_info(
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_active_user),
+):
+    """Étape 5 : synchronise les capacités TikTok et évalue le mode public."""
+    connection = _get_zernio_connection(db, str(current_user.id))
+    if not connection.account_id:
+        raise HTTPException(
+            status_code=409,
+            detail="Le account_id TikTok Zernio doit être renseigné avant creator-info",
+        )
+    try:
+        creator_info = await zernio_client.get_tiktok_creator_info(
+            account_id=connection.account_id,
+        )
+        connection.creator_info = creator_info
+        connection.creator_info_synced_at = datetime.utcnow()
+        connection.last_error = None
+        db.commit()
+        db.refresh(connection)
+        public_allowed, public_error = _public_tiktok_check(creator_info)
+        return {
+            "success": True,
+            "public_allowed": public_allowed,
+            "public_error": public_error,
+            "creator_info": creator_info,
+            "connection": _serialize_zernio_connection(connection),
+        }
+    except (ZernioAPIError, ZernioConfigurationError) as exc:
+        connection.last_error = str(exc)
+        db.commit()
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+
+
+@router.post("/zernio/tiktok/dry-run")
+async def dry_run_zernio_tiktok(
+    request: ZernioTikTokDryRunRequest,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_active_user),
+):
+    """Étape 8 : vérifie un envoi sans publier sur TikTok."""
+    connection = _get_zernio_connection(db, str(current_user.id))
+    if not connection.account_id:
+        raise HTTPException(status_code=409, detail="Compte TikTok Zernio non résolu")
+    video_version = _get_user_video_version(db, str(current_user.id), request.video_version_id)
+    if not video_version or not video_version.video_url:
+        raise HTTPException(status_code=404, detail="Vidéo générée introuvable")
+    if not video_version.video_url.lower().startswith("https://"):
+        raise HTTPException(status_code=422, detail="La vidéo doit être accessible par une URL HTTPS")
+
+    try:
+        creator_info = await zernio_client.get_tiktok_creator_info(
+            account_id=connection.account_id,
+        )
+        zernio_client.validate_public_tiktok_capabilities(creator_info)
+        result = await zernio_client.dry_run_post(
+            account_id=connection.account_id,
+            video_url=video_version.video_url,
+            caption=request.caption,
+            title=request.title,
+            is_aigc=request.is_aigc,
+        )
+        return {"success": True, "dry_run": result}
+    except (ZernioAPIError, ZernioConfigurationError) as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+
+
+def _get_zernio_connection(db: Session, user_id: str) -> ZernioTikTokConnection:
+    connection = (
+        db.query(ZernioTikTokConnection)
+        .filter(
+            ZernioTikTokConnection.user_id == user_id,
+            ZernioTikTokConnection.connection_status == "CONNECTED",
+        )
+        .order_by(ZernioTikTokConnection.updated_at.desc())
+        .first()
+    )
+    if connection is None:
+        raise HTTPException(status_code=404, detail="Aucune connexion TikTok Zernio active")
+    return connection
+
+
+def _get_user_video_version(db: Session, user_id: str, video_version_id: str) -> Optional[VideoVersion]:
+    video_version = (
+        db.query(VideoVersion)
+        .join(Project)
+        .filter(VideoVersion.uuid == video_version_id, Project.user_id == user_id)
+        .first()
+    )
+    if video_version is None:
+        try:
+            video_version = (
+                db.query(VideoVersion)
+                .join(Project)
+                .filter(VideoVersion.id == int(video_version_id), Project.user_id == user_id)
+                .first()
+            )
+        except ValueError:
+            return None
+    return video_version
+
+
+def _public_tiktok_check(creator_info: Dict[str, Any]) -> tuple[bool, Optional[str]]:
+    try:
+        zernio_client.validate_public_tiktok_capabilities(creator_info)
+        return True, None
+    except ZernioAPIError as exc:
+        return False, str(exc)
+
+
+def _public_tiktok_allowed(connection: Optional[ZernioTikTokConnection]) -> bool:
+    if not connection or not isinstance(connection.creator_info, dict):
+        return False
+    allowed, _ = _public_tiktok_check(connection.creator_info)
+    return allowed
+
+
+async def _refresh_zernio_post_status(post: SocialPost, db: Session) -> None:
+    """Actualise un post TikTok Zernio avant de le renvoyer au frontend."""
+    if post.provider_name.strip().lower() != "tiktok_zernio" or not post.post_id:
+        return
+    if post.status not in {"processing", "pending"}:
+        return
+
+    try:
+        result = await zernio_client.get_post_status(post_id=post.post_id)
+    except (ZernioAPIError, ZernioConfigurationError) as exc:
+        logger.warning("Suivi Zernio indisponible pour %s : %s", post.id, exc)
+        return
+
+    normalized_status = (result.status or "processing").lower()
+    if normalized_status in {"published", "completed", "success"}:
+        local_status = "published"
+    elif normalized_status in {"failed", "error", "cancelled", "canceled"}:
+        local_status = "failed"
+    else:
+        local_status = "processing"
+
+    post.status = local_status
+    if result.post_id:
+        post.post_id = result.post_id
+    if result.post_url:
+        post.post_url = result.post_url
+
+    if local_status == "published":
+        if result.published_at:
+            try:
+                post.published_at = datetime.fromisoformat(
+                    result.published_at.replace("Z", "+00:00")
+                )
+            except ValueError:
+                logger.warning(
+                    "Date publishedAt Zernio invalide pour %s : %s",
+                    post.id,
+                    result.published_at,
+                )
+        if post.published_at is None:
+            post.published_at = datetime.now(timezone.utc)
+        post.error_message = None
+    elif local_status == "failed":
+        post.error_message = result.error or "Zernio a refusé la publication TikTok."
+        post.published_at = None
+
+    db.commit()
+    db.refresh(post)
+
+
+def _serialize_zernio_connection(
+    connection: Optional[ZernioTikTokConnection],
+) -> Optional[Dict[str, Any]]:
+    if connection is None:
+        return None
+    return {
+        "id": str(connection.id),
+        "profile_id": connection.profile_id,
+        "account_id": connection.account_id,
+        "tiktok_handle": connection.tiktok_handle,
+        "display_name": connection.display_name,
+        "scopes": connection.scopes or [],
+        "connection_status": connection.connection_status,
+        "creator_info": connection.creator_info,
+        "creator_info_synced_at": (
+            connection.creator_info_synced_at.isoformat()
+            if connection.creator_info_synced_at
+            else None
+        ),
+        "last_error": connection.last_error,
+    }
 
 
 @router.get("/oauth/init/{provider}", response_model=OAuthInitResponse)
@@ -344,23 +693,70 @@ async def publish_video(
             )
         else:
             logging.info(f"🚀 Publication réelle sur plateformes: {request.platforms}")
-            posts = await social_publishing_manager.publish_to_platforms(
-                user_id=str(current_user.id),
-                video_version_id=request.video_version_id,
-                platforms=request.platforms,
-                post_data=post_data,
-                db=db
-            )
+            normalized_platforms = [platform.strip().lower() for platform in request.platforms]
+            posts = []
+
+            # Toutes les vidéos TikTok réelles utilisent Zernio. Le publisher
+            # OAuth historique reste utilisé pour les autres plateformes.
+            if "tiktok" in normalized_platforms:
+                if scheduled_at is not None:
+                    posts.append(
+                        pipeline_publication_service.schedule_tiktok_video(
+                            user_id=str(current_user.id),
+                            video_version=video_version,
+                            post_data=post_data,
+                            scheduled_at=scheduled_at,
+                            db=db,
+                        )
+                    )
+                else:
+                    result = await pipeline_publication_service.publish_tiktok_video(
+                        user_id=str(current_user.id),
+                        video_version=video_version,
+                        post_data=post_data,
+                        db=db,
+                    )
+                    if result.social_post is None:
+                        raise ValueError("Publication TikTok Zernio non confirmée")
+                    posts.append(result.social_post)
+
+            legacy_platforms = [
+                platform
+                for platform in normalized_platforms
+                if platform != "tiktok"
+            ]
+            if legacy_platforms:
+                posts.extend(
+                    await social_publishing_manager.publish_to_platforms(
+                        user_id=str(current_user.id),
+                        video_version_id=request.video_version_id,
+                        platforms=legacy_platforms,
+                        post_data=post_data,
+                        db=db,
+                    )
+                )
         
         logging.info(f"✅ Publication réussie - {len(posts)} posts créés")
         
         from app.models.enums import WorkflowStatus
-        if video_version and request.publication_mode == "REAL":
+        if video_version:
             project = db.query(Project).filter(Project.id == video_version.project_id).first()
             if project:
                 # Ne jamais rétrograder un projet déjà publié : une republication
                 # ou une planification ultérieure ne doit pas effacer cet état.
-                if project.status != WorkflowStatus.PUBLISHED:
+                # Une réponse asynchrone Zernio ``processing`` ne constitue pas
+                # encore une publication finale ; le statut historique reste
+                # alors inchangé. Les simulations et les autres plateformes
+                # conservent le comportement existant.
+                tiktok_zernio_processing = (
+                    request.publication_mode == "REAL"
+                    and any(
+                        post.provider_name == "tiktok_zernio"
+                        and post.status == "processing"
+                        for post in posts
+                    )
+                )
+                if project.status != WorkflowStatus.PUBLISHED and not tiktok_zernio_processing:
                     if scheduled_at:
                         project.status = WorkflowStatus.SCRIPT_VALIDATED
                     else:
@@ -375,7 +771,11 @@ async def publish_video(
                     "id": str(post.id),
                     "platform": post.provider_name,
                     "status": post.status,
+                    "post_id": post.post_id,
+                    "provider_post_id": post.post_id,
                     "post_url": post.post_url,
+                    "error": post.error_message,
+                    "published_at": post.published_at,
                     "publication_mode": request.publication_mode,
                 }
                 for post in posts
@@ -383,7 +783,11 @@ async def publish_video(
             message=(
                 f"Simulation terminée sur {len(posts)} plateforme(s)"
                 if request.publication_mode == "SIMULATION"
-                else f"Vidéo publiée sur {len(posts)} plateforme(s)"
+                else (
+                    f"Publication confirmée sur {len(posts)} plateforme(s)"
+                    if posts and all(post.status == "published" for post in posts)
+                    else f"Publication envoyée, traitement en cours sur {len(posts)} plateforme(s)"
+                )
             )
         )
         
@@ -418,7 +822,22 @@ async def get_posts_status(
     status_responses = []
     
     for post in posts:
-        # Vérifier le statut actuel si nécessaire
+        # TikTok Zernio se suit via l'API Zernio, et non via le publisher OAuth
+        # historique. Cette consultation récupère notamment le lien TikTok final.
+        if post.provider_name.strip().lower() == "tiktok_zernio":
+            await _refresh_zernio_post_status(post, db)
+            status_responses.append(PostStatusResponse(
+                post_id=str(post.id),
+                provider_post_id=post.post_id,
+                platform=post.provider_name,
+                status=post.status,
+                post_url=post.post_url,
+                error=post.error_message,
+                published_at=post.published_at,
+            ))
+            continue
+
+        # Vérifier le statut actuel si nécessaire pour les publishers historiques.
         try:
             publisher = social_publishing_manager.get_publisher(post.provider_name)
             status_info = await publisher.check_post_status(post, db)
@@ -438,6 +857,7 @@ async def get_posts_status(
             # En cas d'erreur, retourner le statut connu
             status_responses.append(PostStatusResponse(
                 post_id=str(post.id),
+                provider_post_id=post.post_id,
                 platform=post.provider_name,
                 status=post.status,
                 post_url=post.post_url,
@@ -465,12 +885,25 @@ async def get_post_status(
     if not post:
         raise HTTPException(status_code=404, detail="Publication non trouvée")
     
+    if post.provider_name.strip().lower() == "tiktok_zernio":
+        await _refresh_zernio_post_status(post, db)
+        return PostStatusResponse(
+            post_id=str(post.id),
+            provider_post_id=post.post_id,
+            platform=post.provider_name,
+            status=post.status,
+            post_url=post.post_url,
+            error=post.error_message,
+            published_at=post.published_at,
+        )
+
     try:
         publisher = social_publishing_manager.get_publisher(post.provider_name)
         status_info = await publisher.check_post_status(post, db)
         
         return PostStatusResponse(
             post_id=str(post.id),
+            provider_post_id=post.post_id,
             platform=post.provider_name,
             status=status_info.get("status", post.status),
             post_url=status_info.get("post_url"),
@@ -496,16 +929,16 @@ async def get_tiktok_creator_info(
     et les paramètres du créateur (duet, stitch, commentaires).
     Utile pour le frontend avant publication.
     """
-    # Vérifier la connexion TikTok
-    connection = db.query(SocialOAuthConnection).filter(
-        SocialOAuthConnection.user_id == current_user.id,
-        SocialOAuthConnection.provider_name == "tiktok",
-        SocialOAuthConnection.connection_status == "CONNECTED"
-    ).first()
-    
+    # Récupérer la connexion TikTok quel que soit son statut affiché : un jeton
+    # marqué EXPIRED reste exploitable grâce à son refresh token. Seules les
+    # connexions révoquées définitivement exigent une reconnexion.
+    connection = oauth_manager.get_publishable_connection(
+        current_user.id, "tiktok", db=db
+    )
+
     if not connection:
         raise HTTPException(
-            status_code=404, 
+            status_code=404,
             detail="Aucune connexion TikTok active. Veuillez vous connecter d'abord."
         )
     
@@ -544,10 +977,14 @@ async def get_youtube_channel_info(
     import logging
     logging.info(f"get_youtube_channel_info - User ID: {current_user.id}")
     
+    # Le statut affiché n'est pas un critère d'exclusion : une connexion
+    # marquée EXPIRED possède un refresh token encore valide, et
+    # get_channel_info renouvelle le jeton avant l'appel. Filtrer sur
+    # « CONNECTED » empêchait d'afficher la chaîne et donc de constater que la
+    # connexion était réparable. Seule une révocation explicite est écartée.
     connection = db.query(SocialOAuthConnection).filter(
         SocialOAuthConnection.user_id == current_user.id,
         SocialOAuthConnection.provider_name == "youtube",
-        SocialOAuthConnection.connection_status == "CONNECTED",
     ).first()
 
     if not connection:
@@ -555,6 +992,12 @@ async def get_youtube_channel_info(
         raise HTTPException(
             status_code=404,
             detail="Aucune connexion YouTube active. Veuillez vous connecter d'abord."
+        )
+
+    if (connection.connection_status or "").upper() == "REVOKED":
+        raise HTTPException(
+            status_code=403,
+            detail="Accès YouTube révoqué. Veuillez reconnecter le compte."
         )
 
     try:

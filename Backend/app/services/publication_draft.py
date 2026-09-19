@@ -219,7 +219,13 @@ def _resolve_video(
 
 
 def _recent_posts(db: Session, project_id: str) -> list[dict[str, Any]]:
-    """Retourne les dernières publications connues du projet."""
+    """Retourne les dernières publications connues du projet sans doublons.
+
+    Une réservation TikTok peut être remplacée ou répétée par une ancienne
+    tentative. L'historique du brouillon ne doit toutefois afficher qu'une ligne
+    par réseau et version vidéo : la base conserve toutes les tentatives, tandis
+    que l'interface présente l'état le plus récent.
+    """
     posts = (
         db.query(SocialPost)
         .filter(SocialPost.project_id == project_id)
@@ -228,18 +234,24 @@ def _recent_posts(db: Session, project_id: str) -> list[dict[str, Any]]:
         .all()
     )
 
+    latest_by_video_and_provider: dict[tuple[str, Any], SocialPost] = {}
+    for post in posts:
+        key = (str(post.provider_name), post.video_version_id)
+        latest_by_video_and_provider.setdefault(key, post)
+
     return [
         {
             "id": str(post.id),
             "platform": post.provider_name,
             "status": post.status,
+            "provider_post_id": post.post_id,
             "post_url": post.post_url,
             "title": post.title,
             "published_at": post.published_at.isoformat() if post.published_at else None,
             "scheduled_at": post.scheduled_at.isoformat() if post.scheduled_at else None,
             "error_message": post.error_message,
         }
-        for post in posts
+        for post in latest_by_video_and_provider.values()
     ]
 
 

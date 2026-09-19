@@ -27,6 +27,11 @@ class User(Base):
     # Relations inverse avec les projets, les connexions sociales et les jetons de rafraîchissement
     projects = relationship("Project", back_populates="owner", cascade="all, delete-orphan")
     social_connections = relationship("SocialOAuthConnection", back_populates="user", cascade="all, delete-orphan")
+    zernio_tiktok_connections = relationship(
+        "ZernioTikTokConnection",
+        back_populates="user",
+        cascade="all, delete-orphan",
+    )
     refresh_tokens = relationship("RefreshToken", back_populates="user", cascade="all, delete-orphan")
     # Préférences vidéo générales (relation 1-1 avec l'utilisateur)
     video_settings = relationship(

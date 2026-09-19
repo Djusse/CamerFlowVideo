@@ -4,6 +4,7 @@ Implémentation PKCE unifiée pour TikTok, LinkedIn, YouTube
 """
 
 import os
+import asyncio
 import base64
 import hashlib
 import secrets
@@ -58,6 +59,26 @@ class OAuthProvider(ABC):
     async def get_user_info(self, access_token: str) -> Dict[str, Any]:
         pass
     
+    def resolve_account(
+        self,
+        access_token: str,
+        user_info: Dict[str, Any],
+    ) -> Optional[Dict[str, str]]:
+        """Retourne le compte réellement ciblé par la publication, si distinct.
+
+        Certains fournisseurs ne publient pas au nom de l'utilisateur qui
+        autorise l'application, mais au nom d'une ressource intermédiaire
+        (typiquement une Page Facebook). Cette méthode permet au fournisseur de
+        résoudre cette ressource et le jeton dédié à utiliser.
+
+        L'implémentation par défaut ne change rien : ``None`` signifie que
+        ``_extract_account_id`` et le jeton utilisateur suffisent.
+
+        Returns:
+            ``None``, ou un dictionnaire ``{"account_id", "access_token"}``.
+        """
+        return None
+
     def generate_pkce(self) -> tuple[str, str, str]:
         """Génère code_verifier, code_challenge et state pour PKCE.
         
@@ -416,7 +437,7 @@ class FacebookOAuthProvider(OAuthProvider):
         return response.json()
 
     async def get_user_info(self, access_token: str) -> Dict[str, Any]:
-        """Récupère les infos de l'utilisateur/page Facebook."""
+        """Récupère les infos de l'utilisateur Facebook (jamais la Page)."""
         url = "https://graph.facebook.com/v19.0/me"
 
         params = {
@@ -427,6 +448,49 @@ class FacebookOAuthProvider(OAuthProvider):
         response = requests.get(url, params=params)
         response.raise_for_status()
         return response.json()
+
+    def resolve_account(
+        self,
+        access_token: str,
+        user_info: Dict[str, Any],
+    ) -> Optional[Dict[str, str]]:
+        """Résout la Page Facebook cible et son token de publication.
+
+        ``/me`` renvoie l'identifiant de l'**utilisateur**. Or l'API Graph
+        refuse un upload vidéo sur ``/{user_id}/videos`` : la cible doit être une
+        Page administrée. La connexion stocke donc l'identifiant de Page, jamais
+        l'identifiant utilisateur, faute de quoi la publication échoue.
+        """
+        import logging
+
+        logger = logging.getLogger(__name__)
+        try:
+            from app.connectors.social.facebook_connector import FacebookConnector
+
+            connector = FacebookConnector()
+            pages = connector.fetch_pages(access_token)
+        except Exception as exc:  # noqa: BLE001 — ne jamais bloquer la connexion
+            logger.warning("Découverte des Pages Facebook impossible : %s", exc)
+            return None
+
+        if not pages:
+            logger.warning(
+                "Aucune Page Facebook administrable : la publication Facebook "
+                "échouera tant qu'une Page n'est pas rattachée au compte."
+            )
+            return None
+
+        if len(pages) > 1:
+            logger.warning(
+                "Plusieurs Pages Facebook disponibles ; la première est retenue (%s).",
+                ", ".join(f"{page.get('id')}={page.get('name')!r}" for page in pages),
+            )
+
+        first = pages[0]
+        return {
+            "account_id": str(first["id"]),
+            "access_token": first.get("access_token") or access_token,
+        }
 
 
 class OAuthManager:
@@ -550,6 +614,34 @@ class OAuthManager:
         expires_at = None
         if "expires_in" in token_data:
             expires_at = datetime.now(timezone.utc) + timedelta(seconds=token_data["expires_in"])
+
+        # Certains fournisseurs publient au nom d'une ressource intermédiaire
+        # (la Page Facebook) et exigent le jeton qui lui est rattaché. Le compte
+        # et le jeton persistés doivent alors désigner cette ressource, sans quoi
+        # la publication cible un identifiant utilisateur refusé par l'API.
+        account_id = self._extract_account_id(provider_name, user_info)
+        stored_access_token = token_data["access_token"]
+        try:
+            # La découverte des Pages effectue un appel HTTP bloquant : elle est
+            # isolée dans un thread pour ne pas figer la boucle asyncio.
+            resolved = await asyncio.to_thread(
+                provider.resolve_account,
+                token_data["access_token"],
+                user_info,
+            )
+        except Exception as exc:  # noqa: BLE001 — la connexion reste prioritaire
+            logging.warning(
+                "Résolution du compte %s impossible, repli sur le compte utilisateur : %s",
+                provider_name,
+                exc,
+            )
+            resolved = None
+
+        if resolved:
+            if resolved.get("account_id"):
+                account_id = resolved["account_id"]
+            if resolved.get("access_token"):
+                stored_access_token = resolved["access_token"]
         
         # Créer ou mettre à jour la connexion
         connection = db.query(SocialOAuthConnection).filter(
@@ -561,8 +653,8 @@ class OAuthManager:
             connection = SocialOAuthConnection(
                 user_id=user_id,
                 provider_name=provider_name,
-                provider_account_id=self._extract_account_id(provider_name, user_info),
-                access_token_cipher=self.encrypt_token(token_data["access_token"]),
+                provider_account_id=account_id,
+                access_token_cipher=self.encrypt_token(stored_access_token),
                 refresh_token_cipher=self.encrypt_token(token_data["refresh_token"]) if "refresh_token" in token_data else None,
                 token_expires_at=expires_at,
                 connection_status="CONNECTED"
@@ -570,7 +662,8 @@ class OAuthManager:
             db.add(connection)
         else:
             # Mettre à jour les tokens
-            connection.access_token_cipher = self.encrypt_token(token_data["access_token"])
+            connection.provider_account_id = account_id or connection.provider_account_id
+            connection.access_token_cipher = self.encrypt_token(stored_access_token)
             connection.refresh_token_cipher = self.encrypt_token(token_data["refresh_token"]) if "refresh_token" in token_data else connection.refresh_token_cipher
             connection.token_expires_at = expires_at
             connection.connection_status = "CONNECTED"
@@ -729,6 +822,30 @@ class OAuthManager:
             if owns_session and db is not None:
                 db.close()
     
+    # Statuts qui imposent une reconnexion manuelle : le refresh token est
+    # absent ou a été refusé définitivement par le fournisseur. Tout autre
+    # statut laisse espérer un renouvellement automatique du jeton d'accès.
+    UNRECOVERABLE_STATUSES = ("REVOKED", "FAILED")
+
+    def get_publishable_connection(
+        self, user_id: str, provider_name: str, db: Optional[Session] = None
+    ) -> Optional[SocialOAuthConnection]:
+        """Retourne la connexion à utiliser pour publier, quel que soit son statut.
+
+        Un statut ``EXPIRED`` ne signifie pas que la connexion est perdue : seul
+        l'access token (durée de vie d'environ une heure) a expiré, tandis que le
+        refresh token reste valable plusieurs mois. Les publishers renouvellent le
+        jeton avant de publier ; exclure ces connexions en amont rendait donc le
+        mode Excel (publications planifiées) définitivement bloquant, sans autre
+        issue qu'une reconnexion manuelle.
+        """
+        connections = self.get_user_connections(user_id, provider_name, db=db)
+        for connection in connections:
+            status = (connection.connection_status or "").upper()
+            if status not in self.UNRECOVERABLE_STATUSES:
+                return connection
+        return None
+
     def get_user_connections(self, user_id: str, provider_name: str, db: Optional[Session] = None) -> list:
         """
         Récupère toutes les connexions OAuth d'un utilisateur pour un provider
@@ -780,7 +897,12 @@ class OAuthManager:
                 db.close()
     
     def _extract_account_id(self, provider_name: str, user_info: Dict[str, Any]) -> str:
-        """Extraire l'ID du compte utilisateur selon le provider"""
+        """Extraire l'ID du compte utilisateur selon le provider.
+
+        Pour Facebook, cette valeur est un repli : ``resolve_account`` remplace
+        normalement cet identifiant utilisateur par celui de la Page cible,
+        seule cible acceptée par l'upload vidéo Graph.
+        """
         if provider_name == "tiktok":
             return user_info.get("data", {}).get("user", {}).get("open_id", "")
         elif provider_name == "linkedin":
