@@ -626,3 +626,29 @@ def test_seed_matrix_covers_all_fifteen_combinations(seeded_db):
     assert msg_combos == {
         (cat, "LinkedIn") for cat in ("doc1", "doc2", "doc3")
     }
+
+
+@pytest.mark.parametrize("category", ["doc1", "doc2", "doc3"])
+def test_linkedin_video_template_is_selectable_via_find_for_row(
+    seeded_db, service, category
+):
+    """
+    Une ligne LinkedIn de type vidéo doit résoudre le template vidéo LinkedIn,
+    et non le template de message LinkedIn de la même catégorie.
+    """
+    content_type = _YOUTUBE_ROW_CONTENT_TYPES[category]
+
+    template = service.find_for_row(
+        seeded_db,
+        type_contenu=content_type,
+        plateforme="LinkedIn",
+        publication_type="video",
+    )
+
+    assert template is not None, (
+        f"find_for_row doit trouver un template LinkedIn vidéo pour {content_type!r}"
+    )
+    assert template.category == category
+    assert template.platform == "LinkedIn"
+    assert template.publication_type == "video"
+    assert "vidéo LinkedIn" in template.body

@@ -1,11 +1,14 @@
 import { describe, expect, it } from '@jest/globals';
 import {
     normalizePlatform,
+    normalizeContentType,
     getPlatformFormat,
     getPlatformAspectClass,
     getPlatformPreviewClass,
+    getVideoFormatForPlatform,
     PLATFORM_FORMATS,
 } from './platform';
+import { VideoFormat } from '../../../types/enums';
 
 describe('normalizePlatform', () => {
     it.each([
@@ -23,6 +26,20 @@ describe('normalizePlatform', () => {
 
     it('accepte null sans lever (états de projet non chargés)', () => {
         expect(normalizePlatform(null)).toBe('TikTok');
+    });
+});
+
+describe('normalizeContentType', () => {
+    it.each([
+        ['Logiciel/SaaS', 'logiciel'],
+        ['SERVICE', 'logiciel'],
+        ['Formation', 'formation'],
+        ['Branding entreprise', 'branding_entreprise'],
+        ['Branding projet', 'branding_projet'],
+        ['Branding équipe', 'branding_equipe'],
+        ['Éducatif', 'educatif'],
+    ])('normalise %s vers %s', (raw, expected) => {
+        expect(normalizeContentType(raw)).toBe(expected);
     });
 });
 
@@ -86,6 +103,20 @@ describe('classes d’aperçu par plateforme', () => {
     it('gère null/undefined sans lever', () => {
         expect(() => getPlatformPreviewClass(null)).not.toThrow();
         expect(() => getPlatformAspectClass(undefined)).not.toThrow();
+    });
+});
+
+describe('getVideoFormatForPlatform', () => {
+    it.each([
+        ['TIKTOK', VideoFormat.PORTRAIT_HD],
+        ['LINKEDIN', VideoFormat.LANDSCAPE_HD],
+        ['YOUTUBE', VideoFormat.LANDSCAPE_HD],
+    ])('envoie %s en %s au backend', (platform, expected) => {
+        expect(getVideoFormatForPlatform(platform)).toBe(expected);
+    });
+
+    it('ne renvoie jamais un format paysage pour un projet TikTok', () => {
+        expect(getVideoFormatForPlatform('TikTok')).not.toBe(VideoFormat.LANDSCAPE_HD);
     });
 });
 

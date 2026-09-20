@@ -14,6 +14,7 @@ from app.models.user import User
 from app.schemas.project import ProjectCreate, ProjectResponse, ProjectUpdate, ProjectGenerationRequest, ProjectWithDetails
 from app.crud import project as crud_project
 from app.models.generation_params import GenerationParams
+from app.models.script_version import ScriptVersion
 from app.models import project as project_model
 from app.services.workflow_orchestrator import workflow_orchestrator
 from app.services.excel_importer import ExcelRowV2
@@ -181,8 +182,11 @@ async def generate_project_script(
     if not project:
         raise HTTPException(status_code=400, detail="Projet non trouvé")
 
-    # 2. Mise à jour des plateformes de destination cibles
-    project.platforms = generation_in.platforms
+    # 2. Plateformes de destination : la cible est choisie à la création du
+    # projet. On ne l'écrase que si le projet n'en a aucune, sinon un défaut
+    # envoyé par le client remplacerait le choix de l'utilisateur.
+    if not project.platforms:
+        project.platforms = generation_in.platforms
 
     # 3. Mise à jour ou création (Upsert) des paramètres de génération spécifiques
     gen_params = db.query(GenerationParams).filter(GenerationParams.project_id == project_id).first()
@@ -206,7 +210,23 @@ async def generate_project_script(
 
     db.commit()
 
-    # 4. Appel asynchrone à l'orchestrateur de workflow pour la génération effective par l'IA
+    # 4. L'entrée dans l'étape Script est idempotente. Une version existante
+    # est toujours réutilisée ; seule la route /script/regenerate est autorisée
+    # à demander explicitement une nouvelle génération IA.
+    existing_version = (
+        db.query(ScriptVersion)
+        .filter(ScriptVersion.project_id == project_id)
+        .order_by(ScriptVersion.version.desc())
+        .first()
+    )
+    if existing_version:
+        return {
+            "status": "existing",
+            "script_id": existing_version.id,
+            "version": existing_version.version,
+        }
+
+    # 5. Première génération effective par l'IA.
     script_version = await workflow_orchestrator.generate_script(db, project_id)
 
     if not script_version:

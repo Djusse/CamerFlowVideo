@@ -1,3 +1,5 @@
+import { VideoFormat } from '../../../types/enums';
+
 export function normalizePlatform(raw?: string | null): string {
     if (!raw) return 'TikTok';
     const upper = String(raw).toUpperCase();
@@ -6,6 +8,19 @@ export function normalizePlatform(raw?: string | null): string {
     if (upper === 'LINKEDIN') return 'LinkedIn';
     if (upper === 'FACEBOOK') return 'Facebook';
     return raw;
+}
+
+/** Convertit les libellés UI de catégorie vers le vocabulaire Pipeline V2. */
+export function normalizeContentType(raw?: string | null): string {
+    const value = String(raw || '').trim().toLowerCase();
+    if (value.includes('formation')) return 'formation';
+    if (value.includes('branding') && value.includes('entreprise')) return 'branding_entreprise';
+    if (value.includes('branding') && value.includes('projet')) return 'branding_projet';
+    if (value.includes('branding') && (value.includes('équipe') || value.includes('equipe'))) {
+        return 'branding_equipe';
+    }
+    if (value.includes('educatif') || value.includes('éducatif')) return 'educatif';
+    return 'logiciel';
 }
 
 /**
@@ -97,4 +112,16 @@ export function getPlatformAspectClass(raw?: string | null): string {
  */
 export function getPlatformPreviewClass(raw?: string | null): string {
     return getPlatformFormat(raw).previewClass;
+}
+
+/**
+ * Orientation d'export à envoyer au backend pour une plateforme donnée.
+ *
+ * Évite d'enregistrer un `GenerationParams.format` paysage sur un projet
+ * TikTok (et inversement pour LinkedIn / YouTube).
+ */
+export function getVideoFormatForPlatform(raw?: string | null): VideoFormat {
+    return getPlatformFormat(raw).ratio === '9:16'
+        ? VideoFormat.PORTRAIT_HD
+        : VideoFormat.LANDSCAPE_HD;
 }

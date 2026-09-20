@@ -4,15 +4,16 @@
  * Page dédiée pour l'édition et la validation du script généré par l'IA.
  */
 
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useRef } from 'react';
 import { useParams, useNavigate, useSearchParams } from 'react-router-dom';
 import Sidebar from '../components/dashboard/Sidebar';
 import ScriptEditor from '../components/project/ScriptEditor/ScriptEditor';
 import { ArrowLeft, Sparkles, FileText, Loader2, AlertCircle, CheckCircle2 } from 'lucide-react';
-import { getProject, generateProjectScript, extractProjectTerms, saveProjectTerms, updateProject } from '../api/projects';
-import { getScript } from '../api/scripts';
-import { VideoFormat, WorkflowStatus } from '../types/enums';
-import { useProjectState, isNextButtonDisabled, getNextButtonTooltip } from '../hooks/useProjectState';
+import { getProject, generateProjectScript, updateProject } from '../api/projects';
+import { getExistingScriptVersion, getScript, validateScript } from '../api/scripts';
+import { WorkflowStatus } from '../types/enums';
+import { getVideoFormatForPlatform } from '../components/project/VideoPreview/platform';
+import { useProjectState, canNavigateTo } from '../hooks/useProjectState';
 
 const ProjectScript = () => {
     const { projectId } = useParams<{ projectId: string }>();
@@ -26,14 +27,18 @@ const ProjectScript = () => {
     
     const [projectName, setProjectName] = useState('');
     const [projectPlatforms, setProjectPlatforms] = useState<string[]>([]);
+    const [projectDuration, setProjectDuration] = useState(30);
+    const [projectCategory, setProjectCategory] = useState('LOGICIEL');
     const [localActiveVersionId, setLocalActiveVersionId] = useState<string | null>(versionId);
     const [isLoadingScript, setIsLoadingScript] = useState(true);
     const [scriptExists, setScriptExists] = useState(false);
     const [isGenerating, setIsGenerating] = useState(false);
     const [isScriptValidated, setIsScriptValidated] = useState(false);
+    const generationLockRef = useRef(false);
 
     // Navigation intelligente - utiliser l'état local pour plus de réactivité
-    const nextButtonDisabled = !isScriptValidated && !scriptExists;
+    const nextButtonDisabled =
+        isLoadingScript || isGenerating || !scriptExists || !isScriptValidated;
     const nextButtonTooltip = nextButtonDisabled 
         ? 'Veuillez générer et valider le script avant de continuer'
         : 'Passer à l\'étape vidéo';
@@ -45,11 +50,19 @@ const ProjectScript = () => {
         }
     }, [projectId]);
 
+    useEffect(() => {
+        if (!projectState.isLoading && projectId && !canNavigateTo('script', projectState)) {
+            navigate(`/projects/${projectId}/ingestion`);
+        }
+    }, [projectState, projectId, navigate]);
+
     const loadProjectData = async () => {
         try {
             const project = await getProject(projectId || '');
             setProjectName(project.name);
-            setProjectPlatforms(project.platforms || ['TikTok']);
+            setProjectPlatforms(project.platforms || []);
+            setProjectDuration(project.generation_params?.duration_target_sec || 30);
+            setProjectCategory(project.generation_params?.category || 'LOGICIEL');
         } catch (error) {
             console.error('Erreur chargement projet:', error);
         }
@@ -60,12 +73,11 @@ const ProjectScript = () => {
         try {
             const script = await getScript(projectId || '');
             console.log('Script trouvé:', script);
-            // Vérifier que le script existe ET qu'il contient des scènes
+            const project = await getProject(projectId || '');
             const hasScenes = Array.isArray(script) && script.length > 0;
             setScriptExists(hasScenes);
-            // La validation est une propriété sur chaque scène, pas sur le tableau
-            // On considère le script validé si toutes les scènes sont validées
-            setIsScriptValidated(hasScenes && script.every((scene: any) => scene.validated));
+            const latest = project.script_versions?.[project.script_versions.length - 1];
+            setIsScriptValidated(Boolean(latest?.is_validated ?? latest?.validated));
         } catch (error: any) {
             console.log('Aucun script trouvé pour ce projet:', error);
             console.log('Détails erreur:', {
@@ -83,18 +95,30 @@ const ProjectScript = () => {
     };
 
     const handleGenerateScript = async () => {
+        if (generationLockRef.current) return;
+        generationLockRef.current = true;
         setIsGenerating(true);
         try {
+            // Protection serveur/UI : revenir sur cette page ne doit jamais
+            // créer une nouvelle version. La régénération reste exclusivement
+            // disponible dans ScriptEditor.
+            const existingVersion = await getExistingScriptVersion(projectId || '');
+            if (existingVersion?.id) {
+                setLocalActiveVersionId(existingVersion.id);
+                await checkScriptExists();
+                return;
+            }
+
             console.log(`Génération du script pour le projet ${projectId}`);
             console.log(`Plateformes du projet: ${projectPlatforms}`);
             
             const requestData = {
-                platforms: projectPlatforms.length > 0 ? projectPlatforms : ['TIKTOK'],
-                format: VideoFormat.LANDSCAPE_HD,
-                duration: 30,
+                platforms: projectPlatforms,
+                format: getVideoFormatForPlatform(projectPlatforms[0]),
+                duration: projectDuration,
                 style: 'dynamic',
                 objective: 'product_presentation',
-                category: 'LOGICIEL'
+                category: projectCategory
             };
             
             console.log('Données envoyées au backend:', JSON.stringify(requestData, null, 2));
@@ -158,6 +182,7 @@ const ProjectScript = () => {
             
             alert(`Erreur lors de la génération du script: ${errorMessage}`);
         } finally {
+            generationLockRef.current = false;
             setIsGenerating(false);
         }
     };
@@ -171,6 +196,20 @@ const ProjectScript = () => {
 
         if (vId) {
             setLocalActiveVersionId(vId);
+        }
+
+        // Fige la version sélectionnée avant de lancer la vidéo : le pipeline
+        // refuse par défaut une version non validée. Le bouton « Valider »
+        // n'était pas toujours actionné, ce qui faisait échouer la génération.
+        if (selectedVersionId && !isScriptValidated) {
+            try {
+                await validateScript(projectId || '', selectedVersionId);
+                setIsScriptValidated(true);
+                console.log('Version de script validée avant navigation:', selectedVersionId);
+            } catch (error) {
+                console.error('Erreur validation du script:', error);
+                return;
+            }
         }
         
         // Mettre à jour le statut du projet à SCRIPT_VALIDATED avant de naviguer
@@ -276,7 +315,7 @@ const ProjectScript = () => {
                             <div className="h-px flex-1 bg-gray-200 "></div>
                             <div className="flex items-center gap-2 opacity-50">
                                 <div className="w-8 h-8 bg-gray-100  rounded-full flex items-center justify-center">
-                                    <span class="text-xs text-gray-500">5</span>
+                                    <span className="text-xs text-gray-500">5</span>
                                 </div>
                                 <span className="text-sm text-gray-500">Publication</span>
                             </div>

@@ -9,7 +9,8 @@ import { useParams, useNavigate } from 'react-router-dom';
 import Sidebar from '../components/dashboard/Sidebar';
 import { ArrowLeft, Sparkles, CheckCircle2, Loader2, Zap, AlertCircle } from 'lucide-react';
 import { getProject, extractProjectTerms, saveProjectTerms, generateProjectScript, launchLinkedInMessage } from '../api/projects';
-import { VideoFormat } from '../types/enums';
+import { getExistingScriptVersion } from '../api/scripts';
+import { getVideoFormatForPlatform } from '../components/project/VideoPreview/platform';
 
 interface TermField {
     key: string;
@@ -40,7 +41,9 @@ const ProjectTermsValidation = () => {
         return now.toISOString().slice(0, 16);
     });
     const [publicationType, setPublicationType] = useState<'video' | 'message_linkedin'>('video');
+    const [loadedDuration, setLoadedDuration] = useState(30);
     const extractionStartedRef = useRef(false);
+    const generationLockRef = useRef(false);
 
     useEffect(() => {
         if (projectId && !extractionStartedRef.current) {
@@ -55,13 +58,25 @@ const ProjectTermsValidation = () => {
             const project = await getProject(projectId || '');
             setProjectName(project.name);
             setPublicationType(project.publication_type || 'video');
-            
+
+            // La plateforme cible est lue avant toute sortie anticipée : si les
+            // termes sont déjà extraits, le composant retourne plus bas et la
+            // valeur initiale (TikTok) serait alors envoyée à la génération.
+            let currentPlatform = 'TIKTOK';
+            if (project.platforms && project.platforms.length > 0) {
+                setPlatforms(project.platforms);
+                currentPlatform = project.platforms[0];
+            }
+
             let currentCat = 'LOGICIEL';
             const gen = (project as any).generation_params;
             if (gen) {
                 const cat = gen.category || 'LOGICIEL';
                 currentCat = cat;
                 setCategory(cat);
+                if (typeof gen.duration_target_sec === 'number' && gen.duration_target_sec > 0) {
+                    setLoadedDuration(gen.duration_target_sec);
+                }
                 
                 // Si termes déjà extraits, les charger
                 let extractedTerms = gen.extracted_terms;
@@ -98,12 +113,6 @@ const ProjectTermsValidation = () => {
                 }
             }
             
-            let currentPlatform = 'TIKTOK';
-            if (project.platforms && project.platforms.length > 0) {
-                setPlatforms(project.platforms);
-                currentPlatform = project.platforms[0];
-            }
-            
             // Extraire les termes directement avec les métadonnées résolues
             await executeExtraction(currentCat, currentPlatform, project.name);
             
@@ -111,6 +120,7 @@ const ProjectTermsValidation = () => {
             console.error('Erreur:', error);
             setError('Erreur lors du chargement du projet');
             setIsExtracting(false);
+            extractionStartedRef.current = false;
         }
     };
 
@@ -209,6 +219,8 @@ const ProjectTermsValidation = () => {
     };
 
     const handleSubmit = async () => {
+        if (generationLockRef.current) return;
+        generationLockRef.current = true;
         setIsGenerating(true);
         
         try {
@@ -238,19 +250,28 @@ const ProjectTermsValidation = () => {
                 return;
             }
             
-            // Générer le script
+            // L'entrée dans l'étape Script est strictement idempotente. Les
+            // termes peuvent être corrigés sans créer une version de script :
+            // seule l'action explicite « Régénérer via l'IA » le fait.
+            const existingVersion = await getExistingScriptVersion(projectId || '');
+
+            if (existingVersion?.id) {
+                navigate(`/projects/${projectId}/script?versionId=${encodeURIComponent(existingVersion.id)}`);
+                return;
+            }
+
             const res = await generateProjectScript(projectId || '', {
                 platforms: platforms,
-                format: VideoFormat.LANDSCAPE_HD,
-                duration: 30,
+                format: getVideoFormatForPlatform(platforms[0]),
+                duration: loadedDuration,
                 style: 'dynamic',
                 objective: 'product_presentation',
                 category: category
             });
             
-            // Rediriger
+            // Rediriger vers la version nouvellement créée.
             if (res && res.script_id) {
-                navigate(`/projects/${projectId}/script?versionId=${res.script_id}`);
+                navigate(`/projects/${projectId}/script?versionId=${encodeURIComponent(res.script_id)}`);
             } else {
                 navigate(`/projects/${projectId}/script`);
             }
@@ -259,6 +280,7 @@ const ProjectTermsValidation = () => {
             console.error('Erreur:', error);
             setError('Erreur lors de la sauvegarde ou de la génération');
         } finally {
+            generationLockRef.current = false;
             setIsGenerating(false);
         }
     };
@@ -401,6 +423,14 @@ const ProjectTermsValidation = () => {
                                     <h2 className="text-2xl font-bold text-gray-900 ">
                                         Termes Obligatoires
                                     </h2>
+                                    <button
+                                        type="button"
+                                        onClick={() => executeExtraction(category, platforms[0] || 'TIKTOK', projectName)}
+                                        disabled={isExtracting || isGenerating}
+                                        className="ml-auto text-sm font-medium text-blue-600 hover:text-blue-800 disabled:opacity-50"
+                                    >
+                                        Réextraire les termes
+                                    </button>
                                     <span className="text-xs text-gray-500">
                                         {publicationType === 'message_linkedin'
                                             ? '(Requis pour la structure du message)'
