@@ -143,7 +143,12 @@ class RowStatusItem(BaseModel):
 
 
 class RowLogItem(BaseModel):
-    """Logs structurés d'une ligne de pipeline."""
+    """Logs structurés d'une ligne de pipeline.
+
+    ``row_id`` est la seule clé d'appariement fiable : ``id_video`` est un
+    libellé métier que plusieurs lignes du même fichier peuvent partager.
+    """
+    row_id: str
     id_video: Optional[str]
     row_number: int
     log_data: Optional[Any]  # JSON brut tel que stocké en BDD
@@ -191,10 +196,10 @@ async def run_pipeline(
     """
     # Validation de l'extension du fichier (Requirement 1.9)
     filename = file.filename or ""
-    if not (filename.endswith(".xlsx") or filename.endswith(".xls")):
+    if not filename.lower().endswith(".xlsx"):
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST,
-            detail="Format de fichier non supporté. Seuls les fichiers .xlsx et .xls sont acceptés.",
+            detail="Format de fichier non supporté. Seuls les fichiers .xlsx sont acceptés.",
         )
 
     file_bytes = await file.read()
@@ -258,11 +263,25 @@ async def prepare_pipeline(
 ):
     """Crée un batch et génère uniquement les scripts/messages pour revue."""
     filename = file.filename or ""
-    if not filename.lower().endswith((".xlsx", ".xls")):
-        raise HTTPException(status_code=400, detail="Format de fichier non supporté.")
+    if not filename.lower().endswith(".xlsx"):
+        raise HTTPException(status_code=400, detail="Format de fichier non supporté. Utilisez .xlsx.")
+    video_settings = db.query(VideoSettings).filter(
+        VideoSettings.user_id == current_user.id
+    ).first()
+    publication_mode = (
+        video_settings.publication_mode if video_settings else "SIMULATION"
+    ) or "SIMULATION"
+    real_confirmed = publication_mode == "REAL_ALLOWED"
     try:
         batch_id = await PipelineOrchestrator().prepare_batch(
-            await file.read(), filename, str(current_user.id), db, script_version_id
+            await file.read(),
+            filename,
+            str(current_user.id),
+            db,
+            script_version_id,
+            publication_mode=publication_mode,
+            real_publication_confirmed=real_confirmed,
+            source="excel_review",
         )
         return RunBatchResponse(batch_id=batch_id)
     except ValueError as exc:
@@ -343,6 +362,21 @@ async def update_pipeline_review(row_id: str, payload: ReviewContentUpdate, db: 
         raise HTTPException(status_code=422, detail=str(exc)) from exc
 
 
+@router.post("/review/{row_id}/regenerate")
+async def regenerate_pipeline_review(row_id: str, db: Session = Depends(get_db), current_user: User = Depends(get_current_user)):
+    """Relance la génération du contenu d'une ligne en revue (après un échec)."""
+    try:
+        row = await PipelineOrchestrator().regenerate_review_row(row_id, str(current_user.id), db)
+        return {
+            "row_id": row.id,
+            "status": row.status.value,
+            "content": row.script,
+            "error_message": row.error_message,
+        }
+    except ValueError as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
+
+
 @router.post("/review/{row_id}/validate")
 def validate_pipeline_review(row_id: str, db: Session = Depends(get_db), current_user: User = Depends(get_current_user)):
     try:
@@ -415,7 +449,10 @@ def get_pipeline_status(
 
     Requirement 15.1
     """
-    batch = db.query(PipelineBatch).filter(PipelineBatch.id == batch_id).first()
+    batch = db.query(PipelineBatch).filter(
+        PipelineBatch.id == batch_id,
+        PipelineBatch.user_id == str(current_user.id),
+    ).first()
     if batch is None:
         raise HTTPException(
             status_code=status.HTTP_404_NOT_FOUND,
@@ -491,7 +528,10 @@ def get_pipeline_logs(
 
     Requirement 15.4
     """
-    batch = db.query(PipelineBatch).filter(PipelineBatch.id == batch_id).first()
+    batch = db.query(PipelineBatch).filter(
+        PipelineBatch.id == batch_id,
+        PipelineBatch.user_id == str(current_user.id),
+    ).first()
     if batch is None:
         raise HTTPException(
             status_code=status.HTTP_404_NOT_FOUND,
@@ -511,6 +551,7 @@ def get_pipeline_logs(
 
     return [
         RowLogItem(
+            row_id=row.id,
             id_video=row.id_video,
             row_number=row.row_number,
             log_data=row.log_data,
@@ -546,7 +587,10 @@ async def stream_pipeline_status(
     - **200** : Stream SSE actif
     - **404** : batch_id inconnu
     """
-    batch = db.query(PipelineBatch).filter(PipelineBatch.id == batch_id).first()
+    batch = db.query(PipelineBatch).filter(
+        PipelineBatch.id == batch_id,
+        PipelineBatch.user_id == str(current_user.id),
+    ).first()
     if batch is None:
         raise HTTPException(
             status_code=status.HTTP_404_NOT_FOUND,
@@ -599,7 +643,8 @@ async def stream_pipeline_status(
 
             # Vérifier si le pipeline est terminé
             is_complete = all(
-                row.status in ["PUBLISHED", "FAILED"]
+                (row.status.value if hasattr(row.status, "value") else str(row.status))
+                in {"PUBLISHED", "FAILED", "SCHEDULED", "READY"}
                 for row in rows
             )
 

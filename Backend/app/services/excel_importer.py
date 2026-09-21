@@ -15,7 +15,7 @@ import io
 import logging
 import unicodedata
 from dataclasses import dataclass, field
-from datetime import datetime
+from datetime import date, datetime, timedelta
 from typing import Dict, List, Optional, Set, Any
 
 try:
@@ -34,6 +34,9 @@ class ExcelRowV2:
     """Représente une ligne Excel validée, prête pour le pipeline V2 (Document 0)."""
 
     # Colonnes obligatoires (11)
+    # ``id_video`` est un libellé métier, pas une clé : plusieurs lignes peuvent
+    # le partager et produiront quand même des publications distinctes. Seul
+    # ``PipelineRow.id`` identifie une publication.
     id_video: str
     type_contenu: str
     type_publication: str
@@ -103,7 +106,6 @@ class ExcelImporter:
     """
 
     REQUIRED_COLUMNS: List[str] = [
-        "id_video",
         "type_contenu",
         "type_publication",
         "plateforme_cible",
@@ -117,6 +119,7 @@ class ExcelImporter:
     ]
 
     OPTIONAL_COLUMNS: List[str] = [
+        "id_video",  # Libellé optionnel ; un identifiant interne est généré si absent.
         "project_id",  # AJOUT : Pour lier au projet existant (workflow manuel)
         "script_version_id",
         "preuve_chiffree",
@@ -155,6 +158,13 @@ class ExcelImporter:
     VALID_PUBLICATION_TYPES = {"video", "message_linkedin"}
 
     VALID_PLATFORMS = {"TikTok", "Facebook", "LinkedIn", "YouTube"}
+    PLATFORM_ALIASES = {
+        "tiktok": "TikTok",
+        "facebook": "Facebook",
+        "linkedin": "LinkedIn",
+        "youtube": "YouTube",
+    }
+    EXCEL_EPOCH = datetime(1899, 12, 30)
 
     VALID_CATEGORIE_PRODUIT = {
         "ERP",
@@ -203,8 +213,13 @@ class ExcelImporter:
             return ImportResult([], [], ["La librairie openpyxl est absente du serveur."])
 
         ext = filename.lower().rsplit(".", 1)[-1] if "." in filename else ""
-        if ext not in ("xlsx", "xls"):
-            return ImportResult([], [], ["Format de fichier non supporté. Utilisez .xlsx ou .xls."])
+        if ext == "xls":
+            return ImportResult([], [], [
+                "Les fichiers .xls (Excel 97-2003) ne sont pas supportés. "
+                "Enregistrez le classeur au format .xlsx."
+            ])
+        if ext != "xlsx":
+            return ImportResult([], [], ["Format de fichier non supporté. Utilisez .xlsx."])
 
         try:
             wb = openpyxl.load_workbook(io.BytesIO(file_bytes), read_only=True, data_only=True)
@@ -419,11 +434,33 @@ class ExcelImporter:
                 return candidate
         return None
 
+    def _canonical_enum(self, value: str, valid: Set[str]) -> Optional[str]:
+        if not value:
+            return None
+        lookup = {self._normalize_key(item): item for item in valid}
+        return lookup.get(self._normalize_key(value))
+
+    def _canonical_platform(self, value: str) -> Optional[str]:
+        if not value:
+            return None
+        alias = self.PLATFORM_ALIASES.get(value.strip().lower())
+        if alias:
+            return alias
+        return self._canonical_enum(value, self.VALID_PLATFORMS)
+
     def _parse_datetime(self, val: object) -> Optional[datetime]:
         if val is None:
             return None
         if isinstance(val, datetime):
             return val
+        if isinstance(val, date):
+            return datetime.combine(val, datetime.min.time())
+        if isinstance(val, bool):
+            return None
+        if isinstance(val, (int, float)):
+            serial = float(val)
+            if 1 <= serial < 2958466:
+                return self.EXCEL_EPOCH + timedelta(days=serial)
         s = str(val).strip()
         if not s:
             return None
@@ -432,6 +469,12 @@ class ExcelImporter:
                 return datetime.strptime(s, fmt)
             except ValueError:
                 continue
+        try:
+            serial = float(s.replace(",", "."))
+        except ValueError:
+            return None
+        if 20000 <= serial < 100000:
+            return self.EXCEL_EPOCH + timedelta(days=serial)
         return None
 
     def _validate_row(self, raw: Dict[str, object], row_number: int):
@@ -440,7 +483,9 @@ class ExcelImporter:
                 return ""
             return str(val).strip()
 
-        type_publication = _str(raw.get("type_publication"))
+        type_publication = self._canonical_enum(
+            _str(raw.get("type_publication")), self.VALID_PUBLICATION_TYPES
+        ) or _str(raw.get("type_publication"))
 
         for col in self.REQUIRED_COLUMNS:
             if col == "duree_souhaitee" and type_publication == "message_linkedin":
@@ -451,10 +496,12 @@ class ExcelImporter:
                 logger.warning("Ligne %d ignorée — %s", row_number, reason)
                 return None, {"row": row_number, "reason": reason, "column": col}
 
-        type_contenu = _str(raw.get("type_contenu"))
+        type_contenu = self._canonical_enum(
+            _str(raw.get("type_contenu")), self.VALID_CONTENT_TYPES
+        ) or ""
         if type_contenu not in self.VALID_CONTENT_TYPES:
             reason = (
-                f"Valeur '{type_contenu}' invalide pour type_contenu. "
+                f"Valeur '{_str(raw.get('type_contenu'))}' invalide pour type_contenu. "
                 f"Valeurs acceptées : {sorted(self.VALID_CONTENT_TYPES)}"
             )
             logger.warning("Ligne %d ignorée — %s", row_number, reason)
@@ -462,13 +509,13 @@ class ExcelImporter:
 
         if type_publication not in self.VALID_PUBLICATION_TYPES:
             reason = (
-                f"Valeur '{type_publication}' invalide pour type_publication. "
+                f"Valeur '{_str(raw.get('type_publication'))}' invalide pour type_publication. "
                 f"Valeurs acceptées : {sorted(self.VALID_PUBLICATION_TYPES)}"
             )
             logger.warning("Ligne %d ignorée — %s", row_number, reason)
             return None, {"row": row_number, "reason": reason, "column": "type_publication"}
 
-        plateforme_cible = _str(raw.get("plateforme_cible"))
+        plateforme_cible = self._canonical_platform(_str(raw.get("plateforme_cible"))) or ""
         if plateforme_cible not in self.VALID_PLATFORMS:
             reason = (
                 f"Valeur '{plateforme_cible}' invalide pour plateforme_cible. "
@@ -541,7 +588,7 @@ class ExcelImporter:
             warnings.append(warning_msg)
 
         row_obj = ExcelRowV2(
-            id_video=_str(raw.get("id_video")),
+            id_video=_str(raw.get("id_video")) or f"ligne_{row_number}",
             type_contenu=type_contenu,
             type_publication=type_publication,
             plateforme_cible=plateforme_cible,
@@ -654,7 +701,7 @@ def rows_to_xlsx_bytes(rows: List[ExcelRowV2]) -> bytes:
         raise RuntimeError("openpyxl est requis pour générer un fichier Excel.")
 
     importer = ExcelImporter()
-    all_cols = importer.REQUIRED_COLUMNS + importer.OPTIONAL_COLUMNS
+    all_cols = ["row_number"] + importer.REQUIRED_COLUMNS + importer.OPTIONAL_COLUMNS
 
     wb = openpyxl.Workbook()
     ws = wb.active

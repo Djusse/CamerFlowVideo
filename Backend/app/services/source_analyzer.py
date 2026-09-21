@@ -32,6 +32,12 @@ CATEGORY_FIELD_DEFINITIONS = {
             {"key": "cta", "label": "Appel à l'action (CTA)", "placeholder": "ex: Réservez votre place maintenant"}
         ],
         "optional": [
+            # Attendus par les templates formation de /templates : sans eux, le
+            # bloc de données du prompt reste vide (problème, formateur, preuve).
+            {"key": "probleme", "label": "Frustration / Problème de l'audience", "placeholder": "ex: Des projets qui dérapent faute de méthode"},
+            {"key": "formateur", "label": "Formateur / Intervenant", "placeholder": "ex: Consultants experts Megasoft"},
+            {"key": "preuve", "label": "Preuve chiffrée / Résultat", "placeholder": "ex: 90 % des participants certifiés"},
+            {"key": "temoignage", "label": "Témoignage d'un ancien participant", "placeholder": "ex: « J'ai repris mes projets en main en 3 semaines »"},
             {"key": "duree_formation", "label": "Durée / Format de la formation", "placeholder": "ex: 4 semaines intensives / 10 heures"},
             {"key": "prerequis", "label": "Prérequis", "placeholder": "ex: Aucun niveau technique requis"},
             {"key": "bonus", "label": "Bonus ou garantie", "placeholder": "ex: Accès à vie + groupe VIP Telegram"},
@@ -47,6 +53,8 @@ CATEGORY_FIELD_DEFINITIONS = {
             {"key": "cta", "label": "Appel à l'action (CTA)", "placeholder": "ex: Demandez votre audit gratuit"}
         ],
         "optional": [
+            {"key": "probleme", "label": "Problème résolu (Douleur client)", "placeholder": "ex: Aucune visibilité sur le retour des campagnes"},
+            {"key": "temoignage", "label": "Témoignage ou cas client", "placeholder": "ex: 15 PME accompagnées en 2 ans"},
             {"key": "methodologie", "label": "Méthodologie en X étapes", "placeholder": "ex: Audit, création de contenu, diffusion"},
             {"key": "garantie", "label": "Garantie de résultat", "placeholder": "ex: Satisfait ou accompagné 1 mois de plus"},
             {"key": "ton", "label": "Ton de communication", "placeholder": "ex: Expert, rassurant, orienté ROI"},
@@ -61,6 +69,8 @@ CATEGORY_FIELD_DEFINITIONS = {
             {"key": "cta", "label": "Appel à l'action (CTA)", "placeholder": "ex: Commandez le vôtre avec 20% de réduction"}
         ],
         "optional": [
+            {"key": "benefice", "label": "Bénéfice principal", "placeholder": "ex: Un son professionnel sans matériel encombrant"},
+            {"key": "temoignage", "label": "Avis client ou cas d'usage", "placeholder": "ex: Adopté par 300 vidéastes"},
             {"key": "offre_speciale", "label": "Offre spéciale / Promotion", "placeholder": "ex: Livraison offerte aujourd'hui"},
             {"key": "garantie", "label": "Garantie", "placeholder": "ex: Satisfait ou remboursé 30 jours"},
             {"key": "ton", "label": "Ton de communication", "placeholder": "ex: Enthousiaste, captivant"},

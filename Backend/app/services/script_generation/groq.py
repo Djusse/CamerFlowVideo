@@ -3,6 +3,7 @@ import re
 import logging
 from typing import Dict, Any
 from .base import BaseScriptGenerator
+from .output_parser import parse_scenes
 from app.connectors.ai.groq_connector import GroqConnector
 
 logger = logging.getLogger(__name__)
@@ -77,56 +78,25 @@ FORMAT DE RÉPONSE STRICT (JSON UNIQUEMENT, aucun texte autour) :
 
 Génère maintenant le tableau JSON complet pour ce projet :
 """
+        db = generation_params.get("db")
+        if db is not None:
+            from app.services.script_generation.template_prompt import build_manual_script_prompt
+            templated = build_manual_script_prompt(db, generation_params, source_text)
+            if templated:
+                user_prompt = templated + "\n" + avoid_instruction + "\n" + notes_instruction
 
         raw_response = await self.connector.async_generate_text(user_prompt, system_prompt=system_prompt)
         raw_response = raw_response.strip()
 
-        # Nettoyage des balises de réflexion <think>...</think> (DeepSeek/Qwen/Llama 3.3)
-        cleaned_response = re.sub(r'<think>.*?</think>', '', raw_response, flags=re.DOTALL).strip()
-
-        parsed_script = None
-
-        # 1. Tentative avec regex gourmand [ ... ]
-        greedy_match = re.search(r'\[.*\]', cleaned_response, re.DOTALL)
-        if greedy_match:
-            try:
-                candidate = json.loads(greedy_match.group(0).strip())
-                if isinstance(candidate, list) and len(candidate) > 0:
-                    parsed_script = candidate
-            except json.JSONDecodeError:
-                pass
-
-        # 2. Tentative avec matcher non-gourmand en boucle si le gourmand a échoué
-        if not parsed_script:
-            for m in re.finditer(r'\[[\s\S]*?\]', cleaned_response):
-                try:
-                    candidate = json.loads(m.group(0).strip())
-                    if isinstance(candidate, list) and len(candidate) > 0:
-                        parsed_script = candidate
-                        break
-                except json.JSONDecodeError:
-                    continue
-
-        if parsed_script and isinstance(parsed_script, list):
-            # Validation : s'assurer qu'au moins une scène a une narration valide
-            cleaned_scenes = []
-            for idx, item in enumerate(parsed_script, 1):
-                if isinstance(item, dict):
-                    narration = str(item.get("narration") or "").strip()
-                    # Nettoyage automatique de tout hashtag résiduel dans la narration
-                    narration = re.sub(r'#\w+', '', narration).strip()
-                    title = str(item.get("title") or f"Séquence {idx}").strip()
-                    if narration and narration != "Texte voix off et défilant":
-                        cleaned_scenes.append({
-                            "index": item.get("index", idx),
-                            "title": title,
-                            "narration": narration
-                        })
-            if cleaned_scenes:
-                return json.dumps(cleaned_scenes, ensure_ascii=False)
+        # Les balises de réflexion <think>…</think> (DeepSeek/Qwen/Llama 3.3) et
+        # les deux formats de sortie possibles sont traités par parse_scenes.
+        scenes = parse_scenes(raw_response)
+        if scenes:
+            return json.dumps(scenes, ensure_ascii=False)
 
         raise RuntimeError(
-            f"GroqScriptGenerator: L'IA n'a pas renvoyé un tableau JSON valide. Réponse brute : {cleaned_response[:200]}"
+            "GroqScriptGenerator: L'IA n'a pas renvoyé de scènes exploitables. "
+            f"Réponse brute : {raw_response[:200]}"
         )
 
     async def generate_post(self,

@@ -169,9 +169,28 @@ async def _publish_due_posts() -> None:
                         existing_post=post,
                     )
                     published_post = zernio_result.social_post
+                elif post.provider_name.strip().lower() in {
+                    "linkedin",
+                    "linkedin_zernio",
+                }:
+                    video_version = db.query(VideoVersion).filter(
+                        VideoVersion.id == post.video_version_id,
+                    ).first()
+                    if video_version is None:
+                        raise RuntimeError("Version vidéo LinkedIn introuvable")
+                    zernio_result = (
+                        await pipeline_publication_service.publish_linkedin_video(
+                            user_id=post.user_id,
+                            video_version=video_version,
+                            post_data=post_data,
+                            db=db,
+                            existing_post=post,
+                        )
+                    )
+                    published_post = zernio_result.social_post
                 else:
-                    # Contrat historique conservé pour LinkedIn, YouTube et
-                    # Facebook, y compris la vérification de leur OAuth.
+                    # Contrat historique conservé pour YouTube et Facebook,
+                    # y compris la vérification de leur OAuth.
                     # Une connexion EXPIRED reste éligible : le jeton d'accès est
                     # renouvelé par le publisher avant l'appel à la plateforme.
                     google_connection = oauth_manager.get_publishable_connection(

@@ -157,7 +157,8 @@ app.include_router(scripts.router, prefix="/projects", tags=["projects-scripts"]
 app.include_router(branding.router, prefix="/branding", tags=["branding"])
 app.include_router(batch.router, prefix="/batch", tags=["batch"])
 app.include_router(google_sheets.router, prefix="/v1/google-sheets", tags=["google-sheets"])
-app.include_router(linkedin.router, prefix="/api/v1/linkedin", tags=["linkedin"])
+# LinkedIn direct est volontairement désactivé : vidéos et messages passent
+# exclusivement par les routes Zernio de ``social.router``.
 app.include_router(pipeline.router, prefix="/pipeline", tags=["pipeline"])
 app.include_router(pipeline.router, prefix="/v1/pipeline", tags=["pipeline"])
 app.include_router(pipeline.router, prefix="/api/v1/pipeline", tags=["pipeline"])

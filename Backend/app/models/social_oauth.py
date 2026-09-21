@@ -16,6 +16,8 @@ class ProviderName(enum.Enum):
     TIKTOK = "tiktok"
     LINKEDIN = "linkedin"
     YOUTUBE = "youtube"
+    FACEBOOK = "facebook"
+    INSTAGRAM = "instagram"
 
 class ConnectionStatus(enum.Enum):
     """Différents états d'une connexion OAuth entre le système et une plateforme tierce."""
@@ -66,7 +68,8 @@ class SocialPost(Base):
 
     id = Column(String(36), primary_key=True, default=lambda: str(uuid.uuid4()))
     user_id = Column(String(36), ForeignKey("users.id"), nullable=False, index=True)
-    video_version_id = Column(Integer, ForeignKey("video_versions.id"), nullable=False)
+    # Les messages LinkedIn Zernio sont des publications sans média.
+    video_version_id = Column(Integer, ForeignKey("video_versions.id"), nullable=True)
     project_id = Column(String(36), ForeignKey("projects.id"), nullable=True)
     
     # Plateforme cible (ex: linkedin)

@@ -88,9 +88,20 @@ class GeminiConnector(LLMProvider):
         if system_prompt:
             model_kwargs["system_instruction"] = system_prompt
 
+        # Budget de sortie explicite : un script vidéo découpé en scènes JSON
+        # dépasse la valeur par défaut de certains modèles, qui renvoient alors
+        # un JSON tronqué en plein milieu d'une narration.
+        generation_config = {
+            "max_output_tokens": kwargs.get(
+                "max_output_tokens", settings.LLM_MAX_OUTPUT_TOKENS
+            )
+        }
+
         def _sync_call() -> str:
             model = genai.GenerativeModel(self.MODEL, **model_kwargs)
-            response = model.generate_content(prompt)
+            response = model.generate_content(
+                prompt, generation_config=generation_config
+            )
             return response.text
 
         try:

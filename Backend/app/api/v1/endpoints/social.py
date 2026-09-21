@@ -12,9 +12,11 @@ from app.core.db import get_db
 from app.api.deps import get_current_active_user
 from app.models.user import User
 from app.models.social_oauth import SocialOAuthConnection, SocialPost
-from app.models.zernio import ZernioTikTokConnection
+from app.models.zernio import ZernioLinkedInConnection, ZernioTikTokConnection
 from app.models.video_version import VideoVersion
 from app.models.project import Project
+from app.models.pipeline import PipelineRow, PipelineStatus
+from app.models.enums import WorkflowStatus
 from app.models.video_settings import VideoSettings
 from app.services.oauth_service import oauth_manager
 from app.services.pipeline_publication_service import pipeline_publication_service
@@ -149,6 +151,25 @@ class ZernioTikTokDryRunRequest(BaseModel):
     title: Optional[str] = None
     caption: str = ""
     is_aigc: Optional[bool] = True
+
+
+class ZernioLinkedInConnectRequest(BaseModel):
+    """Page entreprise LinkedIn confirmée dans le workspace Zernio."""
+
+    profile_id: str = Field(min_length=1, max_length=255)
+    account_id: str = Field(min_length=1, max_length=255)
+    organization_urn: str = Field(
+        pattern=r"^urn:li:organization:\d+$",
+        max_length=255,
+    )
+    organization_name: Optional[str] = Field(default=None, max_length=255)
+    display_name: Optional[str] = Field(default=None, max_length=255)
+    scopes: List[str] = Field(default_factory=list)
+
+
+class ZernioLinkedInDryRunRequest(BaseModel):
+    content: str = ""
+    video_version_id: Optional[str] = None
 
 
 @router.get("/zernio/status")
@@ -349,6 +370,185 @@ async def dry_run_zernio_tiktok(
         raise HTTPException(status_code=400, detail=str(exc)) from exc
 
 
+@router.get("/zernio/linkedin/status")
+async def get_zernio_linkedin_status(
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_active_user),
+):
+    connection = _get_zernio_linkedin_connection(
+        db, str(current_user.id), required=False
+    )
+    return {
+        "configured": zernio_client.is_configured,
+        "connection": _serialize_zernio_linkedin_connection(connection),
+        "steps": {
+            "backend_configured": zernio_client.is_configured,
+            "linkedin_connected": bool(connection),
+            "account_resolved": bool(connection and connection.account_id),
+            "organization_selected": bool(connection and connection.organization_urn),
+            "account_health_synced": bool(
+                connection and connection.account_health_synced_at
+            ),
+            "publish_ready": _linkedin_zernio_ready(connection),
+        },
+    }
+
+
+@router.get("/zernio/linkedin/connect")
+async def get_zernio_linkedin_connect_url(
+    profile_id: str = Query(..., min_length=1, max_length=255),
+    current_user: User = Depends(get_current_active_user),
+):
+    try:
+        auth_url = await zernio_client.get_linkedin_connect_url(
+            profile_id=profile_id,
+            redirect_uri=settings.OAUTH_REDIRECT_URI,
+        )
+        return {
+            "success": True,
+            "provider": "zernio_linkedin",
+            "auth_url": auth_url,
+        }
+    except ZernioAPIError as exc:
+        raise HTTPException(
+            status_code=exc.status_code or 502, detail=str(exc)
+        ) from exc
+    except (ZernioConfigurationError, ValueError) as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+
+
+@router.get("/zernio/linkedin/accounts")
+async def list_zernio_linkedin_accounts(
+    profile_id: Optional[str] = Query(None, max_length=255),
+    current_user: User = Depends(get_current_active_user),
+):
+    try:
+        accounts = await zernio_client.list_linkedin_accounts(profile_id=profile_id)
+        return {"success": True, "accounts": accounts}
+    except (ZernioAPIError, ZernioConfigurationError, ValueError) as exc:
+        status_code = exc.status_code if isinstance(exc, ZernioAPIError) else 400
+        raise HTTPException(status_code=status_code or 502, detail=str(exc)) from exc
+
+
+@router.get("/zernio/linkedin/organizations")
+async def list_zernio_linkedin_organizations(
+    account_id: str = Query(..., min_length=1, max_length=255),
+    current_user: User = Depends(get_current_active_user),
+):
+    try:
+        organizations = await zernio_client.get_linkedin_organizations(
+            account_id=account_id
+        )
+        return {"success": True, "organizations": organizations}
+    except (ZernioAPIError, ZernioConfigurationError, ValueError) as exc:
+        status_code = exc.status_code if isinstance(exc, ZernioAPIError) else 400
+        raise HTTPException(status_code=status_code or 502, detail=str(exc)) from exc
+
+
+@router.put("/zernio/linkedin/connection")
+async def save_zernio_linkedin_connection(
+    request: ZernioLinkedInConnectRequest,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_active_user),
+):
+    connection = (
+        db.query(ZernioLinkedInConnection)
+        .filter(
+            ZernioLinkedInConnection.user_id == str(current_user.id),
+            ZernioLinkedInConnection.organization_urn == request.organization_urn,
+        )
+        .first()
+    )
+    if connection is None:
+        connection = ZernioLinkedInConnection(
+            user_id=str(current_user.id),
+            organization_urn=request.organization_urn,
+        )
+        db.add(connection)
+    connection.profile_id = request.profile_id.strip()
+    connection.account_id = request.account_id.strip()
+    connection.organization_name = request.organization_name
+    connection.display_name = request.display_name
+    connection.scopes = request.scopes
+    connection.connection_status = "CONNECTED"
+    connection.last_error = None
+    db.commit()
+    db.refresh(connection)
+    return {
+        "success": True,
+        "connection": _serialize_zernio_linkedin_connection(connection),
+    }
+
+
+@router.post("/zernio/linkedin/account-health")
+async def sync_zernio_linkedin_account_health(
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_active_user),
+):
+    connection = _get_zernio_linkedin_connection(db, str(current_user.id))
+    try:
+        health = await zernio_client.get_account_health(
+            account_id=connection.account_id
+        )
+        connection.account_health = health
+        connection.account_health_synced_at = datetime.utcnow()
+        connection.last_error = None
+        db.commit()
+        db.refresh(connection)
+        return {
+            "success": True,
+            "publish_ready": _linkedin_zernio_ready(connection),
+            "account_health": health,
+            "connection": _serialize_zernio_linkedin_connection(connection),
+        }
+    except (ZernioAPIError, ZernioConfigurationError, ValueError) as exc:
+        connection.last_error = str(exc)
+        db.commit()
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+
+
+@router.post("/zernio/linkedin/dry-run")
+async def dry_run_zernio_linkedin(
+    request: ZernioLinkedInDryRunRequest,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_active_user),
+):
+    connection = _get_zernio_linkedin_connection(db, str(current_user.id))
+    video_url = None
+    if request.video_version_id:
+        video_version = _get_user_video_version(
+            db, str(current_user.id), request.video_version_id
+        )
+        if not video_version or not video_version.video_url:
+            raise HTTPException(status_code=404, detail="Vidéo générée introuvable")
+        video_url = video_version.video_url
+    if not request.content.strip() and not video_url:
+        raise HTTPException(
+            status_code=422, detail="Le dry-run exige un message ou une vidéo"
+        )
+    try:
+        result = await zernio_client.dry_run_linkedin_post(
+            account_id=connection.account_id,
+            organization_urn=connection.organization_urn,
+            content=request.content,
+            video_url=video_url,
+        )
+        return {"success": True, "dry_run": result}
+    except (ZernioAPIError, ZernioConfigurationError, ValueError) as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+
+
+@router.delete("/zernio/linkedin/connection")
+async def disconnect_zernio_linkedin(
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_active_user),
+):
+    connection = _get_zernio_linkedin_connection(db, str(current_user.id))
+    connection.connection_status = "DISCONNECTED"
+    db.commit()
+    return {"success": True}
+
+
 def _get_zernio_connection(db: Session, user_id: str) -> ZernioTikTokConnection:
     connection = (
         db.query(ZernioTikTokConnection)
@@ -362,6 +562,72 @@ def _get_zernio_connection(db: Session, user_id: str) -> ZernioTikTokConnection:
     if connection is None:
         raise HTTPException(status_code=404, detail="Aucune connexion TikTok Zernio active")
     return connection
+
+
+def _get_zernio_linkedin_connection(
+    db: Session,
+    user_id: str,
+    *,
+    required: bool = True,
+) -> Optional[ZernioLinkedInConnection]:
+    connection = (
+        db.query(ZernioLinkedInConnection)
+        .filter(
+            ZernioLinkedInConnection.user_id == user_id,
+            ZernioLinkedInConnection.connection_status == "CONNECTED",
+        )
+        .order_by(ZernioLinkedInConnection.updated_at.desc())
+        .first()
+    )
+    if required and connection is None:
+        raise HTTPException(
+            status_code=404,
+            detail="Aucune page LinkedIn entreprise Zernio active",
+        )
+    return connection
+
+
+def _linkedin_zernio_ready(
+    connection: Optional[ZernioLinkedInConnection],
+) -> bool:
+    if not connection:
+        return False
+    health = connection.account_health
+    can_post = None
+    if isinstance(health, dict):
+        can_post = health.get("canPost", health.get("can_post"))
+    # L'endpoint health n'est pas requis par tous les comptes Zernio. Une page
+    # sélectionnée reste prête tant que health ne la déclare pas explicitement
+    # incapable de publier.
+    return bool(
+        connection.account_id
+        and connection.organization_urn
+        and can_post is not False
+    )
+
+
+def _serialize_zernio_linkedin_connection(
+    connection: Optional[ZernioLinkedInConnection],
+) -> Optional[Dict[str, Any]]:
+    if connection is None:
+        return None
+    return {
+        "id": str(connection.id),
+        "profile_id": connection.profile_id,
+        "account_id": connection.account_id,
+        "organization_urn": connection.organization_urn,
+        "organization_name": connection.organization_name,
+        "display_name": connection.display_name,
+        "scopes": connection.scopes or [],
+        "connection_status": connection.connection_status,
+        "account_health": connection.account_health,
+        "account_health_synced_at": (
+            connection.account_health_synced_at.isoformat()
+            if connection.account_health_synced_at
+            else None
+        ),
+        "last_error": connection.last_error,
+    }
 
 
 def _get_user_video_version(db: Session, user_id: str, video_version_id: str) -> Optional[VideoVersion]:
@@ -400,14 +666,23 @@ def _public_tiktok_allowed(connection: Optional[ZernioTikTokConnection]) -> bool
 
 
 async def _refresh_zernio_post_status(post: SocialPost, db: Session) -> None:
-    """Actualise un post TikTok Zernio avant de le renvoyer au frontend."""
-    if post.provider_name.strip().lower() != "tiktok_zernio" or not post.post_id:
+    """Actualise un post TikTok ou LinkedIn Zernio."""
+    provider = post.provider_name.strip().lower()
+    platform_by_provider = {
+        "tiktok_zernio": "tiktok",
+        "linkedin_zernio": "linkedin",
+    }
+    platform = platform_by_provider.get(provider)
+    if not platform or not post.post_id:
         return
     if post.status not in {"processing", "pending"}:
         return
 
     try:
-        result = await zernio_client.get_post_status(post_id=post.post_id)
+        result = await zernio_client.get_post_status(
+            post_id=post.post_id,
+            platform=platform,
+        )
     except (ZernioAPIError, ZernioConfigurationError) as exc:
         logger.warning("Suivi Zernio indisponible pour %s : %s", post.id, exc)
         return
@@ -442,11 +717,43 @@ async def _refresh_zernio_post_status(post: SocialPost, db: Session) -> None:
             post.published_at = datetime.now(timezone.utc)
         post.error_message = None
     elif local_status == "failed":
-        post.error_message = result.error or "Zernio a refusé la publication TikTok."
+        post.error_message = (
+            result.error or f"Zernio a refusé la publication {platform}."
+        )
         post.published_at = None
 
     db.commit()
     db.refresh(post)
+
+    if local_status in {"published", "failed"} and post.project_id:
+        rows = (
+            db.query(PipelineRow)
+            .filter(
+                PipelineRow.user_id == post.user_id,
+                PipelineRow.project_id == post.project_id,
+                PipelineRow.status == PipelineStatus.PUBLISHING,
+            )
+            .all()
+        )
+        matched_rows = 0
+        for row in rows:
+            if (row.plateforme_cible or "").strip().lower() != platform:
+                continue
+            matched_rows += 1
+            row.status = (
+                PipelineStatus.PUBLISHED
+                if local_status == "published"
+                else PipelineStatus.FAILED
+            )
+            row.current_step = local_status
+            row.published_url = result.post_url if local_status == "published" else None
+            row.error_message = post.error_message
+            row.updated_at = datetime.utcnow()
+        if matched_rows and local_status == "published":
+            project = db.query(Project).filter(Project.id == post.project_id).first()
+            if project:
+                project.status = WorkflowStatus.PUBLISHED
+        db.commit()
 
 
 def _serialize_zernio_connection(
@@ -480,6 +787,14 @@ async def initiate_oauth(
     """
     Initialiser le flux OAuth pour un provider
     """
+    if provider.strip().lower() == "linkedin":
+        raise HTTPException(
+            status_code=410,
+            detail=(
+                "La connexion LinkedIn directe est désactivée. "
+                "Utilisez LinkedIn entreprise via Zernio dans /social."
+            ),
+        )
     try:
         oauth_data = await oauth_manager.initiate_oauth_flow(provider, str(current_user.id))
         
@@ -502,6 +817,11 @@ async def handle_oauth_callback(
     """
     Gérer le callback OAuth
     """
+    if callback_data.provider.strip().lower() == "linkedin":
+        raise HTTPException(
+            status_code=410,
+            detail="Le callback LinkedIn direct est désactivé au profit de Zernio.",
+        )
     import logging
     logging.info(f"OAuth Callback reçu:")
     logging.info(f"  Provider: {callback_data.provider}")
@@ -691,6 +1011,10 @@ async def publish_video(
                 post_data=post_data,
                 db=db,
             )
+            for post in posts:
+                if post.provider_name == "linkedin":
+                    post.provider_name = "linkedin_zernio"
+            db.commit()
         else:
             logging.info(f"🚀 Publication réelle sur plateformes: {request.platforms}")
             normalized_platforms = [platform.strip().lower() for platform in request.platforms]
@@ -720,10 +1044,32 @@ async def publish_video(
                         raise ValueError("Publication TikTok Zernio non confirmée")
                     posts.append(result.social_post)
 
+            if "linkedin" in normalized_platforms:
+                if scheduled_at is not None:
+                    posts.append(
+                        pipeline_publication_service.schedule_linkedin_video(
+                            user_id=str(current_user.id),
+                            video_version=video_version,
+                            post_data=post_data,
+                            scheduled_at=scheduled_at,
+                            db=db,
+                        )
+                    )
+                else:
+                    result = await pipeline_publication_service.publish_linkedin_video(
+                        user_id=str(current_user.id),
+                        video_version=video_version,
+                        post_data=post_data,
+                        db=db,
+                    )
+                    if result.social_post is None:
+                        raise ValueError("Publication LinkedIn Zernio non confirmée")
+                    posts.append(result.social_post)
+
             legacy_platforms = [
                 platform
                 for platform in normalized_platforms
-                if platform != "tiktok"
+                if platform not in {"tiktok", "linkedin"}
             ]
             if legacy_platforms:
                 posts.extend(
@@ -748,15 +1094,15 @@ async def publish_video(
                 # encore une publication finale ; le statut historique reste
                 # alors inchangé. Les simulations et les autres plateformes
                 # conservent le comportement existant.
-                tiktok_zernio_processing = (
+                zernio_processing = (
                     request.publication_mode == "REAL"
                     and any(
-                        post.provider_name == "tiktok_zernio"
+                        post.provider_name in {"tiktok_zernio", "linkedin_zernio"}
                         and post.status == "processing"
                         for post in posts
                     )
                 )
-                if project.status != WorkflowStatus.PUBLISHED and not tiktok_zernio_processing:
+                if project.status != WorkflowStatus.PUBLISHED and not zernio_processing:
                     if scheduled_at:
                         project.status = WorkflowStatus.SCRIPT_VALIDATED
                     else:
@@ -824,7 +1170,7 @@ async def get_posts_status(
     for post in posts:
         # TikTok Zernio se suit via l'API Zernio, et non via le publisher OAuth
         # historique. Cette consultation récupère notamment le lien TikTok final.
-        if post.provider_name.strip().lower() == "tiktok_zernio":
+        if post.provider_name.strip().lower() in {"tiktok_zernio", "linkedin_zernio"}:
             await _refresh_zernio_post_status(post, db)
             status_responses.append(PostStatusResponse(
                 post_id=str(post.id),
@@ -885,7 +1231,7 @@ async def get_post_status(
     if not post:
         raise HTTPException(status_code=404, detail="Publication non trouvée")
     
-    if post.provider_name.strip().lower() == "tiktok_zernio":
+    if post.provider_name.strip().lower() in {"tiktok_zernio", "linkedin_zernio"}:
         await _refresh_zernio_post_status(post, db)
         return PostStatusResponse(
             post_id=str(post.id),

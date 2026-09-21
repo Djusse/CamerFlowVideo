@@ -38,8 +38,13 @@ class Settings(BaseSettings):
     # --- Intelligence Artificielle (Texte) — Stack V2 (100 % gratuite) ---
     GEMINI_API_KEY: Optional[str] = None         # Google Gemini Flash — fournisseur principal V2
     GROQ_API_KEY: Optional[str] = None           # Groq API (Llama 3.3 70B) — fallback 1 V2
+    GROQ_MODEL: str = "llama-3.3-70b-versatile"  # Modèle GroqCloud principal (pas Compound Mini)
     OLLAMA_BASE_URL: str = "http://localhost:11434"  # Ollama local — fallback 2 V2
     OLLAMA_MODEL: str = "mistral"                # Modèle Ollama par défaut (mistral ou llama3)
+    # Budget de sortie des LLM. Un script YouTube de 60 s découpé en scènes JSON
+    # dépasse la limite implicite de certains modèles : la réponse est alors
+    # tronquée au milieu du JSON.
+    LLM_MAX_OUTPUT_TOKENS: int = 4096
 
     # --- Production Vidéo (API Tierces) ---
     DID_API_KEY: Optional[str] = None            # API D-ID pour les avatars parlants

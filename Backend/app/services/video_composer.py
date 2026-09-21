@@ -725,7 +725,7 @@ class VideoComposer:
         branding = branding_data or {}
         profile = self._zones_profile(width, height, platform)
         zones = self.LAYOUT_ZONES[profile]
-        text_rgb = _hex_to_rgb(branding.get("text_color", "#000000"))
+        text_rgb = _hex_to_rgb(branding.get("text_color", "#ffffff"))
         ss = _supersample_factor(quality_scale)
         font_path = str(
             get_font_path("Roboto-Bold.ttf")
@@ -1080,7 +1080,7 @@ class VideoComposer:
         script_segments: List[str],
         timings: List[Any],
         font_path: Optional[str],
-        text_color: str = "#000000",
+        text_color: str = "#ffffff",
         audio_duration_ms: Optional[int] = None,
         header_bottom: Optional[int] = None,
         platform: Optional[str] = None,
@@ -1532,7 +1532,7 @@ class VideoComposer:
                 background_image_url=params.background_image_url,
                 primary_color=params.primary_color,
                 secondary_color=params.secondary_color,
-                background_color=(params.branding_data or {}).get("background_color", "#ffffff"),
+                background_color=(params.branding_data or {}).get("background_color", "#000000"),
             )
 
             # 3 — Branding overlay (retourne aussi le bas réel de l'en-tête)
@@ -1594,7 +1594,7 @@ class VideoComposer:
                 script_segments=script_segments,
                 timings=params.timings,
                 font_path=font_path,
-                text_color=(params.branding_data or {}).get("text_color", "#000000"),
+                text_color=(params.branding_data or {}).get("text_color", "#ffffff"),
                 audio_duration_ms=params.audio_duration_ms,
                 header_bottom=header_bottom,
                 platform=params.plateforme_cible,

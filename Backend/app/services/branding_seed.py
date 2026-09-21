@@ -4,8 +4,8 @@ Seed idempotent du branding par défaut.
 Garantit qu'AUCUNE valeur par défaut n'est perdue :
 - restaure les champs vides (None / chaîne vide) depuis `branding_defaults` ;
 - crée les deux logos par défaut (fond clair / fond sombre) si la galerie est vide,
-  avec `logo_pour_fond_blanc.png` comme logo actif ;
-- garantit `background_color = #ffffff` et `text_color = #000000`.
+  avec la variante pour fond sombre comme logo actif ;
+- garantit un fond noir et un texte blanc.
 
 La fonction est idempotente : elle ne duplique jamais un logo déjà présent et
 n'écrase jamais un choix explicite de l'utilisateur.
@@ -28,7 +28,11 @@ from sqlalchemy.orm import Session
 import app.models  # noqa: F401
 
 from app.core.branding_defaults import (
+    BACKGROUND_ASSETS_DIR,
+    BACKGROUND_FORMATS,
     BRANDING_ASSETS_DIR,
+    DEFAULT_BACKGROUND_FILES,
+    DEFAULT_BACKGROUND_KEY,
     DEFAULT_BRANDING,
     DEFAULT_LOGO_FILES,
     DEFAULT_LOGO_KEY,
@@ -47,6 +51,49 @@ DEFAULT_LOGO_LABELS = {
     "blanc": "Logo par défaut (fond clair)",
     "noir": "Logo alternatif (fond sombre)",
 }
+DEFAULT_BACKGROUND_LABELS = {
+    "fond1": "Fond par défaut 1",
+    "fond2": "Fond 2",
+}
+
+
+def _upload_default_background(user_id: str, key: str, filename: str) -> Optional[dict]:
+    """Téléverse un JPEG de fond par défaut sur MinIO."""
+    path = os.path.join(BACKGROUND_ASSETS_DIR, filename)
+    if not os.path.isfile(path):
+        logger.warning(f"[BrandingSeed] Fichier de fond introuvable : {path}")
+        return None
+
+    with open(path, "rb") as fh:
+        raw = fh.read()
+
+    background_id = str(uuid.uuid4())
+    object_name = f"branding/{user_id}/backgrounds/{background_id}.jpeg"
+    minio_client.put_object(
+        MINIO_BUCKET,
+        object_name,
+        io.BytesIO(raw),
+        length=len(raw),
+        content_type="image/jpeg",
+    )
+    return {
+        "id": background_id,
+        "url": _build_logo_url(object_name),
+        "name": DEFAULT_BACKGROUND_LABELS.get(key, filename),
+        "uploaded_at": datetime.now(timezone.utc).isoformat(),
+        "system_key": key,
+    }
+
+
+def _is_default_background(entry: dict, key: str, filename: str) -> bool:
+    name = str(entry.get("name") or "").strip().lower()
+    url = str(entry.get("url") or "").lower()
+    system_key = str(entry.get("system_key") or "").strip().lower()
+    return (
+        system_key == key
+        or name == DEFAULT_BACKGROUND_LABELS.get(key, "").lower()
+        or filename.lower() in url
+    )
 
 
 def _build_logo_url(object_name: str) -> str:
@@ -105,6 +152,7 @@ def _upload_default_logo(user_id: str, key: str, filename: str) -> Optional[dict
         "url": _build_logo_url(object_name),
         "name": DEFAULT_LOGO_LABELS.get(key, filename),
         "uploaded_at": datetime.now(timezone.utc).isoformat(),
+        "system_key": key,
     }
 
 
@@ -128,8 +176,10 @@ def _is_default_logo(entry: dict, key: str, filename: str) -> bool:
     """Reconnaît un logo livré par l'application dans une galerie existante."""
     name = str(entry.get("name") or "").strip().lower()
     url = str(entry.get("url") or "").lower()
+    system_key = str(entry.get("system_key") or "").strip().lower()
     return (
-        name == DEFAULT_LOGO_LABELS.get(key, "").lower()
+        system_key == key
+        or name == DEFAULT_LOGO_LABELS.get(key, "").lower()
         or filename.lower() in url
     )
 
@@ -143,6 +193,7 @@ def ensure_default_branding(db: Session, branding) -> None:
     """
     changed = restore_default_fields(branding)
     logos = [entry for entry in (branding.logos or []) if isinstance(entry, dict)]
+    had_existing_logos = bool(logos)
     existing_default_keys = {
         key
         for key, filename in DEFAULT_LOGO_FILES.items()
@@ -170,11 +221,15 @@ def ensure_default_branding(db: Session, branding) -> None:
     # Galerie déjà présente : garantir un logo actif cohérent sans écraser
     # un choix explicite de l'utilisateur.
     if logos and not branding.default_logo_id:
-        default_entry = next(
-            (entry for entry in logos if _is_default_logo(
-                entry, DEFAULT_LOGO_KEY, DEFAULT_LOGO_FILES[DEFAULT_LOGO_KEY]
-            )),
-            logos[0],
+        default_entry = (
+            logos[0]
+            if had_existing_logos
+            else next(
+                (entry for entry in logos if _is_default_logo(
+                    entry, DEFAULT_LOGO_KEY, DEFAULT_LOGO_FILES[DEFAULT_LOGO_KEY]
+                )),
+                logos[0],
+            )
         )
         branding.default_logo_id = default_entry.get("id")
         branding.logo_url = default_entry.get("url")
@@ -190,11 +245,52 @@ def ensure_default_branding(db: Session, branding) -> None:
 
     # Couleurs garanties (défensif, même si DEFAULT_BRANDING les couvre déjà)
     if not branding.background_color:
-        branding.background_color = "#ffffff"
+        branding.background_color = DEFAULT_BRANDING["background_color"]
         changed = True
     if not branding.text_color:
-        branding.text_color = "#000000"
+        branding.text_color = DEFAULT_BRANDING["text_color"]
         changed = True
+
+    backgrounds = [entry for entry in (branding.backgrounds or []) if isinstance(entry, dict)]
+    existing_bg_keys = {
+        key
+        for key, filename in DEFAULT_BACKGROUND_FILES.items()
+        if any(_is_default_background(entry, key, filename) for entry in backgrounds)
+    }
+    missing_backgrounds = [
+        (key, filename)
+        for key, filename in DEFAULT_BACKGROUND_FILES.items()
+        if key not in existing_bg_keys
+    ]
+    if missing_backgrounds:
+        _ensure_public_logo_policy()
+        for key, filename in missing_backgrounds:
+            try:
+                entry = _upload_default_background(branding.user_id, key, filename)
+            except Exception as upload_err:  # pragma: no cover
+                logger.warning(f"[BrandingSeed] Échec d'upload du fond '{key}' : {upload_err}")
+                entry = None
+            if entry:
+                backgrounds.append(entry)
+                changed = True
+        branding.backgrounds = backgrounds or None
+
+    selections = branding.default_backgrounds if isinstance(branding.default_backgrounds, dict) else {}
+    fond1 = next(
+        (
+            entry for entry in backgrounds
+            if _is_default_background(entry, DEFAULT_BACKGROUND_KEY, DEFAULT_BACKGROUND_FILES[DEFAULT_BACKGROUND_KEY])
+        ),
+        None,
+    )
+    if fond1 and fond1.get("id"):
+        updated_selections = dict(selections)
+        for format_name in BACKGROUND_FORMATS:
+            if not updated_selections.get(format_name):
+                updated_selections[format_name] = fond1["id"]
+        if updated_selections != selections:
+            branding.default_backgrounds = updated_selections
+            changed = True
 
     if changed:
         try:

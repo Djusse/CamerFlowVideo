@@ -56,6 +56,7 @@ Contraintes de découpage :
 - Chaque scène est un objet complet avec ses trois clés ``index``, ``title`` et ``narration``.
 - ``narration`` ne contient aucun marqueur technique (pas de ---SCRIPT---, pas de ---LEGENDE---, pas de didascalies).
 - ``legende`` est un texte unique destiné à la publication, distinct des narrations.
+- Interdiction absolue d'annoncer le plan, le sommaire ou le déroulé de la vidéo : aucune scène ne doit décrire ce que la vidéo va faire (« voici le plan », « dans cette vidéo nous verrons », « nous commencerons par… »). Chaque scène entre directement dans le contenu.
 """
 
 # ---------------------------------------------------------------------------
@@ -152,8 +153,8 @@ En tant qu'expert en marketing vidéo pour logiciels B2B, génère un SCRIPT de 
 {_DOC1_SCRIPT_STRUCTURE}
 
 Instructions complémentaires YouTube :
-- Accroche obligatoire dans les 5 premières secondes : question engageante, promesse de valeur claire ou curiosity gap. Le premier palier de rétention se joue avant 30 secondes : annonce immédiatement ce que le spectateur va apprendre.
-- Structure narrative linéaire et explicite : Problème → Solution → Bénéfice → Preuve → Appel à l'action. Chaque étape est annoncée à l'oral pour maintenir la rétention.
+- Accroche obligatoire dans les 5 premières secondes : question engageante, promesse de valeur claire ou curiosity gap. Le premier palier de rétention se joue avant 30 secondes : entre immédiatement dans le vif du sujet.
+- Structure narrative linéaire : Problème → Solution → Bénéfice → Preuve → Appel à l'action. Enchaîne les étapes sans jamais les annoncer ni résumer le déroulé de la vidéo.
 - Phrases de longueur moyenne (8-12 mots), ton éducatif et informatif, sans jargon inutile.
 - Privilégie la démonstration concrète (cas d'usage, avant/après) à la promesse abstraite.
 - Appel à l'action final sur les 15-20 dernières secondes : {{cta}}, invitation à s'abonner.
@@ -285,7 +286,7 @@ En tant qu'expert en marketing vidéo pour formations professionnelles, génère
 
 Instructions complémentaires YouTube :
 - Accroche dans les 5 premières secondes : promesse de compétence concrète (« À la fin de cette vidéo, vous saurez… ») ou frustration identitaire. Le premier palier de rétention se joue avant 30 secondes.
-- Structure pédagogique explicite : Problème → Transformation → Chemin (la formation) → Preuve → Appel à l'action. Annonce le plan à l'oral.
+- Structure pédagogique : Problème → Transformation → Chemin (la formation) → Preuve → Appel à l'action. N'annonce jamais le plan : aucune scène ne doit être consacrée au sommaire de la vidéo.
 - Phrases de longueur moyenne (8-12 mots), ton humain et inspirant, orienté progression.
 - Valorise le formateur ({{formateur}}) et le résultat des anciens participants ({{temoignage}}) pour la crédibilité.
 - Appel à l'action final sur les 15-20 dernières secondes : {{cta}}, invitation à s'abonner.
@@ -295,7 +296,7 @@ LÉGENDE YouTube (champ ``legende`` du JSON de sortie) :
 - Cette légende tient lieu de description de la vidéo YouTube.
 - 1re ligne (≈100 caractères visibles avant « …plus ») : promesse de transformation avec le nom de la formation ({{nom_formation}}).
 - 2e et 3e lignes : compétence visée et public concerné, en langage naturel.
-- Corps de légende : rappel du plan de la vidéo, puis appel à l'action.
+- Corps de légende : rappel des points clés de la formation, puis appel à l'action.
 - Maximum 3 hashtags, en fin de légende : {{hashtags}}.
 
 {_VIDEO_OUTPUT_FORMAT}"""
@@ -427,7 +428,7 @@ En tant que spécialiste en communication de marque, génère un SCRIPT de voix-
 
 Instructions complémentaires YouTube :
 - Accroche dans les 5 premières secondes : chiffre frappant, question ou fait marquant sur l'expertise Megasoft. Le premier palier de rétention se joue avant 30 secondes.
-- Structure explicite : Accroche → Contexte et enjeu → Valeur apportée → Preuve/impact → Appel à l'action, annoncée à l'oral.
+- Structure : Accroche → Contexte et enjeu → Valeur apportée → Preuve/impact → Appel à l'action, enchaînés sans annoncer le déroulé de la vidéo.
 - Phrases de longueur moyenne (8-12 mots), ton institutionnel mais humain, orienté transmission de savoir.
 - Pour le contenu éducatif ({{type_contenu}} = educatif) : privilégie la bonne pratique concrète et une mention discrète de Megasoft, sans promotion excessive.
 - Appel à l'action final sur les 15-20 dernières secondes : {{cta}}, invitation à s'abonner.

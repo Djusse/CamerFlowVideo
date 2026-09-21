@@ -28,6 +28,12 @@ from app.connectors.ai.gemini_connector import GeminiConnector
 from app.connectors.ai.groq_connector import GroqConnector
 from app.connectors.ai.ollama_connector import OllamaConnector
 from app.core.exceptions import AIProviderError, ConfigurationError
+from app.services.llm_json import (
+    extract_json_block,
+    loads_llm_structured,
+    looks_like_structured_payload,
+    salvage_objects,
+)
 
 logger = logging.getLogger(__name__)
 
@@ -221,10 +227,9 @@ class AIServiceV2:
         if not text:
             return None
 
-        try:
-            data = json.loads(AIServiceV2._extract_json_block(text))
-        except (json.JSONDecodeError, ValueError, TypeError):
-            data = None
+        data = loads_llm_structured(text)
+        if looks_like_structured_payload(text) and data is None:
+            return None
         if isinstance(data, dict):
             candidate = (
                 data.get("legende")
@@ -233,6 +238,10 @@ class AIServiceV2:
             )
             if isinstance(candidate, str) and candidate.strip():
                 text = candidate.strip()
+            elif looks_like_structured_payload(text):
+                return None
+        elif looks_like_structured_payload(text):
+            return None
 
         # Retire un éventuel préfixe « Légende : » / « LEGENDE: ».
         text = re.sub(r"(?i)^\s*l[eé]gende\s*:\s*", "", text).strip()
@@ -344,7 +353,26 @@ class AIServiceV2:
         if script is not None:
             return script, legende or self._generate_short_legende(script), None
 
-        # Stratégie 4 : fallback texte complet
+        # Stratégie 4 : sortie structurée tronquée — on récupère les scènes
+        # complètes. Sans cela, le JSON inachevé était stocké tel quel et
+        # s'affichait brut dans l'écran de revue.
+        salvaged = self._extract_video_scenes({"scenes": salvage_objects(raw_text)})
+        if salvaged:
+            logger.warning(
+                "AIServiceV2 : parsing vidéo — sortie tronquée, %d scène(s) "
+                "complète(s) récupérée(s) sur une réponse de %d caractères.",
+                len(salvaged),
+                len(raw_text or ""),
+            )
+            script = self._join_scene_narrations(salvaged)
+            return script, self._generate_short_legende(script), salvaged
+
+        # Stratégie 5 : fallback texte complet (jamais un blob JSON/Python)
+        if looks_like_structured_payload(raw_text):
+            logger.warning(
+                "AIServiceV2 : parsing vidéo — structure détectée mais illisible."
+            )
+            return raw_text.strip(), "", None
         script = raw_text.strip()
         legende = self._generate_short_legende(script)
         logger.debug(
@@ -363,14 +391,11 @@ class AIServiceV2:
         avant la persistance et la publication.
         """
         # Stratégie 1 : JSON
-        try:
-            data = json.loads(self._extract_json_block(raw_text))
-            if isinstance(data, dict):
-                message = data.get("message_linkedin") or data.get("message")
-                if message and isinstance(message, str) and message.strip():
-                    return self._clean_linkedin_message(message)
-        except (json.JSONDecodeError, ValueError, AttributeError, TypeError):
-            pass
+        data = loads_llm_structured(raw_text)
+        if isinstance(data, dict):
+            message = data.get("message_linkedin") or data.get("message")
+            if message and isinstance(message, str) and message.strip():
+                return self._clean_linkedin_message(message)
 
         # Stratégie 2 : fallback texte complet
         logger.debug(
@@ -436,9 +461,8 @@ class AIServiceV2:
             (script, legende, scenes). ``scenes`` vaut ``None`` lorsque aucun
             découpage exploitable n'est présent.
         """
-        try:
-            data = json.loads(self._extract_json_block(raw_text))
-        except (json.JSONDecodeError, ValueError, TypeError):
+        data = loads_llm_structured(raw_text)
+        if data is None:
             return None, None, None
 
         # Tableau nu de scènes
@@ -599,44 +623,8 @@ class AIServiceV2:
 
     @staticmethod
     def _extract_json_block(text: str) -> str:
-        """
-        Extrait le premier bloc JSON d'une chaîne, même s'il est entouré de
-        texte (ex : encadrement markdown ```json ... ```).
-
-        Supporte les objets ``{...}`` et les tableaux ``[...]`` : le nouveau
-        format vidéo peut être un tableau nu de scènes.
-
-        Args:
-            text: Texte brut potentiellement contenant un bloc JSON.
-
-        Returns:
-            Le bloc JSON extrait ou le texte original si aucun bloc n'est trouvé.
-        """
-        # Cherche un bloc markdown ```json ... ``` ou ``` ... ```
-        md_match = re.search(
-            r"```(?:json)?\s*([\[{].*?[\]}])\s*```", text, re.DOTALL
-        )
-        if md_match:
-            return md_match.group(1)
-
-        # Un tableau JSON (liste de scènes) placé en tête de réponse.
-        stripped = text.lstrip()
-        if stripped.startswith("["):
-            array_match = re.search(r"\[.*\]", text, re.DOTALL)
-            if array_match:
-                return array_match.group(0)
-
-        # Cherche le premier { ... } dans le texte
-        brace_match = re.search(r"\{.*\}", text, re.DOTALL)
-        if brace_match:
-            return brace_match.group(0)
-
-        # Dernier recours : un éventuel tableau JSON plus loin dans le texte.
-        array_match = re.search(r"\[.*\]", text, re.DOTALL)
-        if array_match:
-            return array_match.group(0)
-
-        return text
+        """Extrait le premier bloc JSON d'une chaîne (fence markdown comprise)."""
+        return extract_json_block(text)
 
     @staticmethod
     def _generate_short_legende(script: str) -> str:
@@ -651,6 +639,31 @@ class AIServiceV2:
             Une chaîne courte utilisable comme légende.
         """
         if not script:
+            return ""
+
+        payload = loads_llm_structured(script) if looks_like_structured_payload(script) else None
+        if isinstance(payload, dict):
+            legend = payload.get("legende") or payload.get("légende") or payload.get("caption")
+            if isinstance(legend, str) and legend.strip():
+                return legend.strip()[:150]
+            scenes = payload.get("scenes") if isinstance(payload.get("scenes"), list) else None
+            if scenes:
+                narrations = [
+                    scene.get("narration")
+                    for scene in scenes
+                    if isinstance(scene, dict) and isinstance(scene.get("narration"), str)
+                ]
+                script = " ".join(part.strip() for part in narrations if part.strip())
+        elif isinstance(payload, list):
+            narrations = [
+                item.get("narration") if isinstance(item, dict) else item
+                for item in payload
+            ]
+            script = " ".join(
+                part.strip() for part in narrations if isinstance(part, str) and part.strip()
+            )
+
+        if not script or looks_like_structured_payload(script):
             return ""
 
         # Prend les 150 premiers caractères en terminant sur un mot complet

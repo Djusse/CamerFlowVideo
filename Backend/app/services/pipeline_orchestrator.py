@@ -31,6 +31,7 @@ from sqlalchemy import and_, or_
 from app.core.config import settings
 from app.models.pipeline import PipelineBatch, PipelineRow, PipelineStatus
 from app.services.excel_importer import ExcelImporter, ExcelRowV2, serialize_excel_row
+from app.services.llm_json import loads_llm_structured, looks_like_structured_payload
 from app.services.video_script import (
     fallback_legende,
     hashtags_from_terms,
@@ -144,7 +145,9 @@ def extract_narration_text(script_content: str) -> str:
     try:
         payload = json.loads(script_content)
     except (TypeError, json.JSONDecodeError):
-        return sanitize_narration_for_tts(str(script_content))
+        payload = loads_llm_structured(script_content)
+        if payload is None:
+            return sanitize_narration_for_tts(str(script_content))
 
     if isinstance(payload, dict):
         scenes = payload.get("scenes")
@@ -222,7 +225,9 @@ def normalize_generated_script(script_content: str, title: str = "Vidéo") -> tu
     try:
         payload = json.loads(script_content)
     except (TypeError, json.JSONDecodeError):
-        return sanitize_narration_for_tts(str(script_content)), []
+        payload = loads_llm_structured(script_content)
+        if payload is None:
+            return sanitize_narration_for_tts(str(script_content)), []
 
     if isinstance(payload, dict) and isinstance(payload.get("scenes"), list):
         payload = payload["scenes"]
@@ -489,15 +494,37 @@ class PipelineOrchestrator:
                         raise ValueError("Le message LinkedIn généré est vide")
                     pipeline_row.script = content
                 else:
-                    content, scenes = normalize_generated_script(generation.script or "", excel_row.nom_produit or "Vidéo")
+                    content, scenes = normalize_generated_script(
+                        generation.script or "",
+                        excel_row.nom_produit or "Vidéo",
+                    )
+                    if not scenes and getattr(generation, "scenes", None):
+                        content, scenes = normalize_generated_script(
+                            json.dumps({"scenes": generation.scenes}, ensure_ascii=False),
+                            excel_row.nom_produit or "Vidéo",
+                        )
                     if not content:
                         raise ValueError("Le script vidéo généré est vide")
-                    pipeline_row.script = content
-                    caption = (generation.legende or "").strip() or await self._generate_legende_fallback(content)
+                    pipeline_row.script = (
+                        json.dumps(scenes, ensure_ascii=False) if scenes else content
+                    )
+                    caption = (generation.legende or "").strip()
+                    if looks_like_structured_payload(caption):
+                        caption = ""
+                    if not caption:
+                        caption = await self._generate_legende_fallback(content)
                     pipeline_row.caption = caption
                 pipeline_row.status = PipelineStatus.REVIEW_PENDING
                 pipeline_row.current_step = "review_pending"
-                pipeline_row.log_data = {"steps": [{"step": "REVIEW_GENERATION", "status": "ok", "timestamp": datetime.utcnow().isoformat()}]}
+                # Le provider et la taille du contenu sont tracés : sans eux, une
+                # sortie tronquée est impossible à rattacher à un modèle.
+                pipeline_row.log_data = {"steps": [{
+                    "step": "REVIEW_GENERATION",
+                    "status": "ok",
+                    "provider": getattr(generation, "provider_used", None),
+                    "content_length": len(pipeline_row.script or ""),
+                    "timestamp": datetime.utcnow().isoformat(),
+                }]}
                 db.commit()
             except Exception as exc:
                 logger.exception("Préparation de revue échouée pour row_id=%s", pipeline_row.id)
@@ -565,6 +592,43 @@ class PipelineOrchestrator:
         row.reviewed_by = None
         row.reviewed_at = None
         db.commit()
+        return row
+
+    async def regenerate_review_row(self, row_id: str, user_id: str, db: "Session") -> PipelineRow:
+        """Relance la génération du contenu d'une ligne en revue.
+
+        Sert notamment après un échec de tous les fournisseurs LLM (quota
+        atteint, service indisponible) : la ligne reste exploitable sans
+        reprendre tout le lot depuis le fichier Excel.
+        """
+        row = db.query(PipelineRow).filter(
+            PipelineRow.id == row_id,
+            PipelineRow.user_id == user_id,
+        ).first()
+        if not row:
+            raise ValueError("Ligne introuvable")
+        if row.status == PipelineStatus.REVIEWED:
+            raise ValueError("Ce contenu est déjà validé")
+
+        batch = db.query(PipelineBatch).filter(PipelineBatch.id == row.batch_id).first()
+        if batch and batch.status not in ("REVIEW_PENDING", "FAILED"):
+            raise ValueError(
+                f"Le lot n'est plus en revue (statut {batch.status}) : régénération impossible"
+            )
+
+        row.status = PipelineStatus.GENERATING
+        row.current_step = "review_generation"
+        row.error_message = None
+        db.commit()
+
+        await self._prepare_review_row(row, row.batch_id, db, asyncio.Semaphore(1))
+        db.refresh(row)
+
+        # Un lot marqué FAILED redevient exploitable dès qu'une ligne aboutit.
+        if batch and batch.status == "FAILED" and row.status != PipelineStatus.FAILED:
+            batch.status = "REVIEW_PENDING"
+            db.commit()
+
         return row
 
     def validate_review_row(self, row_id: str, user_id: str, db: "Session") -> PipelineRow:
@@ -672,11 +736,22 @@ class PipelineOrchestrator:
         # lieu de recréer un artefact et de relancer les providers.
         # `force` reste réservé à une relance explicite après un échec ou à une
         # régénération demandée par l'utilisateur.
-        reusable_keys = {
-            (row.project_id, row.type_publication, row.id_video)
-            for row in result.valid_rows
-            if row.project_id and row.id_video
-        }
+        #
+        # Cette réutilisation est strictement réservée au parcours manuel, qui
+        # soumet une seule ligne portant un id_video fabriqué à partir du projet
+        # et de la version de script. En mode Excel, id_video est un libellé
+        # métier que plusieurs lignes peuvent partager tout en produisant des
+        # vidéos différentes : réutiliser un batch y supprimerait des lignes
+        # légitimes.
+        reusable_keys = (
+            {
+                (row.project_id, row.type_publication, row.id_video)
+                for row in result.valid_rows
+                if row.project_id and row.id_video
+            }
+            if len(result.valid_rows) == 1
+            else set()
+        )
         if not force and reusable_keys:
             existing_row = (
                 db.query(PipelineRow)
@@ -1090,8 +1165,8 @@ class PipelineOrchestrator:
         Returns:
             Une légende non vide, ou ``""`` si la narration elle-même est vide.
         """
-        narration = (script or "").strip()
-        if not narration:
+        narration = extract_narration_text(script or "") or (script or "").strip()
+        if not narration or looks_like_structured_payload(narration):
             return ""
 
         generate_legende = getattr(self._ai_service, "generate_legende", None)
@@ -1239,14 +1314,17 @@ class PipelineOrchestrator:
             ).first()
             if pipeline_row is None:
                 return
-            log = pipeline_row.log_data or {"steps": []}
-            log.setdefault("steps", [])
-            log["steps"].append({
+            previous = pipeline_row.log_data or {}
+            steps = list(previous.get("steps") or [])
+            steps.append({
                 "step": step,
                 "timestamp": datetime.utcnow().isoformat(),
                 **data,
             })
-            pipeline_row.log_data = log
+            # Une colonne JSON ne détecte pas les mutations en place : seul un
+            # nouvel objet marque l'attribut comme modifié, sans quoi seule la
+            # première étape du journal était réellement enregistrée.
+            pipeline_row.log_data = {**previous, "steps": steps}
             db.commit()
 
         # ------------------------------------------------------------------
@@ -1811,12 +1889,12 @@ class PipelineOrchestrator:
 
         _log_step("PUBLISHING", publication_log)
 
-        # Zernio peut accepter la demande sans que TikTok ait encore terminé
+        # Zernio peut accepter la demande sans que la plateforme ait encore terminé
         # la publication. Dans ce cas, conserver l'état de traitement au lieu
         # de déclarer prématurément la ligne et le projet comme publiés.
         provider_status = str(publication_log.get("status") or "").lower()
         is_processing = (
-            platform_key == "tiktok"
+            platform_key in {"tiktok", "linkedin"}
             and publication_log.get("external_call")
             and provider_status == "processing"
         )
@@ -1926,14 +2004,17 @@ class PipelineOrchestrator:
             ).first()
             if pipeline_row is None:
                 return
-            log = pipeline_row.log_data or {"steps": []}
-            log.setdefault("steps", [])
-            log["steps"].append({
+            previous = pipeline_row.log_data or {}
+            steps = list(previous.get("steps") or [])
+            steps.append({
                 "step": step,
                 "timestamp": datetime.utcnow().isoformat(),
                 **data,
             })
-            pipeline_row.log_data = log
+            # Une colonne JSON ne détecte pas les mutations en place : seul un
+            # nouvel objet marque l'attribut comme modifié, sans quoi seule la
+            # première étape du journal était réellement enregistrée.
+            pipeline_row.log_data = {**previous, "steps": steps}
             db.commit()
 
         # ------------------------------------------------------------------
@@ -2006,42 +2087,88 @@ class PipelineOrchestrator:
             batch_id, row_id,
         )
 
-        from app.models.enums import Platform as PlatformEnum
+        pipeline_row = db.query(PipelineRow).filter(PipelineRow.id == row_id).first()
+        if pipeline_row is None:
+            raise ValueError("Ligne Pipeline introuvable pour la publication LinkedIn")
+        batch = db.query(PipelineBatch).filter(PipelineBatch.id == batch_id).first()
 
-        publish_result: dict = await asyncio.to_thread(
-            self._social_publisher.publish,
-            video_url="",
-            content=message_linkedin,
-            platform=PlatformEnum.LINKEDIN,
+        if self._social_publisher is not None:
+            # Compatibilité explicite avec les tests et intégrations historiques.
+            from app.models.enums import Platform as PlatformEnum
+
+            legacy_result: dict = await asyncio.to_thread(
+                self._social_publisher.publish,
+                video_url="",
+                content=message_linkedin,
+                platform=PlatformEnum.LINKEDIN,
+            )
+            external_id = legacy_result.get("external_id")
+            provider_post_url = None
+            publication_log = {
+                "status": "ok",
+                "platform": "LinkedIn",
+                "mode": "LEGACY_INJECTED",
+                "external_call": True,
+                "external_id": external_id,
+            }
+        else:
+            # Le service de publication est le seul à décider d'un appel réel :
+            # en SIMULATION, aucun message ne part vers LinkedIn.
+            result = await self._pipeline_publication_service.publish_linkedin_message(
+                pipeline_row=pipeline_row,
+                message=message_linkedin,
+                db=db,
+                publication_mode=getattr(batch, "publication_mode", "SIMULATION") if batch else "SIMULATION",
+                real_publication_confirmed=bool(
+                    getattr(batch, "real_publication_confirmed", False) if batch else False
+                ),
+            )
+            external_id = result.post_id
+            provider_post_url = result.post_url
+            publication_log = {
+                "status": result.status,
+                "platform": "LinkedIn",
+                "mode": result.mode,
+                "external_call": result.external_call,
+                "external_id": external_id,
+            }
+
+        published_url: str = provider_post_url or linkedin_public_url(external_id)
+        is_processing = (
+            publication_log.get("external_call")
+            and str(publication_log.get("status") or "").lower() == "processing"
         )
-
-        published_url: str = linkedin_public_url(publish_result.get("external_id"))
         _log_step("PUBLISHING", {
-            "status": "ok",
-            "platform": "LinkedIn",
-            "external_id": publish_result.get("external_id"),
-            "published_at": publish_result.get("published_at", datetime.utcnow()).isoformat()
-            if publish_result.get("published_at")
-            else datetime.utcnow().isoformat(),
+            **publication_log,
+            "published_at": datetime.utcnow().isoformat(),
         })
 
-        # Marquer PUBLISHED et stocker l'URL de la publication
-        pipeline_row: Optional[PipelineRow] = db.query(PipelineRow).filter(
-            PipelineRow.id == row_id
-        ).first()
+        # Une réponse Zernio asynchrone reste PUBLISHING jusqu'au polling final.
+        pipeline_row = db.query(PipelineRow).filter(PipelineRow.id == row_id).first()
         if pipeline_row is not None:
-            pipeline_row.status = PipelineStatus.PUBLISHED
-            pipeline_row.current_step = "published"
-            pipeline_row.published_url = published_url
+            pipeline_row.status = (
+                PipelineStatus.PUBLISHING if is_processing else PipelineStatus.PUBLISHED
+            )
+            pipeline_row.current_step = (
+                "processing"
+                if is_processing
+                else "published" if publication_log.get("external_call") else "simulated"
+            )
+            pipeline_row.published_url = (
+                published_url
+                if publication_log.get("external_call") and not is_processing
+                else None
+            )
             pipeline_row.updated_at = datetime.utcnow()
             db.commit()
 
-        _sync_project_status(WorkflowStatus.PUBLISHED)
+        if not is_processing:
+            _sync_project_status(WorkflowStatus.PUBLISHED)
 
         logger.info(
             "_run_linkedin_pipeline : PUBLISHED — batch_id=%s row_id=%s "
-            "external_id=%r",
-            batch_id, row_id, publish_result.get("external_id"),
+            "external_id=%r mode=%s",
+            batch_id, row_id, external_id, publication_log.get("mode"),
         )
 
     # ------------------------------------------------------------------

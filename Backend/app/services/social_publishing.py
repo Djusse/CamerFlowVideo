@@ -874,6 +874,56 @@ class LinkedInPublisher(SocialPublisher):
             logger.error(f"LinkedIn: Erreur publication vidéo: {e}")
             raise
     
+    async def publish_text_post(
+        self,
+        connection: SocialOAuthConnection,
+        text: str,
+        db: Session,
+    ) -> Dict[str, Any]:
+        """Publie un post LinkedIn purement textuel (message sans média).
+
+        Les publications de type ``message_linkedin`` du Pipeline V2 n'ont pas
+        de vidéo : elles utilisent l'API UGC avec ``shareMediaCategory=NONE``.
+        L'auteur est l'identifiant de compte mémorisé lors de l'OAuth.
+        """
+        access_token = await self.get_access_token(connection, db)
+
+        payload = {
+            "author": f"urn:li:person:{connection.provider_account_id}",
+            "lifecycleState": "PUBLISHED",
+            "specificContent": {
+                "com.linkedin.ugc.ShareContent": {
+                    "shareCommentary": {"text": text},
+                    "shareMediaCategory": "NONE",
+                }
+            },
+            "visibility": {
+                "com.linkedin.ugc.MemberNetworkVisibility": "PUBLIC"
+            },
+        }
+        headers = {
+            "Authorization": f"Bearer {access_token}",
+            "Content-Type": "application/json",
+            "X-Restli-Protocol-Version": "2.0.0",
+        }
+
+        response = await asyncio.to_thread(
+            requests.post,
+            "https://api.linkedin.com/v2/ugcPosts",
+            headers=headers,
+            json=payload,
+            timeout=30,
+        )
+        response.raise_for_status()
+
+        # LinkedIn renvoie l'URN du post dans l'en-tête, le corps peut être vide.
+        post_id = response.headers.get("x-restli-id") or (response.json() or {}).get("id")
+        if not post_id:
+            raise ValueError("LinkedIn n'a pas renvoyé d'identifiant de publication")
+
+        logger.info("LinkedIn : message texte publié — urn=%s", post_id)
+        return {"post_id": post_id}
+
     async def _initialize_video_upload(self, access_token: str, video_size: int) -> str:
         """Initialiser l'upload vidéo LinkedIn"""
         url = f"{self.base_url}/videos"
@@ -1568,7 +1618,6 @@ class SocialPublishingManager:
     def __init__(self):
         self.publishers = {
             "tiktok": TikTokPublisher(),
-            "linkedin": LinkedInPublisher(),
             "youtube": YouTubePublisher(),
             "facebook": FacebookPublisher(),
         }

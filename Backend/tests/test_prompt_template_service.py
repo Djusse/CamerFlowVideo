@@ -534,6 +534,41 @@ def test_youtube_body_carries_youtube_specific_instructions(
     assert "Maximum 3 hashtags" in body
 
 
+_PLAN_ANNOUNCEMENT_PHRASES = (
+    "annonce le plan",
+    "plan à l'oral",
+    "annoncée à l'oral",
+    "annoncée à l’oral",
+    "est annoncée à l",
+    "chaque étape est annoncée",
+    "rappel du plan",
+)
+
+
+def test_no_video_template_asks_to_announce_the_plan(seeded_db):
+    """Aucun script vidéo ne doit contenir de scène « plan de la vidéo ».
+
+    Les consignes d'annonce du plan poussaient le modèle à consacrer une scène
+    entière au sommaire, ce qui n'est pas du contenu.
+    """
+    templates = (
+        seeded_db.query(PromptTemplate)
+        .filter(PromptTemplate.publication_type == "video")
+        .all()
+    )
+    assert templates
+
+    for template in templates:
+        lowered = template.body.lower()
+        for phrase in _PLAN_ANNOUNCEMENT_PHRASES:
+            assert phrase not in lowered, (
+                f"{template.name} demande encore d'annoncer le plan ({phrase!r})"
+            )
+        assert "interdiction absolue d'annoncer le plan" in lowered, (
+            f"{template.name} doit interdire explicitement l'annonce du plan"
+        )
+
+
 def test_youtube_seed_is_migrated_when_absent(db, service):
     """
     migrate_seeds() doit insérer les 3 templates YouTube sur une base

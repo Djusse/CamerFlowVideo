@@ -493,16 +493,65 @@ class FacebookOAuthProvider(OAuthProvider):
         }
 
 
+class InstagramOAuthProvider(FacebookOAuthProvider):
+    """Connexion d'un compte Instagram professionnel via Meta OAuth.
+
+    Instagram Graph API rattache le compte professionnel à une Page Facebook.
+    Le flux résout donc cette Page puis stocke l'identifiant
+    ``instagram_business_account`` avec son jeton de Page.
+    """
+
+    def get_provider_name(self) -> str:
+        return "instagram"
+
+    def get_auth_url(self, code_challenge: str, state: str) -> str:
+        params = {
+            "client_id": self.client_id,
+            "redirect_uri": self.redirect_uri,
+            "scope": (
+                "pages_show_list,pages_read_engagement,"
+                "instagram_basic,instagram_content_publish"
+            ),
+            "response_type": "code",
+            "state": state,
+        }
+        return f"https://www.facebook.com/dialog/oauth?{urlencode(params)}"
+
+    def resolve_account(
+        self,
+        access_token: str,
+        user_info: Dict[str, Any],
+    ) -> Optional[Dict[str, str]]:
+        response = requests.get(
+            "https://graph.facebook.com/v19.0/me/accounts",
+            params={
+                "fields": "id,name,access_token,instagram_business_account{id,username,name}",
+                "access_token": access_token,
+            },
+            timeout=20,
+        )
+        response.raise_for_status()
+        pages = response.json().get("data") or []
+        for page in pages:
+            instagram = page.get("instagram_business_account") or {}
+            if instagram.get("id"):
+                return {
+                    "account_id": str(instagram["id"]),
+                    "access_token": page.get("access_token") or access_token,
+                }
+        return None
+
+
 class OAuthManager:
     """Gestionnaire centralisé OAuth avec chiffrement"""
 
     def __init__(self):
         self.providers = {
             "tiktok": TikTokOAuthProvider(),
-            "linkedin": LinkedInOAuthProvider(),
             "youtube": YouTubeOAuthProvider(),
             "google": YouTubeOAuthProvider(),   # Utilisé pour Google Sheets
             "facebook": FacebookOAuthProvider(),
+            "instagram": InstagramOAuthProvider(),
         }
         
         # Initialiser la clé de chiffrement Fernet avec OAUTH_ENCRYPTION_KEY
@@ -636,6 +685,13 @@ class OAuthManager:
                 exc,
             )
             resolved = None
+
+        if provider_name == "instagram" and not resolved:
+            raise ValueError(
+                "Aucun compte Instagram professionnel relié à une Page Facebook "
+                "n'a été trouvé. Reliez d'abord le compte Instagram de l'entreprise "
+                "à une Page dans Meta Business Suite."
+            )
 
         if resolved:
             if resolved.get("account_id"):

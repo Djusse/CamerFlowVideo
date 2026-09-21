@@ -2,6 +2,7 @@ import json
 import requests
 from typing import Dict, Any
 from .base import BaseScriptGenerator
+from .output_parser import parse_scenes
 
 class OpenAIScriptGenerator(BaseScriptGenerator):
     """
@@ -73,6 +74,12 @@ class OpenAIScriptGenerator(BaseScriptGenerator):
           ...
         ]
         """
+        db = generation_params.get("db")
+        if db is not None:
+            from app.services.script_generation.template_prompt import build_manual_script_prompt
+            templated = build_manual_script_prompt(db, generation_params, source_text)
+            if templated:
+                user_prompt = templated + "\n" + avoid_instruction + "\n" + notes_instruction
         
         payload = {
             "model": self.model_name,
@@ -88,24 +95,11 @@ class OpenAIScriptGenerator(BaseScriptGenerator):
             response.raise_for_status()
             
             content = response.json()['choices'][0]['message']['content']
-            
-            # Nettoyage robuste : On cherche le bloc [ ... ] au cas où l'IA bavarde
-            import re
-            content = content.strip()
-            match = re.search(r'\[.*\]', content, re.DOTALL)
-            if match:
-                content = match.group(0)
-            
-            try:
-                parsed = json.loads(content.strip())
-                if isinstance(parsed, list):
-                    for item in parsed:
-                        if isinstance(item, dict) and "narration" in item:
-                            item["narration"] = re.sub(r"#\w+", "", str(item["narration"])).strip()
-                    return json.dumps(parsed, ensure_ascii=False)
-            except Exception:
-                pass
-            return content.strip()
+
+            scenes = parse_scenes(content)
+            if scenes:
+                return json.dumps(scenes, ensure_ascii=False)
+            return (content or "").strip()
             
         except Exception as e:
             print(f"Erreur de génération OpenAI : {e}")

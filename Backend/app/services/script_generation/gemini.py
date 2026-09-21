@@ -3,6 +3,7 @@ import re
 import logging
 from typing import Dict, Any
 from .base import BaseScriptGenerator
+from .output_parser import parse_scenes
 from app.connectors.ai.gemini_connector import GeminiConnector
 
 logger = logging.getLogger(__name__)
@@ -64,23 +65,22 @@ class GeminiScriptGenerator(BaseScriptGenerator):
         - Narration percutante et naturelle pour la voix off.
         - INTERDICTION STRICTE d'inclure des hashtags (#...) ou des légendes dans la narration.
         """
+        db = generation_params.get("db")
+        if db is not None:
+            from app.services.script_generation.template_prompt import build_manual_script_prompt
+            templated = build_manual_script_prompt(db, generation_params, source_text)
+            if templated:
+                # Les consignes utilisateur et l'anti-répétition doivent survivre
+                # au passage par le template, sinon « Regénérer via l'IA » ignore
+                # les notes et peut reproduire la version précédente.
+                user_prompt = templated + "\n" + avoid_instruction + "\n" + notes_instruction
 
         raw_response = await self.connector.async_generate_text(user_prompt, system_prompt=system_prompt)
 
         raw_response = raw_response.strip()
-        match = re.search(r'\[.*\]', raw_response, re.DOTALL)
-        if match:
-            candidate_text = match.group(0).strip()
-            try:
-                parsed = json.loads(candidate_text)
-                if isinstance(parsed, list):
-                    for item in parsed:
-                        if isinstance(item, dict) and "narration" in item:
-                            item["narration"] = re.sub(r"#\w+", "", str(item["narration"])).strip()
-                    return json.dumps(parsed, ensure_ascii=False)
-            except Exception:
-                pass
-            return candidate_text
+        scenes = parse_scenes(raw_response)
+        if scenes:
+            return json.dumps(scenes, ensure_ascii=False)
         return raw_response
 
     async def generate_post(self, 

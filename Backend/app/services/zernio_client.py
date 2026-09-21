@@ -123,6 +123,100 @@ class ZernioClient:
             )
         return auth_url.strip()
 
+    async def get_linkedin_connect_url(
+        self,
+        *,
+        profile_id: str,
+        redirect_uri: Optional[str] = None,
+    ) -> str:
+        """Retourne l'URL OAuth Zernio pour LinkedIn."""
+        if not profile_id or not profile_id.strip():
+            raise ValueError("profile_id Zernio obligatoire")
+        params: dict[str, str] = {"profileId": profile_id.strip()}
+        if redirect_uri and redirect_uri.strip():
+            params["redirect_url"] = redirect_uri.strip()
+        _, payload = await self._request(
+            "GET",
+            "connect/linkedin",
+            params=params,
+        )
+        if not isinstance(payload, Mapping):
+            raise ZernioAPIError(
+                "Réponse de connexion LinkedIn Zernio invalide",
+                payload=payload,
+            )
+        auth_url = payload.get("authUrl")
+        if not isinstance(auth_url, str) or not auth_url.strip():
+            raise ZernioAPIError(
+                "Zernio n'a pas retourné authUrl pour la connexion LinkedIn",
+                payload=dict(payload),
+            )
+        return auth_url.strip()
+
+    async def list_linkedin_accounts(
+        self,
+        *,
+        profile_id: Optional[str] = None,
+    ) -> list[dict[str, Any]]:
+        """Liste les comptes LinkedIn déjà connectés au workspace Zernio."""
+        params = {"profileId": profile_id.strip()} if profile_id and profile_id.strip() else None
+        _, payload = await self._request("GET", "accounts", params=params)
+        if isinstance(payload, list):
+            accounts = payload
+        elif isinstance(payload, Mapping):
+            accounts = payload.get("accounts") or payload.get("data") or payload.get("items")
+        else:
+            accounts = None
+        if not isinstance(accounts, list):
+            raise ZernioAPIError("Réponse accounts Zernio invalide", payload=payload)
+        return [
+            dict(account)
+            for account in accounts
+            if isinstance(account, Mapping)
+            and str(account.get("platform") or "").strip().lower() == "linkedin"
+        ]
+
+    async def get_linkedin_organizations(
+        self,
+        *,
+        account_id: str,
+    ) -> list[dict[str, Any]]:
+        """Liste les pages entreprise administrables par le compte LinkedIn."""
+        if not account_id or not account_id.strip():
+            raise ValueError("account_id LinkedIn Zernio obligatoire")
+        _, payload = await self._request(
+            "GET",
+            f"accounts/{account_id.strip()}/linkedin-organizations",
+        )
+        if isinstance(payload, list):
+            organizations = payload
+        elif isinstance(payload, Mapping):
+            organizations = (
+                payload.get("organizations")
+                or payload.get("data")
+                or payload.get("items")
+            )
+        else:
+            organizations = None
+        if not isinstance(organizations, list):
+            raise ZernioAPIError(
+                "Réponse organisations LinkedIn Zernio invalide",
+                payload=payload,
+            )
+        return [dict(item) for item in organizations if isinstance(item, Mapping)]
+
+    async def get_account_health(self, *, account_id: str) -> dict[str, Any]:
+        """Récupère les capacités courantes d'un compte Zernio."""
+        if not account_id or not account_id.strip():
+            raise ValueError("account_id Zernio obligatoire")
+        _, payload = await self._request(
+            "GET",
+            f"accounts/{account_id.strip()}/health",
+        )
+        if not isinstance(payload, dict):
+            raise ZernioAPIError("Réponse account health Zernio invalide", payload=payload)
+        return payload
+
     @staticmethod
     def _json_or_text(response: httpx.Response) -> Any:
         try:
@@ -313,6 +407,134 @@ class ZernioClient:
         }
         return payload
 
+    @staticmethod
+    def _validate_linkedin_target(
+        account_id: str,
+        organization_urn: str,
+    ) -> tuple[str, str]:
+        account = (account_id or "").strip()
+        organization = (organization_urn or "").strip()
+        if not account:
+            raise ValueError("account_id LinkedIn Zernio obligatoire")
+        if not organization.startswith("urn:li:organization:"):
+            raise ValueError(
+                "organizationUrn LinkedIn obligatoire au format "
+                "urn:li:organization:123456"
+            )
+        return account, organization
+
+    @classmethod
+    def build_linkedin_post_payload(
+        cls,
+        *,
+        account_id: str,
+        organization_urn: str,
+        content: str,
+        video_url: Optional[str] = None,
+        dry_run: bool = False,
+        publish_now: bool = True,
+    ) -> dict[str, Any]:
+        """Construit un post LinkedIn destiné explicitement à une entreprise."""
+        account, organization = cls._validate_linkedin_target(
+            account_id,
+            organization_urn,
+        )
+        payload: dict[str, Any] = {
+            "content": content or "",
+            "platforms": [
+                {
+                    "platform": "linkedin",
+                    "accountId": account,
+                    "platformSpecificData": {
+                        "organizationUrn": organization,
+                    },
+                }
+            ],
+            "publishNow": publish_now,
+            "dryRun": dry_run,
+        }
+        if video_url is not None:
+            if not video_url.lower().startswith("https://"):
+                raise ValueError(
+                    "Zernio exige une URL vidéo HTTPS directement téléchargeable"
+                )
+            payload["mediaItems"] = [
+                {
+                    "type": "video",
+                    "url": video_url,
+                    "mimeType": "video/mp4",
+                }
+            ]
+        return payload
+
+    async def dry_run_linkedin_post(
+        self,
+        *,
+        account_id: str,
+        organization_urn: str,
+        content: str,
+        video_url: Optional[str] = None,
+    ) -> dict[str, Any]:
+        payload = self.build_linkedin_post_payload(
+            account_id=account_id,
+            organization_urn=organization_urn,
+            content=content,
+            video_url=video_url,
+            dry_run=True,
+            publish_now=False,
+        )
+        _, response_payload = await self._request("POST", "posts", payload=payload)
+        if not isinstance(response_payload, dict):
+            raise ZernioAPIError(
+                "Réponse dryRun LinkedIn Zernio invalide",
+                payload=response_payload,
+            )
+        return response_payload
+
+    async def create_linkedin_post(
+        self,
+        *,
+        account_id: str,
+        organization_urn: str,
+        content: str,
+        video_url: Optional[str] = None,
+    ) -> ZernioPostResult:
+        payload = self.build_linkedin_post_payload(
+            account_id=account_id,
+            organization_urn=organization_urn,
+            content=content,
+            video_url=video_url,
+            dry_run=False,
+            publish_now=True,
+        )
+        status_code, response_payload = await self._request(
+            "POST",
+            "posts",
+            payload=payload,
+        )
+        if status_code not in self.SUCCESS_CREATE_STATUS_CODES:
+            raise ZernioAPIError(
+                f"Création du post LinkedIn Zernio non confirmée (HTTP {status_code})",
+                status_code=status_code,
+                payload=response_payload,
+            )
+        if not isinstance(response_payload, dict):
+            raise ZernioAPIError(
+                "Réponse de création LinkedIn Zernio invalide",
+                status_code=status_code,
+                payload=response_payload,
+            )
+        post = self._normalize_post_result(response_payload, platform="linkedin")
+        if status_code == 207 and post.status in {"failed", "error"}:
+            detail = f": {post.error}" if post.error else "."
+            raise ZernioAPIError(
+                "Zernio a créé la requête mais LinkedIn a refusé la publication"
+                + detail,
+                status_code=status_code,
+                payload=response_payload,
+            )
+        return post
+
     async def dry_run_post(
         self,
         *,
@@ -377,7 +599,7 @@ class ZernioClient:
                 payload=response_payload,
             )
 
-        post = self._normalize_post_result(response_payload)
+        post = self._normalize_post_result(response_payload, platform="tiktok")
         if status_code == 207 and post.status in {"failed", "error"}:
             detail = f": {post.error}" if post.error else "."
             raise ZernioAPIError(
@@ -388,7 +610,12 @@ class ZernioClient:
             )
         return post
 
-    async def get_post_status(self, *, post_id: str) -> ZernioPostResult:
+    async def get_post_status(
+        self,
+        *,
+        post_id: str,
+        platform: Optional[str] = None,
+    ) -> ZernioPostResult:
         """Récupère l'état courant d'un post Zernio.
 
         Zernio expose le post créé par ``POST /posts`` via
@@ -408,10 +635,14 @@ class ZernioClient:
                 "Réponse de statut Zernio invalide",
                 payload=response_payload,
             )
-        return self._normalize_post_result(response_payload)
+        return self._normalize_post_result(response_payload, platform=platform)
 
     @staticmethod
-    def _normalize_post_result(payload: Mapping[str, Any]) -> ZernioPostResult:
+    def _normalize_post_result(
+        payload: Mapping[str, Any],
+        *,
+        platform: Optional[str] = None,
+    ) -> ZernioPostResult:
         """Normalise les réponses de création et de consultation Zernio."""
         post_payload: Mapping[str, Any] = payload
         nested_post = payload.get("post")
@@ -437,35 +668,39 @@ class ZernioClient:
 
         platforms = post_payload.get("platforms")
         if isinstance(platforms, list):
-            tiktok_target = next(
+            normalized_platform = (platform or "").strip().lower()
+            target = next(
                 (
                     item for item in platforms
                     if isinstance(item, Mapping)
-                    and str(item.get("platform") or "").lower() == "tiktok"
+                    and (
+                        not normalized_platform
+                        or str(item.get("platform") or "").lower() == normalized_platform
+                    )
                 ),
                 None,
             )
-            if isinstance(tiktok_target, Mapping):
-                target_status = tiktok_target.get("status")
+            if isinstance(target, Mapping):
+                target_status = target.get("status")
                 if target_status:
                     status = str(target_status).lower()
                 post_url = (
-                    tiktok_target.get("platformPostUrl")
-                    or tiktok_target.get("postUrl")
-                    or tiktok_target.get("platform_post_url")
+                    target.get("platformPostUrl")
+                    or target.get("postUrl")
+                    or target.get("platform_post_url")
                     or post_url
                 )
                 post_id = (
                     post_id
-                    or tiktok_target.get("platformPostId")
-                    or tiktok_target.get("postId")
+                    or target.get("platformPostId")
+                    or target.get("postId")
                 )
                 published_at = (
-                    tiktok_target.get("publishedAt")
-                    or tiktok_target.get("published_at")
+                    target.get("publishedAt")
+                    or target.get("published_at")
                     or published_at
                 )
-                target_error = ZernioClient._extract_error_message(tiktok_target)
+                target_error = ZernioClient._extract_error_message(target)
                 if target_error:
                     error = target_error
                 if status in {"failed", "error"}:

@@ -149,7 +149,9 @@ class WorkflowOrchestrator:
                     "extracted_terms": getattr(gen_params, 'extracted_terms', None),
                     "platforms": project.platforms,
                     "previous_scripts": previous_scripts_content,
-                    "user_notes": user_notes
+                    "user_notes": user_notes,
+                    "publication_type": getattr(project, "publication_type", None) or "video",
+                    "db": db,
                 }
             )
 
@@ -245,8 +247,8 @@ class WorkflowOrchestrator:
                     "logo_url":       branding_obj.logo_url,
                     "primary_color":  branding_obj.primary_color or "#ffffff",
                     "secondary_color": branding_obj.secondary_color or "#000000",
-                    "text_color":      branding_obj.text_color or "#000000",
-                    "background_color": branding_obj.background_color or "#ffffff",
+                    "text_color":      branding_obj.text_color or "#ffffff",
+                    "background_color": branding_obj.background_color or "#000000",
                     "font_family":    branding_obj.font_family or "Roboto",
                 }
                 logger.info(f"[generate_video] Branding injecté pour {branding_obj.company_name}")

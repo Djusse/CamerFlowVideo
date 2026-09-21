@@ -13,6 +13,7 @@ class GenerationParamsBase(BaseModel):
     duration_target_sec: int
     editorial_style: Optional[str] = None
     objective: Optional[str] = None
+    category: Optional[str] = None
 
 class GenerationParamsCreate(GenerationParamsBase):
     project_id: str
@@ -22,6 +23,7 @@ class GenerationParamsUpdate(BaseModel):
     duration_target_sec: Optional[int] = None
     editorial_style: Optional[str] = None
     objective: Optional[str] = None
+    category: Optional[str] = None
 
 class GenerationParamsResponse(GenerationParamsBase):
     id: str

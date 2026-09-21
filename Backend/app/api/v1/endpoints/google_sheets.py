@@ -23,7 +23,7 @@ router = APIRouter()
 
 
 class SpreadsheetRequest(BaseModel):
-    range_name: Optional[str] = "A:Z"
+    range_name: Optional[str] = "A:AF"
     selected_rows: Optional[List[int]] = None
 
 
@@ -55,7 +55,7 @@ def _compliance_data(result: GoogleSheetsParseResult) -> dict:
 
 
 class AutoPublishConfigRequest(BaseModel):
-    range_name: str = "A:Z"
+    range_name: str = "A:AF"
     is_active: bool = True
     publication_mode: Literal["SIMULATION", "REAL_ALLOWED"] = "SIMULATION"
     real_publication_confirmed: bool = False
@@ -307,7 +307,7 @@ async def get_spreadsheet_data(
         result: GoogleSheetsParseResult = await google_sheets_service.get_spreadsheet_data(
             service,
             spreadsheet_id,
-            request.range_name or "A:Z",
+            request.range_name or "A:AF",
         )
         if result.errors:
             raise HTTPException(
@@ -344,7 +344,7 @@ async def validate_spreadsheet_data(
     try:
         service = await _get_google_service(current_user, oauth_service, db)
         result = await google_sheets_service.get_spreadsheet_data(
-            service, spreadsheet_id, request.range_name or "A:Z"
+            service, spreadsheet_id, request.range_name or "A:AF"
         )
         if request.selected_rows:
             selected = set(request.selected_rows)
@@ -374,7 +374,7 @@ async def process_spreadsheet_data(
         result: GoogleSheetsParseResult = await google_sheets_service.get_spreadsheet_data(
             service,
             spreadsheet_id,
-            request.range_name or "A:Z",
+            request.range_name or "A:AF",
         )
         if result.errors:
             raise HTTPException(

@@ -458,3 +458,51 @@ class TestVideoScenesParsing:
         )
         assert "Test script content" in result.script
         assert "Test legend" in result.legende
+
+    def test_truncated_youtube_payload_keeps_complete_scenes(self):
+        """Une réponse coupée par la limite de tokens ne doit pas rester brute.
+
+        Le JSON inachevé était stocké tel quel et s'affichait brut dans l'écran
+        de revue : seules les scènes complètes doivent être conservées.
+        """
+        raw = (
+            '{\n  "scenes": [\n'
+            '    {"index": 1, "title": "Accroche", "narration": "Vous etes cadre experimente ?"},\n'
+            '    {"index": 2, "title": "Plan de la video", "narration": "Voici le plan a suivre."},\n'
+            '    {"index": 3, "title": "Probleme", "narration": "Aujourd hui les programmes rest'
+        )
+        service = _make_service([_provider_ok("GroqConnector", raw)])
+
+        result = _run(service.generate("Prompt YouTube", "video"))
+
+        assert result.scenes is not None
+        assert len(result.scenes) == 2
+        assert result.scenes[1]["title"] == "Plan de la video"
+        serialized = json.loads(result.script)
+        assert len(serialized) == 2
+        assert "{" not in (result.legende or "")
+
+    def test_python_dict_youtube_payload_is_parsed(self):
+        """Groq / YouTube renvoient parfois un dict Python (quotes simples)."""
+        raw = (
+            "{\n"
+            "  'scenes': [\n"
+            "    {'index': 1, 'title': 'Accroche & Plan', "
+            "'narration': 'Vous etes cadre experimente.'},\n"
+            "    {'index': 2, 'title': 'Solution', "
+            "'narration': 'CamerFlow structure votre production.'}\n"
+            "  ],\n"
+            "  'legende': 'Formation managers : passez de 90 jours a 7 jours.'\n"
+            "}"
+        )
+        service = _make_service([_provider_ok("GroqConnector", raw)])
+
+        result = _run(service.generate("Prompt YouTube", "video"))
+
+        assert result.scenes is not None
+        assert len(result.scenes) == 2
+        assert result.scenes[0]["narration"] == "Vous etes cadre experimente."
+        assert result.legende == "Formation managers : passez de 90 jours a 7 jours."
+        assert "{" not in (result.legende or "")
+        serialized = json.loads(result.script)
+        assert serialized[0]["title"] == "Accroche & Plan"

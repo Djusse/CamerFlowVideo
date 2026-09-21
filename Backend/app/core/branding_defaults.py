@@ -27,15 +27,15 @@ DEFAULT_BRANDING: Dict[str, str] = {
     "address": "YAOUNDE - PO BOX: 7136",
     "primary_color": "#ffffff",
     "secondary_color": "#000000",
-    "text_color": "#000000",
-    "background_color": "#ffffff",
+    "text_color": "#ffffff",
+    "background_color": "#000000",
     "font_family": "Roboto",
 }
 
-# --- Couleurs vidéo par défaut (fond blanc / texte noir) ---
+# --- Couleurs vidéo par défaut (fond noir / texte blanc) ---
 DEFAULT_COLORS: Dict[str, str] = {
-    "background_color": "#ffffff",
-    "text_color": "#000000",
+    "background_color": "#000000",
+    "text_color": "#ffffff",
 }
 
 # --- Logos par défaut livrés avec l'application ---
@@ -45,8 +45,16 @@ DEFAULT_LOGO_FILES: Dict[str, str] = {
     "noir": "logo_pour_fond_noir.png",
 }
 
-# Logo actif par défaut : clé de DEFAULT_LOGO_FILES
-DEFAULT_LOGO_KEY = "blanc"
+# Logo actif par défaut : variante prévue pour un fond sombre.
+DEFAULT_LOGO_KEY = "noir"
+
+# --- Fonds vidéo par défaut livrés avec l'application ---
+DEFAULT_BACKGROUND_FILES = {
+    "fond1": "fond1.jpeg",
+    "fond2": "fond2.jpeg",
+}
+DEFAULT_BACKGROUND_KEY = "fond1"
+BACKGROUND_FORMATS = ("portrait", "square", "landscape")
 
 # --- Dossier des assets branding côté backend (autonome, sans dépendre du frontend) ---
 BRANDING_ASSETS_DIR = os.path.join(
@@ -54,6 +62,7 @@ BRANDING_ASSETS_DIR = os.path.join(
     "assets",
     "branding",
 )
+BACKGROUND_ASSETS_DIR = os.path.join(BRANDING_ASSETS_DIR, "backgrounds")
 
 
 def default_value_for(field: str):

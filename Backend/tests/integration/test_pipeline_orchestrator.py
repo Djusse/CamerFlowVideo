@@ -81,6 +81,20 @@ def test_extract_narration_text_keeps_legacy_plain_text():
     assert extract_narration_text("Script validé historique.") == "Script validé historique."
 
 
+def test_extract_narration_accepts_python_quoted_youtube_payload():
+    raw = (
+        "{'scenes': [{'index': 1, 'title': 'Accroche', "
+        "'narration': 'Premier texte.'}, "
+        "{'index': 2, 'title': 'Solution', 'narration': 'Deuxieme texte.'}], "
+        "'legende': 'Description YouTube.'}"
+    )
+    assert extract_narration_text(raw) == "Premier texte. Deuxieme texte."
+    narration, scenes = normalize_generated_script(raw, title="YouTube")
+    assert narration == "Premier texte. Deuxieme texte."
+    assert len(scenes) == 2
+    assert scenes[0]["title"] == "Accroche"
+
+
 def test_normalize_generated_script_preserves_all_scenes_and_tts_only_narration():
     raw = '[{"index": 1, "title": "Problème", "narration": "Premier texte."}, {"index": 2, "title": "Solution", "narration": "Deuxième texte."}]'
 

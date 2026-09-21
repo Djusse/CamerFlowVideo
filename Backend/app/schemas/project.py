@@ -1,4 +1,4 @@
-from pydantic import BaseModel, Field, field_validator
+from pydantic import BaseModel, Field, field_validator, model_validator
 from datetime import datetime
 from typing import Optional, List, Any
 from app.models.project import WorkflowStatus, PublicationType
@@ -28,8 +28,16 @@ class SourceDocumentResponse(BaseModel):
 class ScriptVersionResponse(BaseModel):
     id: Optional[str] = None
     version: Optional[int] = None
+    is_validated: Optional[bool] = None
     validated: Optional[bool] = None
     created_at: Optional[datetime] = None
+
+    @model_validator(mode="after")
+    def _sync_validated_flags(self):
+        flag = self.is_validated if self.is_validated is not None else self.validated
+        self.is_validated = bool(flag)
+        self.validated = bool(flag)
+        return self
 
     class Config:
         from_attributes = True

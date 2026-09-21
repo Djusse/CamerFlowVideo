@@ -7,6 +7,8 @@ from unittest.mock import AsyncMock, patch
 import pytest
 
 from app.services.pipeline_publication_service import PipelinePublicationService
+from app.services.oauth_service import oauth_manager
+from app.services.social_publishing import social_publishing_manager
 from app.services.zernio_client import ZernioAPIError, ZernioClient
 
 
@@ -425,3 +427,167 @@ def test_pipeline_tiktok_simulation_ne_lit_pas_la_configuration_zernio():
         assert db.added[0].error_message == "Simulation locale Zernio : aucun appel externe effectué."
 
     asyncio.run(run_test())
+
+
+def test_get_linkedin_connect_url_uses_profile_and_redirect():
+    async def run_test():
+        client = ZernioClient(api_key="test-key")
+        client._request = AsyncMock(
+            return_value=(200, {"authUrl": "https://connect.example/linkedin"})
+        )
+        result = await client.get_linkedin_connect_url(
+            profile_id=" profile-42 ",
+            redirect_uri="https://camerflow.example/auth/callback",
+        )
+        assert result == "https://connect.example/linkedin"
+        client._request.assert_awaited_once_with(
+            "GET",
+            "connect/linkedin",
+            params={
+                "profileId": "profile-42",
+                "redirect_url": "https://camerflow.example/auth/callback",
+            },
+        )
+
+    asyncio.run(run_test())
+
+
+def test_list_linkedin_accounts_filters_other_platforms():
+    async def run_test():
+        client = ZernioClient(api_key="test-key")
+        client._request = AsyncMock(
+            return_value=(
+                200,
+                {
+                    "accounts": [
+                        {"_id": "li-1", "platform": "linkedin"},
+                        {"_id": "tt-1", "platform": "tiktok"},
+                    ]
+                },
+            )
+        )
+        assert await client.list_linkedin_accounts(profile_id="profile-1") == [
+            {"_id": "li-1", "platform": "linkedin"}
+        ]
+
+    asyncio.run(run_test())
+
+
+def test_get_linkedin_organizations_normalizes_wrapped_list():
+    async def run_test():
+        client = ZernioClient(api_key="test-key")
+        client._request = AsyncMock(
+            return_value=(
+                200,
+                {
+                    "organizations": [
+                        {
+                            "organizationUrn": "urn:li:organization:42",
+                            "name": "CamerFlow",
+                        }
+                    ]
+                },
+            )
+        )
+        organizations = await client.get_linkedin_organizations(
+            account_id="account-1"
+        )
+        assert organizations[0]["organizationUrn"] == "urn:li:organization:42"
+        client._request.assert_awaited_once_with(
+            "GET", "accounts/account-1/linkedin-organizations"
+        )
+
+    asyncio.run(run_test())
+
+
+def test_build_linkedin_text_and_video_payload_targets_company_page():
+    text_payload = ZernioClient.build_linkedin_post_payload(
+        account_id="account-1",
+        organization_urn="urn:li:organization:42",
+        content="Message",
+    )
+    assert text_payload["platforms"][0] == {
+        "platform": "linkedin",
+        "accountId": "account-1",
+        "platformSpecificData": {
+            "organizationUrn": "urn:li:organization:42"
+        },
+    }
+    assert "mediaItems" not in text_payload
+
+    video_payload = ZernioClient.build_linkedin_post_payload(
+        account_id="account-1",
+        organization_urn="urn:li:organization:42",
+        content="Vidéo",
+        video_url="https://cdn.example/video.mp4",
+    )
+    assert video_payload["mediaItems"][0]["type"] == "video"
+
+
+def test_create_linkedin_post_accepts_http_207_and_public_url():
+    async def run_test():
+        client = ZernioClient(api_key="test-key")
+        client._request = AsyncMock(
+            return_value=(
+                207,
+                {
+                    "post": {
+                        "_id": "post-42",
+                        "status": "publishing",
+                        "platforms": [
+                            {
+                                "platform": "linkedin",
+                                "status": "published",
+                                "platformPostUrl": "https://linkedin.com/feed/update/42",
+                            }
+                        ],
+                    }
+                },
+            )
+        )
+        result = await client.create_linkedin_post(
+            account_id="account-1",
+            organization_urn="urn:li:organization:42",
+            content="Message",
+        )
+        assert result.status == "published"
+        assert result.post_url == "https://linkedin.com/feed/update/42"
+
+    asyncio.run(run_test())
+
+
+def test_get_post_status_selects_linkedin_platform_result():
+    async def run_test():
+        client = ZernioClient(api_key="test-key")
+        client._request = AsyncMock(
+            return_value=(
+                200,
+                {
+                    "post": {
+                        "_id": "post-43",
+                        "status": "publishing",
+                        "platforms": [
+                            {"platform": "tiktok", "status": "processing"},
+                            {
+                                "platform": "linkedin",
+                                "status": "published",
+                                "platformPostUrl": "https://linkedin.example/post/43",
+                            },
+                        ],
+                    }
+                },
+            )
+        )
+        result = await client.get_post_status(
+            post_id="post-43",
+            platform="linkedin",
+        )
+        assert result.status == "published"
+        assert result.post_url == "https://linkedin.example/post/43"
+
+    asyncio.run(run_test())
+
+
+def test_linkedin_direct_is_not_registered_as_connectable_or_publishable():
+    assert "linkedin" not in oauth_manager.providers
+    assert "linkedin" not in social_publishing_manager.publishers

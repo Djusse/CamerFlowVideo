@@ -534,3 +534,213 @@ def test_planification_tiktok_cree_une_file_zernio_sans_appel_externe():
         assert post.scheduled_at == datetime(2026, 9, 17, 12, 0)
 
     run_test()
+
+
+# ─── Messages LinkedIn (type_publication=message_linkedin) ────────────────────
+
+
+def test_message_linkedin_simule_ne_contacte_pas_linkedin():
+    """En SIMULATION, aucun message ne part vers LinkedIn."""
+
+    async def run_test():
+        service = PipelinePublicationService()
+        manager = Mock()
+        manager.get_publisher.side_effect = AssertionError(
+            "Aucun publisher ne doit être sollicité en simulation"
+        )
+
+        with patch(
+            "app.services.pipeline_publication_service.social_publishing_manager",
+            manager,
+        ):
+            result = await service.publish_linkedin_message(
+                pipeline_row=make_row(platform="linkedin"),
+                message="Message LinkedIn de test",
+                db=FakeDb(),
+                publication_mode="SIMULATION",
+                real_publication_confirmed=False,
+            )
+
+        assert result.provider == "linkedin_zernio"
+        assert result.mode == "SIMULATION"
+        assert result.external_call is False
+        assert result.status == "simulated"
+        assert result.post_url is None
+
+    asyncio.run(run_test())
+
+
+def test_message_linkedin_reel_sans_confirmation_est_refuse():
+    async def run_test():
+        service = PipelinePublicationService()
+
+        with pytest.raises(ValueError, match="Confirmation obligatoire"):
+            await service.publish_linkedin_message(
+                pipeline_row=make_row(platform="linkedin"),
+                message="Message LinkedIn de test",
+                db=FakeDb(),
+                publication_mode="REAL_ALLOWED",
+                real_publication_confirmed=False,
+            )
+
+    asyncio.run(run_test())
+
+
+def test_message_linkedin_vide_est_refuse():
+    async def run_test():
+        service = PipelinePublicationService()
+
+        with pytest.raises(ValueError, match="vide"):
+            await service.publish_linkedin_message(
+                pipeline_row=make_row(platform="linkedin"),
+                message="   ",
+                db=FakeDb(),
+                publication_mode="SIMULATION",
+                real_publication_confirmed=False,
+            )
+
+    asyncio.run(run_test())
+
+
+def test_message_linkedin_reel_confirme_publie_un_post_texte():
+    async def run_test():
+        connection = SimpleNamespace(
+            user_id="user-1",
+            account_id="zernio-account-1",
+            organization_urn="urn:li:organization:42",
+            connection_status="CONNECTED",
+            last_error=None,
+        )
+        db = FakeDb()
+        service = PipelinePublicationService()
+
+        with patch.object(
+            service,
+            "_get_linkedin_connection",
+            return_value=connection,
+        ), patch(
+            "app.services.pipeline_publication_service.zernio_client.dry_run_linkedin_post",
+            new=AsyncMock(return_value={"valid": True}),
+        ) as dry_run, patch(
+            "app.services.pipeline_publication_service.zernio_client.create_linkedin_post",
+            new=AsyncMock(
+                return_value=SimpleNamespace(
+                    status="published",
+                    post_id="zernio-post-123",
+                    post_url="https://linkedin.example/post/123",
+                )
+            ),
+        ) as create_post:
+            result = await service.publish_linkedin_message(
+                pipeline_row=make_row(platform="linkedin"),
+                message="Message LinkedIn de test",
+                db=db,
+                publication_mode="REAL_ALLOWED",
+                real_publication_confirmed=True,
+            )
+
+        assert result.external_call is True
+        assert result.status == "published"
+        assert result.post_id == "zernio-post-123"
+        dry_run.assert_awaited_once()
+        create_post.assert_awaited_once_with(
+            account_id="zernio-account-1",
+            organization_urn="urn:li:organization:42",
+            content="Message LinkedIn de test",
+        )
+        assert db.added[0].provider_name == "linkedin_zernio"
+
+    asyncio.run(run_test())
+
+
+def test_message_linkedin_sans_compte_connecte_est_refuse():
+    async def run_test():
+        service = PipelinePublicationService()
+
+        with pytest.raises(ValueError, match="Aucune page LinkedIn entreprise Zernio"):
+            await service.publish_linkedin_message(
+                pipeline_row=make_row(platform="linkedin"),
+                message="Message LinkedIn de test",
+                db=FakeDb(existing=None),
+                publication_mode="REAL_ALLOWED",
+                real_publication_confirmed=True,
+            )
+
+    asyncio.run(run_test())
+
+
+def test_video_linkedin_simulation_ne_contacte_jamais_zernio():
+    async def run_test():
+        service = PipelinePublicationService()
+        db = FakeDb()
+        with patch(
+            "app.services.pipeline_publication_service.zernio_client.dry_run_linkedin_post",
+            new=AsyncMock(side_effect=AssertionError("appel Zernio interdit")),
+        ), patch(
+            "app.services.pipeline_publication_service.zernio_client.create_linkedin_post",
+            new=AsyncMock(side_effect=AssertionError("appel Zernio interdit")),
+        ):
+            result = await service.publish_pipeline_row(
+                pipeline_row=make_row(platform="linkedin"),
+                video_version=make_video(),
+                db=db,
+                publication_mode="SIMULATION",
+                real_publication_confirmed=False,
+            )
+
+        assert result.provider == "linkedin_zernio"
+        assert result.external_call is False
+        assert db.added[0].provider_name == "linkedin_zernio"
+
+    asyncio.run(run_test())
+
+
+def test_video_linkedin_reelle_reserve_puis_publie_via_zernio():
+    async def run_test():
+        service = PipelinePublicationService()
+        db = FakeDb()
+        connection = SimpleNamespace(
+            account_id="account-1",
+            organization_urn="urn:li:organization:42",
+            last_error=None,
+        )
+        post_data = {"title": "Titre", "description": "Légende"}
+        with patch.object(
+            service,
+            "_get_linkedin_connection",
+            return_value=connection,
+        ), patch(
+            "app.services.pipeline_publication_service.storage_service.get_verified_public_video_url",
+            new=AsyncMock(return_value="https://cdn.example/video.mp4"),
+        ), patch(
+            "app.services.pipeline_publication_service.zernio_client.dry_run_linkedin_post",
+            new=AsyncMock(return_value={"valid": True}),
+        ) as dry_run, patch(
+            "app.services.pipeline_publication_service.zernio_client.create_linkedin_post",
+            new=AsyncMock(
+                return_value=SimpleNamespace(
+                    status="processing",
+                    post_id="post-42",
+                    post_url=None,
+                )
+            ),
+        ) as create_post:
+            result = await service.publish_linkedin_video(
+                user_id="user-1",
+                video_version=make_video(),
+                post_data=post_data,
+                db=db,
+            )
+
+        assert db.added[0].status == "processing"
+        assert result.status == "processing"
+        assert result.post_id == "post-42"
+        dry_run.assert_awaited_once()
+        create_post.assert_awaited_once_with(
+            account_id="account-1",
+            organization_urn="urn:li:organization:42",
+            content="Légende",
+            video_url="https://cdn.example/video.mp4",
+        )
+
+    asyncio.run(run_test())
