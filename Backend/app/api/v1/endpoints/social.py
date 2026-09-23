@@ -394,6 +394,25 @@ async def get_zernio_linkedin_status(
     }
 
 
+def _zernio_connect_error_detail(exc: ZernioAPIError) -> str:
+    """Traduit le refus de quota Zernio en consigne actionnable.
+
+    Zernio renvoie ``402 {"error": "free_tier_exceeded"}`` dès que le workspace
+    atteint la limite de comptes du forfait gratuit. Ce refus porte uniquement
+    sur l'ouverture d'une *nouvelle* connexion : un compte déjà rattaché reste
+    exploitable via ``/zernio/linkedin/accounts``.
+    """
+    raw = str(exc)
+    quota_refused = exc.status_code == 402 or "free_tier_exceeded" in raw.lower()
+    if not quota_refused:
+        return raw
+    return (
+        "Quota Zernio atteint (2 comptes sur le forfait gratuit). "
+        "Votre compte LinkedIn est déjà connecté : utilisez "
+        "« Compte déjà connecté »."
+    )
+
+
 @router.get("/zernio/linkedin/connect")
 async def get_zernio_linkedin_connect_url(
     profile_id: str = Query(..., min_length=1, max_length=255),
@@ -411,7 +430,8 @@ async def get_zernio_linkedin_connect_url(
         }
     except ZernioAPIError as exc:
         raise HTTPException(
-            status_code=exc.status_code or 502, detail=str(exc)
+            status_code=exc.status_code or 502,
+            detail=_zernio_connect_error_detail(exc),
         ) from exc
     except (ZernioConfigurationError, ValueError) as exc:
         raise HTTPException(status_code=400, detail=str(exc)) from exc
