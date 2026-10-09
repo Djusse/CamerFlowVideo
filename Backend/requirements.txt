@@ -28,7 +28,7 @@ cryptography>=41.0.0
 # Pipeline V2 - free AI / TTS / video stack
 google-generativeai==0.8.3
 groq==0.11.0
-edge-tts==6.1.12
+edge-tts==7.2.8
 moviepy==1.0.3
 
 # Testing
